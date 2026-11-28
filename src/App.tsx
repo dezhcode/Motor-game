@@ -49,6 +49,21 @@ export const App: React.FC = () => {
   const [menuScreen, setMenuScreen] = useState<MenuScreen>('home');
   const menuScreenRef = useRef(menuScreen);
   menuScreenRef.current = menuScreen;
+  const garageReturn = useRef<MenuScreen>('home');
+  const chaptersReturn = useRef<MenuScreen>('home');
+  const navigateMenu = useCallback((screen: MenuScreen) => {
+    const current = menuScreenRef.current;
+    if (screen === 'garage' && current !== 'garage') garageReturn.current = current;
+    if (screen === 'chapters' && (current === 'home' || current === 'modes')) {
+      chaptersReturn.current = current;
+    }
+    setMenuScreen(screen);
+  }, []);
+  const goBackFromMenu = useCallback(() => {
+    const current = menuScreenRef.current;
+    setMenuScreen(current === 'garage' ? garageReturn.current :
+      current === 'stages' ? 'chapters' : current === 'chapters' ? chaptersReturn.current : 'home');
+  }, []);
 
   const [settings, setSettings] = useState<GameSettings>(() => loadGameSettings());
   const [appActive, setAppActive] = useState(true);
@@ -169,7 +184,7 @@ export const App: React.FC = () => {
           return;
         }
         if (menuScreenRef.current !== 'home' && engine.isAtStartMenu()) {
-          setMenuScreen(menuScreenRef.current === 'upgrades' ? 'garage' : 'home');
+          goBackFromMenu();
           return;
         }
         engine.pause();
@@ -190,7 +205,7 @@ export const App: React.FC = () => {
       inputManager.destroy();
       engineRef.current = null;
     };
-  }, [inputManager, handleExitStory]);
+  }, [inputManager, handleExitStory, goBackFromMenu]);
 
   const handleStart = () => {
     void requestLandscapeAndFullscreenIfSupported();
@@ -300,7 +315,8 @@ export const App: React.FC = () => {
           onTutorial={handleReplayTutorial}
           progress={garage}
           screen={menuScreen}
-          onNavigate={setMenuScreen}
+          onNavigate={navigateMenu}
+          onBack={goBackFromMenu}
           onProgress={next => { setGarage(next); engineRef.current?.selectMenuVehicle(next.selected); }}
         />
       )}

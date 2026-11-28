@@ -1,67 +1,42 @@
-import { GarageSelection, VehicleUpgrade, HomeMenu } from "./GarageScreens";
-import { buyUpgrade } from "../storage/garageStorage";
-import type { UpgradePart } from "../vehicles/vehicleUpgrades";
-import React, { useEffect, useRef, useState } from "react";
-import { formatTimeEnglish } from "../storage/bestTimeStorage";
-import {
-  buyVehicle,
-  selectVehicle,
-  type GarageProgress,
-} from "../storage/garageStorage";
-import {
-  garageAsset,
-  VEHICLES,
-  type VehicleId,
-} from "../vehicles/vehicleCatalog";
-import { paintedUrl } from "../artwork/paintedManifest";
-import { BitmapSurface, SkinButton } from "./BitmapSurface";
-import { MenuCanvas } from "./MenuCanvas";
-import { ControlContents, ControlCopy } from "./ControlContents";
-import { BitmapIcon, bitmapUrl, preloadButtonStates } from "./BitmapArtwork";
-import { fridayArt, FRIDAY_COMPLETE, FRIDAY_TITLE } from "../story/dustyFridays";
+import { useEffect, useRef, useState } from 'react';
+import { formatTimeEnglish } from '../storage/bestTimeStorage';
+import { buyUpgrade, buyVehicle, selectVehicle, type GarageProgress } from '../storage/garageStorage';
+import { fridayArt, FRIDAY_COMPLETE, FRIDAY_TITLE } from '../story/dustyFridays';
+import { VEHICLES, type VehicleId } from '../vehicles/vehicleCatalog';
+import { GarageSelection } from './GarageScreens';
+import { MenuCanvas } from './MenuCanvas';
+import { MenuButton, MenuCoin, MenuIcon, menuArt, menuNumber } from './MenuControls';
+import { ChapterMenu, ModeMenu, StageMenu } from './CampaignMenus';
+import './front-menu.css';
 
-type RegularMenu = "home" | "modes" | "garage" | "upgrades" | "records";
-export type MenuScreen = RegularMenu | "story";
+type RegularMenu = 'home' | 'modes' | 'chapters' | 'stages' | 'garage' | 'records';
+export type MenuScreen = RegularMenu | 'story';
+
 interface Props {
   bestTimeMs: number | null;
   tutorialDone: boolean;
   progress: GarageProgress;
   screen: RegularMenu;
   onNavigate: (screen: MenuScreen) => void;
+  onBack: () => void;
   onProgress: (progress: GarageProgress) => void;
   onStart: () => void;
   onTestVehicle: () => void;
   onTutorial: () => void;
   onOpenSettings: () => void;
 }
-const Coin: React.FC = () => (
-  <img className="menu-coin" src={paintedUrl("coin")} alt="سکه" />
-);
-const Icon = BitmapIcon;
+
 const titles: Record<RegularMenu, string> = {
-  home: "کویرسوار",
-  modes: "انتخاب حالت بازی",
-  garage: "گاراژ",
-  upgrades: "ارتقای وسیله",
-  records: "رکورد من",
+  home: 'کویرسوار', modes: 'انتخاب حالت', chapters: 'انتخاب فصل',
+  stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من',
 };
-const numbers = new Intl.NumberFormat("en-US");
-export const StartOverlay: React.FC<Props> = ({
-  bestTimeMs,
-  tutorialDone,
-  progress,
-  screen,
-  onNavigate,
-  onProgress,
-  onStart,
-  onTestVehicle,
-  onTutorial,
-  onOpenSettings,
-}) => {
+
+export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onStart, onTestVehicle, onTutorial, onOpenSettings }: Props) {
   const [preview, setPreview] = useState<VehicleId>(progress.selected);
   const [confirming, setConfirming] = useState(false);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
-  const [notice, setNotice] = useState("");
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [notice, setNotice] = useState('');
   useEffect(() => {
     const dialog = purchaseDialog.current;
     if (confirming && dialog && !dialog.open) dialog.showModal();
@@ -69,7 +44,7 @@ export const StartOverlay: React.FC<Props> = ({
   }, [confirming]);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(""), 3000);
+    const timer = setTimeout(() => setNotice(''), 3000);
     return () => clearTimeout(timer);
   }, [notice]);
   useEffect(() => {
@@ -77,290 +52,98 @@ export const StartOverlay: React.FC<Props> = ({
   }, [progress.selected]);
   useEffect(() => {
     setConfirming(false);
-    setNotice("");
-  }, [screen, preview]);
+    setNotice('');
+    titleRef.current?.focus({ preventScroll: true });
+  }, [screen]);
   useEffect(() => {
-    const back = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (confirming) setConfirming(false);
-        else onNavigate(screen === "upgrades" ? "garage" : "home");
-      }
+    const back = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || purchaseDialog.current?.open) return;
+      onBack();
     };
-    window.addEventListener("keydown", back);
-    return () => window.removeEventListener("keydown", back);
-  }, [onNavigate, confirming, screen]);
-  useEffect(preloadButtonStates, []);
+    window.addEventListener('keydown', back);
+    return () => window.removeEventListener('keydown', back);
+  }, [onBack]);
+
+  const openGarage = () => onNavigate('garage');
+  const openStory = () => onNavigate('story');
+  const home = screen === 'home';
+  const garage = screen === 'garage';
+  const scene = progress.friday?.scene ?? 0;
   const vehicle = VEHICLES[preview];
-  const choose = () => {
-    onProgress(selectVehicle(preview));
-    setNotice("وسیله برای مسابقه انتخاب شد");
-  };
-  const purchase = () => {
-    const result = buyVehicle(preview);
-    onProgress(result.progress);
-    setConfirming(false);
-    setNotice(
-      result.purchased
-        ? `${vehicle.name} به گاراژ اضافه شد`
-        : "سکه کافی نداری؛ در مسیر سکه جمع کن",
-    );
-  };
+  const background = menuArt(garage ? 'garage/workshop' : 'loading/desert-splash');
   return (
-    <section
-      className={`desert-menu menu-${screen}`}
-      aria-label={titles[screen]}
-      dir="rtl"
-    >
-      <img
-        className="menu-environment"
-        src={
-          screen === "garage" || screen === "upgrades"
-            ? garageAsset("garage-bg-v2")
-            : new URL("./assets/art/home/desert.webp", document.baseURI).href
-        }
-        alt=""
-        draggable={false}
-      />
+    <section className={`front-menu front-screen-${screen}${home || garage ? '' : ' front-browser'}`} aria-label={titles[screen]} dir="rtl">
+      <img className="front-background" src={background} alt="" draggable={false} />
       <MenuCanvas>
-        <header className="menu-header">
-          <div
-            className="menu-wallet metal-panel"
-            aria-label={`موجودی ${progress.coins} سکه`}
-          >
-            <BitmapSurface />
-            <Coin />
-            <b dir="ltr">{numbers.format(progress.coins)}</b>
-          </div>
-          <h1 className="menu-heading metal-panel">
-            <BitmapSurface variant="wide" />
-            <ControlCopy>{titles[screen]}</ControlCopy>
-          </h1>
-          <div className="menu-header-actions">
-            <SkinButton
-              className="metal-button icon-button"
-              onClick={onOpenSettings}
-              aria-label="تنظیمات"
-            >
-              <Icon kind="settings" />
-            </SkinButton>
-            {screen !== "home" && (
-              <SkinButton
-                className="metal-button amber icon-button"
-                onClick={() =>
-                  onNavigate(screen === "upgrades" ? "garage" : "home")
-                }
-                aria-label={
-                  screen === "upgrades" ? "بازگشت به گاراژ" : "بازگشت به خانه"
-                }
-              >
-                <Icon kind="back" />
-              </SkinButton>
-            )}
+        <header className="front-topbar">
+          {home ? <span /> : <div className="front-location">
+            <img src={menuArt('home/logo')} alt="کویرسوار" />
+            {screen === 'stages' ? FRIDAY_TITLE : screen === 'chapters' ? 'داستان' : titles[screen]}
+          </div>}
+          <div className="front-status">
+            <div className="front-wallet" aria-label={`موجودی ${menuNumber.format(progress.coins)} سکه`}>
+              <MenuCoin /><b>{menuNumber.format(progress.coins)}</b>
+            </div>
+            <MenuButton className="front-settings" icon="gear" onClick={onOpenSettings} aria-label="تنظیمات" />
           </div>
         </header>
-
-        {screen === "home" && (
-          <HomeMenu
-            tutorialDone={tutorialDone}
-            selected={progress.selected}
-            onStart={() => onNavigate("modes")}
-            onStory={() => onNavigate("story")}
-            onGarage={() => onNavigate("garage")}
-            onRecords={() => onNavigate("records")}
-            onTutorial={onTutorial}
-          />
-        )}
-
-        {screen === "modes" && (
-          <div className="mode-selection">
-            <div className="mode-cards">
-              <button
-                className="mode-card metal-panel selected-mode"
-                onClick={() => onNavigate("story")}
-              >
-                <BitmapSurface />
-                <h2>داستانی</h2>
-                <img
-                  className="mode-art mode-scene"
-                  src={fridayArt("06-start-line")}
-                  alt="آرش و رها روی خط شروع مسابقه"
-                  draggable={false}
-                />
-                <b>{FRIDAY_TITLE}</b>
-                <p>فصل اول · اولین مسابقهٔ آرش</p>
-                <span className="mode-state">
-                  <ControlCopy>
-                    {progress.friday?.scene === FRIDAY_COMPLETE ? "مشاهدهٔ پایان مرحله" :
-                      progress.friday?.scene ? "ادامهٔ داستان" : "شروع داستان"}
-                  </ControlCopy>
-                </span>
-              </button>
-              <div
-                className="mode-card metal-panel unavailable-mode"
-                aria-label="نامحدود، به‌زودی"
-              >
-                <BitmapSurface />
-                <h2>نامحدود</h2>
-                <img
-                  className="mode-art mode-scene"
-                  src={bitmapUrl("mode-endless")}
-                  alt="مسیر نامحدود با سکه و نماد بی‌نهایت"
-                  draggable={false}
-                />
-                <b>رکورد مسافت</b>
-                <p>رانندگی و جمع‌آوری سکه</p>
-                <span className="soon-label">
-                  <BitmapSurface variant="wide" />
-                  <ControlCopy>به‌زودی</ControlCopy>
-                </span>
-              </div>
-              <div
-                className="mode-card metal-panel unavailable-mode"
-                aria-label="تایمی، به‌زودی"
-              >
-                <BitmapSurface />
-                <h2>تایمی</h2>
-                <img
-                  className="mode-art mode-scene"
-                  src={bitmapUrl("mode-timed")}
-                  alt="کرنومتر و مسیر سکه‌ها"
-                  draggable={false}
-                />
-                <b>رقابت با زمان</b>
-                <p>ساعت بگیر و بیشتر ادامه بده</p>
-                <span className="soon-label">
-                  <BitmapSurface variant="wide" />
-                  <ControlCopy>به‌زودی</ControlCopy>
-                </span>
-              </div>
+        {home ? <>
+          <img className="front-hero" src={menuArt('home/hero-jump')} alt="" draggable={false} />
+          <div className="front-home-content">
+            <h1 ref={titleRef} tabIndex={-1}><img src={menuArt('home/logo')} alt="کویرسوار" /></h1>
+            <div className="front-home-actions">
+              <MenuButton tone="amber" icon="play" onClick={() => onNavigate('modes')}>شروع بازی</MenuButton>
+              <MenuButton tone="teal" icon="book" onClick={() => onNavigate('chapters')}>فصل‌ها</MenuButton>
+              <MenuButton tone="teal" icon="garage" onClick={openGarage} aria-label="گاراژ و فروشگاه">گاراژ</MenuButton>
             </div>
-            <p className="mode-note">
-              وسیلهٔ مسابقه: {VEHICLES[progress.selected].name}
-              {!tutorialDone ? " · ابتدا آموزش کوتاه با موتور" : ""}
-            </p>
+            <button type="button" className="front-resume" onClick={openStory}>
+              <img src={fridayArt('06-start-line')} alt="" />
+              <div><small>{scene === FRIDAY_COMPLETE ? 'مشاهدهٔ پایان مرحله' : scene ? 'ادامهٔ داستان' : 'شروع داستان'}</small><strong>{FRIDAY_TITLE}</strong></div>
+              <MenuIcon name="left" />
+            </button>
+            <div className="front-home-tools">
+              <button type="button" onClick={onTutorial}>{tutorialDone ? 'مرور آموزش رانندگی' : 'آموزش رانندگی'}</button>
+              <button type="button" onClick={() => onNavigate('records')}>رکورد من</button>
+            </div>
           </div>
-        )}
+        </> : <h1 ref={titleRef} className="front-title" tabIndex={-1}>{titles[screen]}</h1>}
 
-        {screen === "garage" && (
-          <GarageSelection
-            preview={preview}
-            progress={progress}
-            onPreview={setPreview}
-            onSelect={() => {
-              choose();
-              onNavigate("home");
-            }}
-            onPurchase={() => setConfirming(true)}
-            onUpgrade={() => onNavigate("upgrades")}
-          />
-        )}
-        {screen === "upgrades" && (
-          <VehicleUpgrade
-            id={preview}
-            progress={progress}
-            onBuy={(part: UpgradePart, level: number) => {
-              const result = buyUpgrade(preview, part, level);
-              onProgress(result.progress);
-              setNotice(
-                result.purchased
-                  ? "ارتقا انجام شد"
-                  : result.reason === "funds"
-                    ? "سکه کافی نداری"
-                    : "این ارتقا انجام شده است",
-              );
-            }}
-            onTest={() => {
-              choose();
-              onTestVehicle();
-            }}
-          />
-        )}
-
-        {screen === "records" && (
-          <div className="records-panel metal-panel">
-            <BitmapSurface />
-            <Icon kind="records" />
+        {screen === 'modes' && <ModeMenu onBack={onBack} onGarage={openGarage} onStory={() => onNavigate('chapters')} onStart={onStart} />}
+        {screen === 'chapters' && <ChapterMenu progress={progress} onBack={onBack} onGarage={openGarage} onStages={() => onNavigate('stages')} />}
+        {screen === 'stages' && <StageMenu progress={progress} onBack={onBack} onGarage={openGarage} onStory={openStory} />}
+        {garage && <GarageSelection preview={preview} progress={progress} onPreview={id => { setPreview(id); setNotice(''); }}
+          onSelect={() => { onProgress(selectVehicle(preview)); onBack(); }}
+          onBack={onBack} onPurchase={() => setConfirming(true)}
+          onUpgrade={(part, level) => {
+            const result = buyUpgrade(preview, part, level);
+            onProgress(result.progress);
+            setNotice(result.purchased ? 'ارتقا انجام شد' : result.reason === 'funds' ? 'سکه کافی نداری' : 'این ارتقا انجام شده است');
+          }}
+          onTest={() => { onProgress(selectVehicle(preview)); onTestVehicle(); }} />}
+        {screen === 'records' && <>
+          <article className="front-records">
             <h2>بهترین زمان کویر مرکزی</h2>
-            <strong dir="ltr">
-              {bestTimeMs === null ? "--:--.--" : formatTimeEnglish(bestTimeMs)}
-            </strong>
-            <p>
-              {bestTimeMs === null
-                ? "مسیر را کامل کن و اولین رکوردت را ثبت کن."
-                : "هر بار مسیر را سریع‌تر تمام کنی، رکوردت اینجا ثبت می‌شود."}
-            </p>
-            <SkinButton className="metal-button amber" onClick={onStart}>
-              <ControlContents icon="play">شروع مسابقه</ControlContents>
-            </SkinButton>
-          </div>
-        )}
-
-        <nav className="menu-navigation" aria-label="صفحات بازی">
-          {(
-            [
-              ["home", "خانه", "home"],
-              ["modes", "حالت بازی", "flag"],
-              ["garage", "گاراژ", "garage"],
-              ["records", "رکورد من", "records"],
-            ] as const
-          ).map(([page, label, icon], i) => (
-            <React.Fragment key={page}>
-              <SkinButton
-                className={`metal-button ${screen === page ? "nav-active" : ""}`}
-                aria-label={page === "garage" ? "گاراژ و فروشگاه" : label}
-                aria-current={screen === page ? "page" : undefined}
-                onClick={() => onNavigate(page)}
-              >
-                <ControlContents icon={icon}>{label}</ControlContents>
-              </SkinButton>
-              {screen === "modes" && i === 1 && (
-                <SkinButton
-                  className="metal-button amber mode-continue"
-                  onClick={onStart}
-                >
-                  <ControlContents>شروع مسیر</ControlContents>
-                </SkinButton>
-              )}
-            </React.Fragment>
-          ))}
-        </nav>
-        {notice && (
-          <div role="status" className="garage-notice metal-panel">
-            <BitmapSurface />
-            {notice}
-          </div>
-        )}
+            <strong dir="ltr">{bestTimeMs === null ? '--:--.--' : formatTimeEnglish(bestTimeMs)}</strong>
+            {bestTimeMs === null && <p>مسیر را کامل کن و اولین رکوردت را ثبت کن.</p>}
+          </article>
+          <footer className="front-footer"><div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسابقه</MenuButton><MenuButton onClick={onBack}>برگشت</MenuButton></div></footer>
+        </>}
+        {notice && <div className="front-notice" role="status">{notice}</div>}
       </MenuCanvas>
-      <dialog
-        ref={purchaseDialog}
-        aria-labelledby="purchase-title"
-        className="garage-confirm metal-panel"
-        onCancel={(e) => {
-          e.preventDefault();
-          setConfirming(false);
-        }}
-      >
-        <BitmapSurface />
-        <h2 id="purchase-title">خرید {vehicle.name}</h2>
-        <p>
-          این وسیله با <b dir="ltr">{vehicle.price}</b> سکه به گاراژت اضافه شود؟
-        </p>
-        <div className="btn-row">
-          <SkinButton
-            autoFocus
-            className="metal-button amber"
-            onClick={purchase}
-          >
-            <ControlContents>خرید وسیله</ControlContents>
-          </SkinButton>
-          <SkinButton
-            className="metal-button"
-            onClick={() => setConfirming(false)}
-          >
-            <ControlContents>انصراف</ControlContents>
-          </SkinButton>
+      <dialog ref={purchaseDialog} className="front-purchase" aria-labelledby="front-purchase-title"
+        onCancel={event => { event.preventDefault(); setConfirming(false); }}>
+        <h2 id="front-purchase-title">خرید {vehicle.name}</h2>
+        <p>این وسیله با {menuNumber.format(vehicle.price)} سکه به گاراژت اضافه شود؟</p>
+        <div>
+          <MenuButton tone="amber" autoFocus onClick={() => {
+            const result = buyVehicle(preview);
+            onProgress(result.progress);
+            setConfirming(false);
+            setNotice(result.purchased ? `${vehicle.name} به گاراژ اضافه شد` : 'سکه کافی نداری');
+          }}>خرید وسیله</MenuButton>
+          <MenuButton onClick={() => setConfirming(false)}>انصراف</MenuButton>
         </div>
       </dialog>
     </section>
   );
-};
+}

@@ -1,27 +1,22 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-/** Match the approved landscape composition at one uniform scale. */
 export function MenuCanvas({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const element = ref.current;
-    const host = element?.parentElement;
-    if (!element || !host) return;
+    const frame = ref.current;
+    const host = frame?.parentElement;
+    if (!frame || !host) return;
     const fit = () => {
-      const scale = Math.min(host.clientWidth / 1600, host.clientHeight / 720);
-      element.style.setProperty("--menu-scale", `${scale}`);
-      element.style.left = `${host.clientWidth / (2 * scale)}px`;
-      element.style.top = `${host.clientHeight / (2 * scale)}px`;
-      window.dispatchEvent(new Event("kavir:menu-resize"));
+      const { clientWidth: width, clientHeight: height } = host;
+      if (!width || !height) return;
+      const frameWidth = Math.min(1830, Math.max(1440, 810 * width / height));
+      frame.style.width = `${frameWidth}px`;
+      frame.style.setProperty('--front-scale', `${Math.min(width / frameWidth, height / 810)}`);
     };
     const observer = new ResizeObserver(fit);
     observer.observe(host);
     fit();
     return () => observer.disconnect();
   }, []);
-  return (
-    <div className="menu-layout" ref={ref}>
-      {children}
-    </div>
-  );
+  return <div className="front-frame" ref={ref}>{children}</div>;
 }
