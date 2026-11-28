@@ -272,7 +272,7 @@ export const App: React.FC = () => {
     <main className="game-shell" ref={shellRef}>
       {import.meta.env.MODE === 'android' && isNativeAndroid() && (
         <BackgroundMusic
-          enabled={appActive && !showLoading && !isPortrait && hud.phase === 'start' && settings.soundEnabled}
+          enabled={appActive && !showLoading && !isPortrait && !storyVisible && hud.phase === 'start' && settings.soundEnabled}
         />
       )}
       <div className="game-stage" inert={showLoading} aria-hidden={showLoading}>
@@ -295,6 +295,7 @@ export const App: React.FC = () => {
       {storyVisible && !settingsOpen && (
         <FridayChapter
           garage={garage}
+          voiceEnabled={appActive && !showLoading && !isPortrait && settings.soundEnabled}
           onExit={handleExitStory}
           onAdvance={scene => setGarage(advanceFridayScene(scene))}
           onUpgrade={level => setGarage(buyFridaySuspension(level).progress)}

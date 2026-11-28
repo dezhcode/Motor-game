@@ -40,8 +40,7 @@ export const FRIDAY_SCENES: readonly StoryScene[] = [
   },
   {
     file: '06-start-line', title: 'خط استارت',
-    text: 'ببینم از روی موتور هم می‌تونی اون دست‌انداز رو رد کنی، شماره هفده!',
-    speaker: 'raha',
+    text: 'رها از آبادی همسایه کنار آرش ایستاد. داور پرچم را بالا برد و آرش برای شروع آماده شد.',
   },
   {
     file: '07-crest-and-landing', title: 'روی تپه',
@@ -49,7 +48,7 @@ export const FRIDAY_SCENES: readonly StoryScene[] = [
   },
   {
     file: '08-after-finish', title: 'بعدِ خط پایان',
-    text: 'پول جایزه رو بده. اول کمک جلو رو درست کنیم. می‌خوام فردا دوباره همین مسیر رو برم.',
+    text: 'آرش گفت «اول کمک جلو رو درست کنیم.» خاله جواب داد «تو اول کلاهت رو دربیار. از وقتی رسیدی یه نفس هم نکشیدی!»',
     speaker: 'arash',
   },
   {

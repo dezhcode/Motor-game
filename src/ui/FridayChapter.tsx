@@ -5,12 +5,13 @@ import {
   FRIDAY_COMPLETE, FRIDAY_GARAGE, FRIDAY_NAMES, FRIDAY_PRIZE, FRIDAY_SCENES,
   FRIDAY_START_LINE, FRIDAY_TITLE, fridayArt, fridayPrize,
 } from '../story/dustyFridays';
-import { SkinButton } from './BitmapSurface';
-import { ControlContents } from './ControlContents';
+import { MenuButton } from './MenuControls';
+import { FridayVoice } from './FridayVoice';
 import './friday-chapter.css';
 
 interface Props {
   garage: GarageProgress;
+  voiceEnabled: boolean;
   onAdvance: (scene: number) => void;
   onRace: () => void;
   onUpgrade: (level: number) => void;
@@ -19,7 +20,7 @@ interface Props {
 
 const number = new Intl.NumberFormat('fa-IR');
 
-export function FridayChapter({ garage, onAdvance, onRace, onUpgrade, onExit }: Props) {
+export function FridayChapter({ garage, voiceEnabled, onAdvance, onRace, onUpgrade, onExit }: Props) {
   const scene = garage.friday?.scene ?? 0;
   const complete = scene === FRIDAY_COMPLETE;
   const frame = FRIDAY_SCENES[Math.min(scene, FRIDAY_GARAGE)];
@@ -27,6 +28,7 @@ export function FridayChapter({ garage, onAdvance, onRace, onUpgrade, onExit }: 
   const level = garageLevels(garage, 'motorcycle').suspension;
   const price = upgradePrice('suspension', level);
   const place = garage.friday?.place;
+  const speaker = frame.speaker && (frame.speaker === 'raha' ? FRIDAY_NAMES.raha : 'آرش و خاله ناهید');
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -47,13 +49,13 @@ export function FridayChapter({ garage, onAdvance, onRace, onUpgrade, onExit }: 
     <section className="friday-chapter" dir="rtl" aria-label={FRIDAY_TITLE}>
       <img className="friday-frame" src={fridayArt(frame.file)} alt="" draggable={false} />
       <header className="friday-header">
-        <div>
-          <span>فصل اول</span>
-          <h1>{FRIDAY_TITLE}</h1>
+        <div className="friday-heading">
+          <span>فصل اول</span><h1>{FRIDAY_TITLE}</h1>
         </div>
-        <SkinButton className="game-action-btn friday-action" onClick={onExit}>
-          <ControlContents icon="back">خروج از داستان</ControlContents>
-        </SkinButton>
+        <div className="friday-tools">
+          {!complete && <FridayVoice scene={frame.file} enabled={voiceEnabled} />}
+          <MenuButton className="friday-action" onClick={onExit}>خروج از داستان</MenuButton>
+        </div>
       </header>
 
       <div className="friday-caption">
@@ -64,10 +66,10 @@ export function FridayChapter({ garage, onAdvance, onRace, onUpgrade, onExit }: 
         )}
         <div className="friday-copy">
           <div className="friday-scene-meta">
+            <h2 ref={titleRef} tabIndex={-1}>{complete ? 'تا جمعهٔ بعد' : frame.title}</h2>
             <span>{complete ? 'مرحلهٔ اول کامل شد' : `قاب ${number.format(scene + 1)} از ${number.format(FRIDAY_SCENES.length)}`}</span>
-            {frame.speaker && <span>{FRIDAY_NAMES[frame.speaker]}</span>}
+            {!complete && speaker && <span>{speaker}</span>}
           </div>
-          <h2 ref={titleRef} tabIndex={-1}>{complete ? 'تا جمعهٔ بعد' : frame.title}</h2>
           <p>{complete ? 'آرش موتور را کنار در پارک کرد. مسابقهٔ بعدی از روی پل چوبی می‌گذرد.' : frame.text}</p>
           {scene === FRIDAY_PRIZE && place && (
             <p className="friday-result">
@@ -84,19 +86,19 @@ export function FridayChapter({ garage, onAdvance, onRace, onUpgrade, onExit }: 
         <div className="friday-nav">
           {scene === FRIDAY_GARAGE ? (
             <>
-              <SkinButton className="game-action-btn primary friday-action"
+              <MenuButton tone="amber" className="friday-action"
                 disabled={level >= MAX_UPGRADE_LEVEL || garage.coins < price}
                 onClick={() => onUpgrade(level)}>
-                <ControlContents>ارتقای کمک · {number.format(price)} سکه</ControlContents>
-              </SkinButton>
-              <SkinButton className="game-action-btn friday-action" onClick={() => onAdvance(scene)}>
-                <ControlContents>نگه‌داشتن سکه‌ها</ControlContents>
-              </SkinButton>
+                ارتقای کمک · {number.format(price)} سکه
+              </MenuButton>
+              <MenuButton className="friday-action" onClick={() => onAdvance(scene)}>
+                نگه‌داشتن سکه‌ها
+              </MenuButton>
             </>
           ) : (
-            <SkinButton className="game-action-btn primary friday-action" onClick={action.run}>
-              <ControlContents>{action.label}</ControlContents>
-            </SkinButton>
+            <MenuButton tone="amber" className="friday-action" onClick={action.run}>
+              {action.label}
+            </MenuButton>
           )}
         </div>
       </div>
