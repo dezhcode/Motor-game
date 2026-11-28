@@ -25,8 +25,7 @@
   --counter-padding: 9px;
 }
 .painted-hud .painted-counter {
-  --counter-start: #10292e;
-  --counter-middle: #183a3ff5;
+  --counter-start: #10292ef2;
   min-width: calc(var(--counter-width) + var(--counter-inset));
   padding-left: calc(var(--counter-padding) + var(--counter-inset));
   padding-right: 9px;
@@ -34,7 +33,7 @@
   justify-content: flex-start;
   border: 0;
   border-image: none;
-  background: linear-gradient(to right, var(--counter-start), var(--counter-middle) 62%, transparent);
+  background: linear-gradient(to right, var(--counter-start), transparent 72px);
   color: var(--race-ui-cream);
   font-size: 19px;
   font-variant-numeric: tabular-nums;
@@ -49,12 +48,12 @@
 .painted-hud .painted-counter strong { font-weight: 800; }
 .painted-hud .painted-counter.friday-position {
   justify-content: flex-end;
+  background: linear-gradient(to right, #10292e, #183a3ff5 62%, transparent);
   color: #ffdda3;
   font-size: clamp(12px, 2.1vw, 17px);
 }
 .painted-hud .painted-fuel-counter.is-low {
-  --counter-start: #793d28;
-  --counter-middle: #613d2cf5;
+  --counter-start: #793d28f5;
 }
 .painted-hud .painted-timer {
   min-width: 108px;
