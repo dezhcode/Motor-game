@@ -19,16 +19,22 @@
   text-shadow: 0 1px 2px #071d20;
   box-shadow: inset 0 1px #ecf8d32a, 0 2px #091719, 0 4px 8px #12211a3d;
 }
+.painted-counters {
+  --counter-inset: max(12px, env(safe-area-inset-left));
+  --counter-width: 140px;
+  --counter-padding: 9px;
+}
 .painted-hud .painted-counter {
-  --counter-start: #10292ef2;
-  --counter-middle: #183a3fdd;
-  min-width: 140px;
-  padding-inline: 9px;
+  --counter-start: #10292e;
+  --counter-middle: #183a3ff5;
+  min-width: calc(var(--counter-width) + var(--counter-inset));
+  padding-left: calc(var(--counter-padding) + var(--counter-inset));
+  padding-right: 9px;
   gap: 8px;
   justify-content: flex-start;
   border: 0;
   border-image: none;
-  background: linear-gradient(to right, var(--counter-start), var(--counter-middle) 52%, transparent);
+  background: linear-gradient(to right, var(--counter-start), var(--counter-middle) 62%, transparent);
   color: var(--race-ui-cream);
   font-size: 19px;
   font-variant-numeric: tabular-nums;
@@ -47,8 +53,8 @@
   font-size: clamp(12px, 2.1vw, 17px);
 }
 .painted-hud .painted-fuel-counter.is-low {
-  --counter-start: #793d28f5;
-  --counter-middle: #613d2cdd;
+  --counter-start: #793d28;
+  --counter-middle: #613d2cf5;
 }
 .painted-hud .painted-timer {
   min-width: 108px;
@@ -150,7 +156,8 @@
   .race-toolbar-button { width: 40px; height: 40px; }
 }
 @media (max-height: 440px) {
-  .painted-hud .painted-counter { min-width: 115px; padding-inline: 7px 9px; font-size: 16px; }
+  .painted-counters { --counter-width: 115px; --counter-padding: 7px; }
+  .painted-hud .painted-counter { font-size: 16px; }
   .painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) { flex-basis: 24px; width: 24px; height: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .race-button { transition: none; } }

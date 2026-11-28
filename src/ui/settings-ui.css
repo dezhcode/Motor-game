@@ -1,0 +1,155 @@
+.overlay-backdrop.settings-backdrop {
+  padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom));
+  background: #092024a8;
+  backdrop-filter: blur(2px);
+}
+
+.settings-dialog {
+  --front-cream: #fff0cf;
+  --settings-gold: #ffcd7f;
+  --settings-muted: #d5e2cf;
+  width: min(720px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(10px, 1.55vw, 16px);
+  border: 1px solid #c6b27f;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 73% 0%, #365d5a, #214348 48%, #142e34);
+  box-shadow: inset 0 0 0 3px #152e33, 0 5px #091a1c, 0 16px 34px #07141699;
+  color: var(--front-cream);
+  line-height: 1.35;
+}
+
+.settings-header,
+.settings-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-header {
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #9bc2b346;
+}
+.settings-title-wrap > .front-icon { color: var(--settings-gold); }
+.settings-title-wrap h2 {
+  margin: 0;
+  color: var(--settings-gold);
+  font-size: clamp(18px, 3.2vw, 26px);
+  font-weight: 950;
+  line-height: 1.3;
+}
+.settings-title-wrap p {
+  margin: 2px 0 0;
+  color: var(--settings-muted);
+  font-size: 12px;
+}
+
+.settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(10px, 2vw, 18px);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 3px 5px;
+  scrollbar-color: #769c91 #142e34;
+}
+.settings-controls-col,
+.settings-preview-col { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.settings-toggles-row,
+.settings-actions-stack,
+.tutorial-confirm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.settings-dialog .front-button {
+  min-width: 0;
+  min-height: 34px;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: inset 0 0 0 1px var(--front-rim), inset 0 1px #fff4, 0 2px #091a1d;
+}
+.settings-dialog .front-button:active:not(:disabled) { transform: translateY(2px); }
+.settings-dialog .front-button:disabled { cursor: default; }
+.settings-dialog .front-button:focus-visible,
+.settings-dialog .game-range:focus-visible { outline: 2px solid #fff0bb; outline-offset: 1px; }
+.settings-dialog .settings-close-icon { width: 36px; min-height: 36px; flex: none; padding: 0; }
+.settings-close-icon .front-icon { width: 19px; height: 19px; }
+.settings-dialog .setting-toggle-card { min-height: 42px; padding-inline: 8px; justify-content: flex-start; text-align: start; }
+.setting-toggle-text { display: grid; }
+.setting-toggle-text > span { color: var(--settings-muted); font-size: 11px; }
+.setting-toggle-card[aria-pressed="true"] .setting-toggle-text > span { color: #ffe2a3; }
+.setting-toggle-card .race-action-icon { width: 19px; height: 19px; }
+.settings-actions-stack .front-amber { grid-column: 1 / -1; }
+
+.setting-slider-card {
+  display: grid;
+  padding: 4px 9px;
+  border: 1px solid #8ab4a63d;
+  border-radius: 7px;
+  background: #112e34da;
+}
+.setting-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1px 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.setting-val-pill { color: var(--settings-gold); font-size: 12px; font-variant-numeric: tabular-nums; }
+.game-range { width: 100%; height: 20px; margin: 0; direction: ltr; accent-color: #f5bc62; cursor: pointer; }
+.setting-hint-note { color: var(--settings-muted); font-size: 11px; line-height: 1.4; }
+
+.preview-box-label { color: var(--settings-muted); font-size: 12px; font-weight: 800; }
+.layout-preview-stage {
+  position: relative;
+  width: 100%;
+  min-height: 80px;
+  max-height: clamp(95px, 32vh, 160px);
+  overflow: hidden;
+  border: 1px solid #9abbb088;
+  border-radius: 8px;
+  background: linear-gradient(0deg, #162d2d82, transparent 50%),
+    url("/assets/art/home/desert.webp") center 68% / cover no-repeat;
+}
+.preview-top-hud { position: absolute; inset: 6px auto auto 0; display: grid; gap: 2px; }
+.preview-top-hud span { width: 29px; height: 4px; background: linear-gradient(to right, #10292e 45%, transparent); }
+.preview-bike-dot {
+  position: absolute;
+  inset: 16% 37% 17%;
+  background: url("/assets/art/home/hero-jump.webp") center / contain no-repeat;
+}
+.preview-controls-row {
+  position: absolute;
+  inset: auto 0 0;
+  direction: ltr;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.preview-clamp-note,
+.tutorial-confirm-box {
+  padding: 5px 8px 7px;
+  border: 1px solid #d9af6266;
+  border-radius: 7px;
+  background: #294241;
+  color: #ffe0a9;
+  font-size: 11px;
+}
+.tutorial-confirm-box p { margin: 0 0 6px; font-size: 12px; }
+
+@media (max-height: 340px) {
+  .settings-body { padding-block-end: 3px; }
+  .layout-preview-stage { min-height: 72px; max-height: 82px; }
+  .preview-clamp-note { padding-block: 4px; }
+}
+@media (max-width: 510px) {
+  .settings-body { grid-template-columns: minmax(0, 1fr); }
+}

@@ -819,8 +819,7 @@
     .game-dialog-frame,
     .game-action-btn,
     .game-icon-btn,
-    .skip-tutorial-btn,
-    .setting-toggle-card
+    .skip-tutorial-btn
   ):has(> .bitmap-surface) {
   isolation: isolate;
   border-image: none !important;
@@ -832,8 +831,7 @@
   :where(
     .game-action-btn,
     .game-icon-btn,
-    .skip-tutorial-btn,
-    .setting-toggle-card
+    .skip-tutorial-btn
   ):has(> .bitmap-surface) {
   position: relative;
   --skin-image: var(--ui-dark);
@@ -847,18 +845,11 @@
 .game-shell .game-icon-btn.accent:has(> .bitmap-surface) {
   --skin-image: var(--ui-square-amber);
 }
-.game-shell .setting-toggle-card.is-on:has(> .bitmap-surface) {
-  --skin-image: var(--ui-selected);
-}
-.game-shell .setting-toggle-card.is-on:has(> .bitmap-surface)::before {
-  display: none !important;
-}
 .game-shell
   :where(
     .game-action-btn,
     .game-icon-btn,
-    .skip-tutorial-btn,
-    .setting-toggle-card
+    .skip-tutorial-btn
   ):has(> .bitmap-surface):active {
   --skin-image: var(--ui-dark-down);
 }
@@ -870,9 +861,6 @@
 }
 .game-shell .game-icon-btn.accent:has(> .bitmap-surface):active {
   --skin-image: var(--ui-square-amber-down);
-}
-.game-shell .setting-toggle-card.is-on:has(> .bitmap-surface):active {
-  --skin-image: var(--ui-selected-down);
 }
 /* Menu skin selection is intentionally more specific than the shared dialog skin. */
 

@@ -41,15 +41,8 @@
     .game-icon-btn,
     .game-action-btn,
     .stat-pill,
-    .setting-toggle-card,
-    .setting-slider-card,
-    .setting-val-pill,
-    .tutorial-confirm-box,
-    .preview-clamp-note,
     .skip-tutorial-btn,
     .tutorial-step-counter,
-    .preview-pill,
-    .preview-corridor-label,
     .fuel-warning,
     .record-badge,
     .tutorial-item.illustrated,
@@ -74,16 +67,14 @@
   border-image: var(--ui-title) 0 500 fill / 0
     calc(var(--bitmap-height, 40px) * 0.690607735) / 0 stretch !important;
 }
-.desert-menu :is(.is-previewed, .selected-mode),
-.game-shell .setting-toggle-card.is-on {
+.desert-menu :is(.is-previewed, .selected-mode) {
   position: relative;
   isolation: isolate;
   border-image-source: var(--ui-panel) !important;
 }
 /* The selected source has translucent patches inside its face. Keep the opaque
    dark bitmap under it so scenery cannot leak through the selected face. */
-.desert-menu :is(.is-previewed, .selected-mode)::before,
-.game-shell .setting-toggle-card.is-on::before {
+.desert-menu :is(.is-previewed, .selected-mode)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -313,72 +304,6 @@
 .game-shell .dialog-rivets {
   display: none !important;
 }
-.game-shell .game-range {
-  -webkit-appearance: none;
-  appearance: none;
-  background: none !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-.game-shell .game-range::-webkit-slider-runnable-track {
-  height: 14px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  border-image: var(--ui-track) 0 500 fill / 0 9.66850829px / 0 stretch;
-}
-.game-shell .game-range::-moz-range-track {
-  height: 14px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  border-image: var(--ui-track) 0 500 fill / 0 9.66850829px / 0 stretch;
-}
-.game-shell .game-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 28px;
-  height: 28px;
-  margin-top: -7px;
-  background: center/contain no-repeat
-    url("../../public/assets/art/ui-bitmaps/slider-thumb.webp");
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.game-shell .game-range::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-  background: center/contain no-repeat
-    url("../../public/assets/art/ui-bitmaps/slider-thumb.webp");
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.game-shell .layout-preview-stage {
-  background: center/cover no-repeat
-    url("../../public/assets/art/home/desert.webp");
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  border-image: var(--ui-panel) 190 / 8px / 0 stretch;
-  isolation: isolate;
-}
-.game-shell :is(.preview-sky-band, .preview-dune-band, .preview-dots) {
-  display: none !important;
-}
-.game-shell .preview-bike-dot {
-  background: center/contain no-repeat
-    url("../../public/assets/art/home/hero-jump.webp");
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  width: 70px;
-  height: 50px;
-}
 .game-shell .tutorial-step-dot {
   background: center/contain no-repeat
     url("../../public/assets/art/ui-bitmaps/icon-star-empty.webp");
@@ -490,21 +415,12 @@
   border-image-source: url("../../public/assets/art/ui-bitmaps/panel-dark-pressed.webp") !important;
   transform: none !important;
 }
-.desert-menu :is(.selected-mode, .is-previewed):active,
-.game-shell .setting-toggle-card.is-on:active {
+.desert-menu :is(.selected-mode, .is-previewed):active {
   border-image-source: url("../../public/assets/art/ui-bitmaps/panel-dark-pressed.webp") !important;
 }
-.desert-menu :is(.selected-mode, .is-previewed):active::before,
-.game-shell .setting-toggle-card.is-on:active::before {
+.desert-menu :is(.selected-mode, .is-previewed):active::before {
   border-image-source: url("../../public/assets/art/ui-bitmaps/panel-selected-pressed.webp");
 }
-.game-shell .setting-toggle-card:active {
-  border-image-source: url("../../public/assets/art/ui-bitmaps/panel-dark-pressed.webp") !important;
-}
-.game-shell .layout-preview-stage {
-  border-image-slice: 190 !important;
-}
-
 /* Keep square artwork square, including arrow and close controls on short phones. */
 .desert-menu :is(.icon-button, .garage-arrow),
 .game-shell .game-icon-btn {

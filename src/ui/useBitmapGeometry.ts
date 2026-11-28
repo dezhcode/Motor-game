@@ -6,11 +6,9 @@ const SURFACES = [
   '.metal-panel', '.metal-button', '.menu-text-button', '.ownership-badge',
   '.owned-tag', '.price-tag', '.soon-label', '.game-plaque', '.game-dialog-frame',
   '.game-icon-btn', '.game-action-btn', '.hint-banner', '.stat-pill',
-  '.setting-toggle-card', '.setting-slider-card', '.setting-val-pill',
-  '.tutorial-confirm-box', '.preview-clamp-note', '.skip-tutorial-btn',
-  '.tutorial-step-counter', '.preview-pill', '.preview-corridor-label',
+  '.skip-tutorial-btn', '.tutorial-step-counter',
   '.fuel-warning', '.record-badge', '.tutorial-item.illustrated',
-  '.painted-timer', '.painted-counter', '.bitmap-meter', '.game-range',
+  '.painted-timer', '.painted-counter', '.bitmap-meter',
   '.progress-track', '.progress-fill',
 ].join(',');
 

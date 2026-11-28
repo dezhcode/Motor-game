@@ -1,6 +1,4 @@
-import { SkinButton } from "./BitmapSurface";
-import { ControlCopy } from "./ControlContents";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { resolveDrivePlacement } from "../input/controlLayout";
 import type {
   ResolvedControlLayout,
@@ -13,8 +11,9 @@ import {
 } from "../storage/settingsStorage";
 import { DriveControlArt } from "./GameControlsArtwork";
 import type { VehicleId } from "../vehicles/vehicleCatalog";
-import { HudActionIconArt } from "./GameUiArtwork";
-import { BitmapIcon } from "./BitmapArtwork";
+import { RaceActionIcon } from "./GameUiArtwork";
+import { MenuButton, MenuIcon } from "./MenuControls";
+import "./settings-ui.css";
 
 interface SettingsModalProps {
   settings: GameSettings;
@@ -41,6 +40,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [confirmTutorialReset, setConfirmTutorialReset] = useState(false);
   const placement = resolveDrivePlacement(resolvedLayout, vehicleId);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.repeat) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape, true);
+    return () => window.removeEventListener("keydown", closeOnEscape, true);
+  }, [onClose]);
 
   const scalePct = Math.round(resolvedLayout.effectiveScale * 100);
   const requestedScalePct = Math.round(settings.controls.buttonScale * 100);
@@ -75,10 +85,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     23,
     Math.round(placement.throttleHeight * previewScaleFactor),
   );
-  const previewGap = Math.max(
-    3,
-    Math.round(resolvedLayout.clusterGap * previewScaleFactor),
-  );
   const previewPadX = Math.max(
     4,
     Math.round(
@@ -112,48 +118,36 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div
       className="overlay-backdrop settings-backdrop"
       role="dialog"
+      dir="rtl"
       aria-modal="true"
-      aria-label="تنظیمات بازی"
+      aria-labelledby="settings-title"
     >
-      <div className="overlay-card game-dialog-frame settings-dialog">
-        <div className="dialog-rivets" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-
-        <div className="settings-header">
+      <div className="settings-dialog">
+        <header className="settings-header">
           <div className="settings-title-wrap">
-            <HudActionIconArt kind="settings" />
+            <MenuIcon name="gear" />
             <div>
-              <h2 className="game-title settings-title">
-                تنظیمات کنترل و بازی
-              </h2>
-              <p className="game-subtitle settings-subtitle">
-                تغییرات چیدمان فوراً روی پیش‌نمایش و دکمه‌ها اعمال و ذخیره
-                می‌شوند
-              </p>
+              <h2 id="settings-title">تنظیمات بازی</h2>
+              <p>تغییرات به‌صورت خودکار ذخیره می‌شوند.</p>
             </div>
           </div>
-          <SkinButton
-            type="button"
-            className="game-icon-btn settings-close-icon"
+          <MenuButton
+            className="settings-close-icon"
+            icon="close"
+            autoFocus
             onClick={onClose}
             aria-label="بستن تنظیمات"
             title="بستن"
-          >
-            <BitmapIcon kind="close" />
-          </SkinButton>
-        </div>
+          />
+        </header>
 
         <div className="settings-body">
           {/* Right column in RTL: Audio/Haptic toggles & layout sliders */}
           <div className="settings-controls-col">
             <div className="settings-toggles-row">
-              <SkinButton
-                type="button"
-                className={`setting-toggle-card ${settings.soundEnabled ? "is-on" : "is-off"}`}
+              <MenuButton
+                className="setting-toggle-card"
+                tone={settings.soundEnabled ? "teal" : "steel"}
                 onClick={() =>
                   onUpdateSettings({
                     ...settings,
@@ -162,16 +156,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }
                 aria-pressed={settings.soundEnabled}
               >
-                <HudActionIconArt kind="sound" active={settings.soundEnabled} />
-                <div className="setting-toggle-text">
+                <RaceActionIcon kind="sound" active={settings.soundEnabled} />
+                <span className="setting-toggle-text">
                   <strong>صدای بازی</strong>
                   <span>{settings.soundEnabled ? "روشن" : "خاموش"}</span>
-                </div>
-              </SkinButton>
+                </span>
+              </MenuButton>
 
-              <SkinButton
-                type="button"
-                className={`setting-toggle-card ${settings.hapticsEnabled ? "is-on" : "is-off"}`}
+              <MenuButton
+                className="setting-toggle-card"
+                tone={settings.hapticsEnabled ? "teal" : "steel"}
                 onClick={() =>
                   onUpdateSettings({
                     ...settings,
@@ -180,15 +174,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }
                 aria-pressed={settings.hapticsEnabled}
               >
-                <HudActionIconArt
+                <RaceActionIcon
                   kind="haptics"
                   active={settings.hapticsEnabled}
                 />
-                <div className="setting-toggle-text">
+                <span className="setting-toggle-text">
                   <strong>لرزش (ویبره)</strong>
                   <span>{settings.hapticsEnabled ? "روشن" : "خاموش"}</span>
-                </div>
-              </SkinButton>
+                </span>
+              </MenuButton>
             </div>
 
             <div className="setting-slider-card">
@@ -229,7 +223,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   فاصلهٔ پدال‌ها از نشانگرها
                 </label>
                 <span className="setting-val-pill">
-                  {effectiveEdge} px
+                  <bdi dir="ltr">{effectiveEdge} px</bdi>
                   {effectiveEdge < settings.controls.edgeMarginPx
                     ? ` (محدود از ${settings.controls.edgeMarginPx})`
                     : ""}
@@ -279,8 +273,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 }
               />
               <span className="setting-hint-note">
-                شفافیت فقط ظاهر دکمه‌ها را تغییر می‌دهد و ناحیهٔ لمس همیشه فعال
-                می‌ماند.
+                شفافیت روی ناحیهٔ لمس اثر ندارد.
               </span>
             </div>
           </div>
@@ -291,19 +284,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div
               className="layout-preview-stage"
               style={{ aspectRatio: `${previewRatio.toFixed(2)} / 1` }}
+              role="img"
               aria-label="پیش‌نمایش چیدمان دکمه‌های لمسی"
             >
-              <div className="preview-sky-band" />
-              <div className="preview-dune-band" />
-              <div className="preview-top-hud">
-                <span className="preview-pill" />
-                <span className="preview-dots" />
+              <div className="preview-top-hud" aria-hidden="true">
+                <span /><span /><span />
               </div>
-
-              <div className="preview-center-corridor" aria-hidden="true">
-                <span className="preview-bike-dot" />
-                <span className="preview-corridor-label">مسیر دید رانندگی</span>
-              </div>
+              <div className="preview-bike-dot" aria-hidden="true" />
 
               <div
                 className="preview-controls-row"
@@ -311,48 +298,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   paddingLeft: `${previewPadX}px`,
                   paddingRight: `${previewPadX}px`,
                   paddingBottom: `${previewPadY}px`,
+                  opacity: resolvedLayout.buttonOpacity,
                 }}
               >
                 <div
-                  className="preview-cluster"
                   style={{
-                    gap: `${previewGap}px`,
-                    opacity: resolvedLayout.buttonOpacity,
+                    width: previewBrakeW,
+                    height: previewBrakeH,
                   }}
                 >
-                  <div
-                    style={{
-                      width: `${previewBrakeW}px`,
-                      height: `${previewBrakeH}px`,
-                    }}
-                  >
-                    <DriveControlArt kind="brake" pressed={false} motorcycle={placement.motorcycle} />
-                  </div>
+                  <DriveControlArt kind="brake" pressed={false} motorcycle={placement.motorcycle} />
                 </div>
 
                 <div
-                  className="preview-cluster"
                   style={{
-                    gap: `${previewGap}px`,
-                    opacity: resolvedLayout.buttonOpacity,
+                    width: previewGasW,
+                    height: previewGasH,
                   }}
                 >
-                  <div
-                    style={{
-                      width: `${previewGasW}px`,
-                      height: `${previewGasH}px`,
-                    }}
-                  >
-                    <DriveControlArt kind="gas" pressed={false} motorcycle={placement.motorcycle} />
-                  </div>
+                  <DriveControlArt kind="gas" pressed={false} motorcycle={placement.motorcycle} />
                 </div>
               </div>
             </div>
 
             {(resolvedLayout.wasClampedForScreen || placement.bottomPadding < resolvedLayout.effectiveEdgeY) && (
               <div className="preview-clamp-note">
-                به‌دلیل اندازهٔ نمایشگر فعلی، فاصله یا بزرگی دکمه در محدودهٔ امن
-                مهار شده است.
+                اندازه یا فاصله برای این صفحه محدود شده است.
               </div>
             )}
 
@@ -363,49 +334,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   می‌دهی؟
                 </p>
                 <div className="tutorial-confirm-actions">
-                  <SkinButton
-                    type="button"
-                    className="game-action-btn primary compact-btn"
-                    onClick={onReplayTutorial}
-                  >
-                    <ControlCopy>بله، شروع آموزش</ControlCopy>
-                  </SkinButton>
-                  <SkinButton
-                    type="button"
-                    className="game-action-btn secondary compact-btn"
-                    onClick={() => setConfirmTutorialReset(false)}
-                  >
-                    <ControlCopy>انصراف</ControlCopy>
-                  </SkinButton>
+                  <MenuButton tone="amber" onClick={onReplayTutorial}>بله، شروع آموزش</MenuButton>
+                  <MenuButton onClick={() => setConfirmTutorialReset(false)}>انصراف</MenuButton>
                 </div>
               </div>
             )}
 
             <div className="settings-actions-stack">
-              <SkinButton
-                type="button"
-                className="game-action-btn secondary compact-btn"
-                onClick={onResetLayout}
-                disabled={isDefaultLayout}
-              >
-                <ControlCopy>بازگرداندن چیدمان پیش‌فرض</ControlCopy>
-              </SkinButton>
-
-              <SkinButton
-                type="button"
-                className="game-action-btn secondary compact-btn"
-                onClick={handleTutorialClick}
-              >
-                <ControlCopy>اجرای دوبارهٔ آموزش</ControlCopy>
-              </SkinButton>
-
-              <SkinButton
-                type="button"
-                className="game-action-btn primary compact-btn"
-                onClick={onClose}
-              >
-                <ControlCopy>بستن</ControlCopy>
-              </SkinButton>
+              <MenuButton onClick={onResetLayout} disabled={isDefaultLayout} aria-label="بازگرداندن چیدمان پیش‌فرض">
+                چیدمان پیش‌فرض
+              </MenuButton>
+              <MenuButton onClick={handleTutorialClick}>اجرای دوبارهٔ آموزش</MenuButton>
+              <MenuButton tone="amber" onClick={onClose}>بستن</MenuButton>
             </div>
           </div>
         </div>
