@@ -47,6 +47,11 @@ jobs:
         run: |
           npm run build:apk
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
+          for frame in {01..09}; do
+            for clip in public/assets/audio/friday/"$frame"-*.mp3; do
+              cmp "$clip" "dist/${clip#public/}"
+            done
+          done
           node --input-type=module - <<'JS'
           import { writeFileSync } from 'node:fs';
           writeFileSync('dist/build-info.json', JSON.stringify({
@@ -149,7 +154,9 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          KavirSavar 1.4: the garage now shows one large vehicle preview, switches vehicles with the category tabs and arrows, and displays a redesigned nine-slice specifications panel with numeric ratings, ownership status and purchase balance.
+          KavirSavar 1.4 includes the updated menus, garage, settings, race HUD, and the playable Dusty Fridays chapter.
+
+          The APK includes the offline menu soundtrack and all nine Persian story tracks, with narration and dialogue by Arash and Khale Nahid.
 
           Source branch: codex/development
           Source commit: ${GITHUB_SHA}
