@@ -1,6 +1,5 @@
 .friday-chapter {
   --friday-edge: clamp(9px, 1.7vw, 25px);
-  --friday-panel: linear-gradient(165deg, #25484cf2, #10292ef5);
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -21,28 +20,35 @@
 .friday-header,
 .friday-caption {
   position: absolute;
-  left: max(var(--friday-edge), env(safe-area-inset-left));
-  right: max(var(--friday-edge), env(safe-area-inset-right));
+  inset-inline: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
+  text-shadow: 0 1px 3px #091d22;
+}
+.friday-header::before,
+.friday-caption::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 .friday-header {
-  top: max(9px, env(safe-area-inset-top));
+  top: 0;
+  padding: max(9px, env(safe-area-inset-top)) max(var(--friday-edge), env(safe-area-inset-right)) 0
+    max(var(--friday-edge), env(safe-area-inset-left));
   justify-content: space-between;
   gap: 8px;
 }
-.friday-heading,
-.friday-caption {
-  border: 1px solid #c9b37e;
-  border-radius: 9px;
-  background: var(--friday-panel);
-  box-shadow: 0 3px 8px #0c242a66;
+.friday-header::before {
+  inset-block: 0 -28px;
+  background: linear-gradient(to bottom, #10292ed4, #142e314b 58%, transparent);
 }
 .friday-heading {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 9px;
   white-space: nowrap;
 }
 .friday-heading span,
@@ -58,11 +64,15 @@
 }
 .friday-tools { display: flex; align-items: center; gap: 6px; }
 .friday-caption {
-  max-width: 700px;
-  margin-inline: auto;
-  bottom: max(9px, env(safe-area-inset-bottom));
+  bottom: 0;
   gap: clamp(7px, 1.5vw, 16px);
-  padding: 6px 9px;
+  padding: 6px max(var(--friday-edge), env(safe-area-inset-right), calc((100% - 680px) / 2))
+    max(15px, calc(env(safe-area-inset-bottom) + 6px))
+    max(var(--friday-edge), env(safe-area-inset-left), calc((100% - 680px) / 2));
+}
+.friday-caption::before {
+  inset-block: -36px 0;
+  background: linear-gradient(to top, #10292ef8, #10292ee6 32%, #142e3199 66%, transparent);
 }
 .friday-copy { min-width: 0; flex: 1; }
 .friday-copy h2 {
@@ -101,15 +111,9 @@
   overflow: hidden;
 }
 .friday-portrait img { display: block; width: 100%; transform: scale(1.45); transform-origin: center top; }
-.painted-counters .friday-position {
-  justify-content: center;
-  padding-inline: 8px;
-  color: #ffdda3;
-  font-size: clamp(12px, 2.1vw, 17px);
-}
 @media (max-width: 620px) {
   .friday-portrait { display: none; }
-  .friday-caption { gap: 6px; padding: 5px 7px; }
+  .friday-caption { gap: 6px; }
   .friday-chapter .friday-action { padding-inline: 8px; }
   .friday-chapter .friday-voice { padding: 0; }
 }

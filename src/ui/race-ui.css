@@ -9,7 +9,7 @@
     linear-gradient(#ffda87, #efb34f 55%, #cb8737);
 }
 
-.painted-hud :is(.painted-counter, .painted-timer, .hint-banner),
+.painted-hud :is(.painted-timer, .hint-banner),
 .race-pause-time {
   border: 1px solid var(--race-ui-rim);
   border-image: none;
@@ -20,12 +20,19 @@
   box-shadow: inset 0 1px #ecf8d32a, 0 2px #091719, 0 4px 8px #12211a3d;
 }
 .painted-hud .painted-counter {
+  --counter-start: #10292ef2;
+  --counter-middle: #183a3fdd;
   min-width: 140px;
   padding-inline: 9px;
   gap: 8px;
   justify-content: flex-start;
+  border: 0;
+  border-image: none;
+  background: linear-gradient(to right, var(--counter-start), var(--counter-middle) 52%, transparent);
+  color: var(--race-ui-cream);
   font-size: 19px;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #071d20;
 }
 .painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) {
   flex: 0 0 30px;
@@ -34,10 +41,14 @@
 }
 .painted-counter .pickup-hud-icon img { width: 100%; height: 100%; }
 .painted-hud .painted-counter strong { font-weight: 800; }
-.painted-hud .friday-position { justify-content: center; }
+.painted-hud .painted-counter.friday-position {
+  justify-content: flex-end;
+  color: #ffdda3;
+  font-size: clamp(12px, 2.1vw, 17px);
+}
 .painted-hud .painted-fuel-counter.is-low {
-  border-color: #ffc56e;
-  box-shadow: inset 0 0 0 1px #ffc56e47, 0 2px #493123;
+  --counter-start: #793d28f5;
+  --counter-middle: #613d2cdd;
 }
 .painted-hud .painted-timer {
   min-width: 108px;
