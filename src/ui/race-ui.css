@@ -1,0 +1,145 @@
+/* The shared race surfaces are scoped to the HUD and its pause dialog. */
+:is(.painted-hud, .race-pause-overlay) {
+  --race-ui-cream: #fff0cf;
+  --race-ui-rim: #b7a278;
+  --race-ui-surface: linear-gradient(165deg, #25484c, #163539 48%, #10292e);
+  --race-ui-button: linear-gradient(150deg, #ffffff14 0 16%, transparent 16% 74%, #ffffff09 74%),
+    linear-gradient(#42666a, #25484d 55%, #183438);
+  --race-ui-gold: linear-gradient(150deg, #ffffff21 0 16%, transparent 16% 74%, #ffffff09 74%),
+    linear-gradient(#ffda87, #efb34f 55%, #cb8737);
+}
+
+.painted-hud :is(.painted-counter, .painted-timer, .hint-banner),
+.race-pause-time {
+  border: 1px solid var(--race-ui-rim);
+  border-image: none;
+  border-radius: 8px;
+  background: var(--race-ui-surface);
+  color: var(--race-ui-cream);
+  text-shadow: 0 1px 2px #071d20;
+  box-shadow: inset 0 1px #ecf8d32a, 0 2px #091719, 0 4px 8px #12211a3d;
+}
+.painted-hud .painted-counter {
+  min-width: 140px;
+  padding-inline: 9px;
+  gap: 8px;
+  justify-content: flex-start;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+}
+.painted-counter .pickup-hud-icon img { width: 100%; height: 100%; }
+.painted-hud .painted-counter strong { font-weight: 800; }
+.painted-hud .friday-position { justify-content: center; }
+.painted-hud .painted-fuel-counter.is-low {
+  border-color: #ffc56e;
+  box-shadow: inset 0 0 0 1px #ffc56e47, 0 2px #493123;
+}
+.painted-hud .painted-timer {
+  min-width: 108px;
+  justify-content: center;
+  padding: 4px 10px;
+  gap: 6px;
+}
+.painted-hud .hint-banner {
+  border-color: #aac2b7;
+  margin-top: 7px;
+  padding: 3px 12px;
+  font-size: 13px;
+}
+.painted-hud .hint-banner.is-feedback {
+  border-color: #e1c185;
+  background: linear-gradient(#326760, #174340);
+}
+
+.race-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #91ae9c;
+  border-radius: 9px;
+  background: var(--race-ui-button);
+  color: var(--race-ui-cream);
+  text-shadow: 0 1px 2px #10282d;
+  box-shadow: inset 0 1px #edf5db3b, 0 3px #0a1a1d, 0 5px 8px #0b1a2150;
+  font: 900 15px/1.2 var(--game-font);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 60ms ease, box-shadow 60ms ease;
+}
+.race-button-primary {
+  background: var(--race-ui-gold);
+  border-color: #ffe2a4;
+  box-shadow: inset 0 1px #fff7d289, 0 3px #653d22, 0 5px 8px #1c180c55;
+  color: #372719;
+  text-shadow: 0 1px #ffe6a8;
+}
+.race-button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 3px #1021246b, 0 1px #071719;
+}
+.race-button:focus-visible { outline: 2px solid #fff0bb; outline-offset: 2px; }
+.race-action-icon { display: block; width: 22px; height: 22px; flex: none; pointer-events: none; }
+.race-toolbar-button { width: 48px; height: 48px; padding: 0; flex: none; }
+.race-toolbar-button.is-off { opacity: .75; }
+.race-skip-button { min-height: 40px; padding: 4px 10px; white-space: nowrap; }
+
+.race-pause-overlay {
+  background: #092024a8;
+  backdrop-filter: blur(1.7px);
+}
+.race-pause-card {
+  width: min(360px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 18px 19px 20px;
+  border: 1px solid #c6b27f;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 73% 0%, #365d5a, #214348 48%, #142e34);
+  box-shadow: inset 0 0 0 3px #152e33, 0 7px #091a1c, 0 16px 34px #07141699;
+  color: var(--race-ui-cream);
+  text-align: center;
+}
+.race-pause-card h2 {
+  margin: 0;
+  color: #ffcd7f;
+  font-size: 28px;
+  font-weight: 950;
+  line-height: 1.5;
+  text-shadow: 0 2px #142e33;
+}
+.race-pause-step { color: #d8e4cf; margin: 4px 0 0; font-size: 13px; }
+.race-pause-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.race-pause-time .hud-badge-svg { width: 16px; height: 16px; }
+.race-pause-time strong { font-weight: 900; font-size: 14px; font-variant-numeric: tabular-nums; }
+.race-pause-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 13px;
+}
+.race-pause-actions .race-button { min-width: 0; min-height: 36px; padding: 4px 8px; }
+.race-pause-actions .race-button-primary { min-height: 42px; font-size: 18px; }
+.race-pause-actions .race-action-icon { width: 17px; height: 17px; }
+.race-pause-wide { grid-column: 1 / -1; }
+
+@media (max-height: 500px) {
+  .race-toolbar-button { width: 40px; height: 40px; }
+}
+@media (max-height: 440px) {
+  .painted-hud .painted-counter { min-width: 115px; padding-inline: 7px 9px; font-size: 16px; }
+  .painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) { flex-basis: 24px; width: 24px; height: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .race-button { transition: none; } }

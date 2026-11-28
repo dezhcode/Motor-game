@@ -1,5 +1,3 @@
-import { SkinButton } from "./BitmapSurface";
-import { ControlCopy } from "./ControlContents";
 import { PaintedDashboard } from "./PaintedDashboard";
 import React, { useEffect, useState } from "react";
 import type { GameEngine, HudSnapshot } from "../game/GameEngine";
@@ -15,8 +13,8 @@ import { formatTimeEnglish } from "../storage/bestTimeStorage";
 import { DriveControlArt } from "./GameControlsArtwork";
 import {
   FinishFlagMiniArt,
-  HudActionIconArt,
   ProgressRiderMarkerArt,
+  RaceActionIcon,
   TimerStopwatchArt,
 } from "./GameUiArtwork";
 
@@ -98,11 +96,13 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   const bannerText =
     isTutorial && tutorialState
       ? (tutorialState.feedbackFa ?? tutorialState.instructionFa)
-      : hud.activeHint;
+      : hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
   const bannerIsFeedback = Boolean(isTutorial && tutorialState?.feedbackFa);
+  const paused = hud.phase === "paused";
 
   return (
-    <div className={`hud-layer painted-hud${isTutorial ? " painted-hud--tutorial" : ""}`}>
+    <div className={`hud-layer painted-hud${isTutorial ? " painted-hud--tutorial" : ""}`}
+      inert={paused} aria-hidden={paused || undefined}>
       <PaintedDashboard hud={hud} engine={engine} gaugeWidth={placement.dashboardWidth} />
       <div>
         <div className="hud-top">
@@ -163,50 +163,50 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
           <div className="hud-actions">
             {isTutorial && (
-              <SkinButton
+              <button
                 type="button"
-                className="skip-tutorial-btn"
+                className="race-button race-skip-button"
                 onClick={onSkipTutorial}
               >
-                <ControlCopy>رد کردن آموزش</ControlCopy>
-              </SkinButton>
+                رد کردن آموزش
+              </button>
             )}
-            <SkinButton
+            <button
               type="button"
-              className={`game-icon-btn ${hud.muted ? "is-off" : ""}`}
+              className={`race-button race-toolbar-button${hud.muted ? " is-off" : ""}`}
               onClick={onToggleMute}
               aria-label={hud.muted ? "فعال کردن صدا" : "قطع صدا"}
               title={hud.muted ? "فعال کردن صدا" : "قطع صدا"}
             >
-              <HudActionIconArt kind="sound" active={!hud.muted} />
-            </SkinButton>
-            <SkinButton
+              <RaceActionIcon kind="sound" active={!hud.muted} />
+            </button>
+            <button
               type="button"
-              className={`game-icon-btn ${!hud.hapticsEnabled ? "is-off" : ""}`}
+              className={`race-button race-toolbar-button${!hud.hapticsEnabled ? " is-off" : ""}`}
               onClick={onToggleHaptics}
               aria-label={hud.hapticsEnabled ? "قطع ویبره" : "فعال کردن ویبره"}
               title={hud.hapticsEnabled ? "قطع ویبره" : "فعال کردن ویبره"}
             >
-              <HudActionIconArt kind="haptics" active={hud.hapticsEnabled} />
-            </SkinButton>
-            <SkinButton
+              <RaceActionIcon kind="haptics" active={hud.hapticsEnabled} />
+            </button>
+            <button
               type="button"
-              className="game-icon-btn"
+              className="race-button race-toolbar-button"
               onClick={onRestart}
               aria-label={isTutorial ? "تکرار این بخش" : "شروع دوباره"}
               title={isTutorial ? "تکرار این بخش" : "شروع دوباره"}
             >
-              <HudActionIconArt kind="restart" />
-            </SkinButton>
-            <SkinButton
+              <RaceActionIcon kind="restart" />
+            </button>
+            <button
               type="button"
-              className="game-icon-btn accent"
+              className="race-button race-toolbar-button race-button-primary"
               onClick={onPause}
               aria-label="توقف"
               title="توقف"
             >
-              <HudActionIconArt kind="pause" />
-            </SkinButton>
+              <RaceActionIcon kind="pause" />
+            </button>
           </div>
         </div>
 
@@ -215,7 +215,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <div
               className={`hint-banner ${bannerIsFeedback ? "is-feedback" : ""}`}
             >
-              {!isTutorial && hud.tutorialVisible ? "برای شروع گاز بده — " : ""}
               {bannerText}
             </div>
           </div>

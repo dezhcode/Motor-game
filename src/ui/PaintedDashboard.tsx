@@ -8,6 +8,7 @@ import { VehicleGauge } from './VehicleGauge';
 export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine | null; gaugeWidth: number }> = ({ hud, engine, gaugeWidth }) => {
   const countersRef = useRef<HTMLDivElement>(null);
   const remainingMeters = Math.ceil(hud.distanceToFinishM);
+  const lowFuel = hud.fuelRatio < .18;
   useEffect(() => {
     const counters = countersRef.current;
     const shell = counters?.closest('.game-shell');
@@ -32,7 +33,7 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
       <span className="pickup-hud-icon" data-pickup-target="coin"><img key={hud.coinPulse} className={hud.coinPulse ? 'pickup-arrival coin' : ''} src={paintedUrl('coin')} alt=""/></span>
       <strong>{hud.coins}</strong>
     </div>
-    <div className="painted-counter painted-fuel-counter" aria-label={`بنزین ${Math.round(hud.fuelRatio*100)} درصد`}>
+    <div className={`painted-counter painted-fuel-counter${lowFuel ? ' is-low' : ''}`} aria-label={`بنزین ${Math.round(hud.fuelRatio*100)} درصد`}>
       <span className="pickup-hud-icon" data-pickup-target="fuel"><img key={hud.fuelPulse} className={hud.fuelPulse ? 'pickup-arrival fuel' : ''} src={paintedUrl('fuel')} alt=""/></span>
       <strong>{Math.round(hud.fuelRatio*100)}%</strong>
     </div>
@@ -56,7 +57,7 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
   <span className="painted-timer" dir="ltr"><BitmapIcon kind="time"/> {formatTimeEnglish(hud.elapsedMs)}</span>
   <div className="painted-dashboard" style={{ width: gaugeWidth }}>
     <VehicleGauge vehicle={hud.vehicleId} speed={hud.speedKmh} fuel={hud.fuelRatio} />
-    {hud.fuelRatio < .18 && <span className="fuel-warning">بنزین کم است</span>}
+    {lowFuel && <span className="fuel-warning">بنزین کم است</span>}
   </div>
   </>;
 };

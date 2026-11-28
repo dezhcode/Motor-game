@@ -278,7 +278,7 @@ export const App: React.FC = () => {
       <div className="game-stage" inert={showLoading} aria-hidden={showLoading}>
       <div ref={canvasHostRef} className="canvas-host" />
 
-      {hud.phase === 'playing' && !settingsOpen && (
+      {(hud.phase === 'playing' || hud.phase === 'paused') && !settingsOpen && (
         <HudOverlay
           hud={hud}
           inputManager={inputManager}

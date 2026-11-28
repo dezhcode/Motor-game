@@ -8,6 +8,7 @@ import type { TutorialSnapshot } from "../tutorial/TutorialController";
 import {
   ActionBtnIconArt,
   OverlayBadgeArt,
+  RaceActionIcon,
   TimerStopwatchArt,
 } from "./GameUiArtwork";
 import { BitmapIcon } from "./BitmapArtwork";
@@ -34,85 +35,47 @@ export const PauseOverlay: React.FC<{
   const isTutorial = mode === "tutorial";
   return (
     <div
-      className="overlay-backdrop"
+      className="overlay-backdrop race-pause-overlay"
       role="dialog"
       aria-label={isTutorial ? "توقف آموزش" : "توقف بازی"}
+      aria-modal="true"
     >
-      <div className="overlay-card game-dialog-frame">
-        <div className="dialog-rivets" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <OverlayBadgeArt kind="pause" />
-        <h2 className="game-title">
+      <div className="race-pause-card">
+        <h2>
           {isTutorial ? "توقف آموزش" : "توقف بازی"}
         </h2>
-        <p className="game-subtitle">
-          {isTutorial && tutorialState
-            ? `آموزش عملی — بخش ${tutorialState.stepIndex + 1} از ${tutorialState.totalSteps}`
-            : "فیزیک و زمان در حالت توقف است"}
-        </p>
-
-        {!isTutorial && (
-          <div className="stats-row">
-            <div className="stat-pill">
-              <TimerStopwatchArt />
-              <div>
-                <span className="stat-pill-label">زمان فعلی</span>
-                <span className="stat-pill-val">
-                  {formatTimeEnglish(elapsedMs)}
-                </span>
-              </div>
-            </div>
+        {isTutorial ? tutorialState && (
+          <p className="race-pause-step">
+            بخش {tutorialState.stepIndex + 1} از {tutorialState.totalSteps}
+          </p>
+        ) : (
+          <div className="race-pause-time">
+            <TimerStopwatchArt />
+            <span>زمان فعلی</span>
+            <strong dir="ltr">{formatTimeEnglish(elapsedMs)}</strong>
           </div>
         )}
 
-        <div className="btn-row">
-          <SkinButton
-            type="button"
-            className="game-action-btn primary"
-            onClick={onResume}
-          >
-            <ActionBtnIconArt kind="resume" />
-            <ControlCopy>{isTutorial ? "ادامه آموزش" : "ادامه"}</ControlCopy>
-          </SkinButton>
-          <SkinButton
-            type="button"
-            className="game-action-btn secondary"
-            onClick={onRestart}
-          >
-            <ActionBtnIconArt kind="replay" />
-            <ControlCopy>
-              {isTutorial ? "تکرار این بخش" : "شروع دوباره"}
-            </ControlCopy>
-          </SkinButton>
-          <SkinButton
-            type="button"
-            className="game-action-btn secondary"
-            onClick={onOpenSettings}
-          >
-            <ActionBtnIconArt kind="settings" />
-            <ControlCopy>تنظیمات</ControlCopy>
-          </SkinButton>
+        <div className="race-pause-actions">
+          <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onResume} autoFocus>
+            <RaceActionIcon kind="play" />
+            {isTutorial ? "ادامه آموزش" : "ادامه"}
+          </button>
+          <button type="button" className="race-button race-pause-wide" onClick={onRestart}>
+            <RaceActionIcon kind="restart" />
+            {isTutorial ? "تکرار این بخش" : "شروع دوباره"}
+          </button>
+          <button type="button" className="race-button" onClick={onOpenSettings}>
+            <RaceActionIcon kind="settings" />
+            تنظیمات
+          </button>
           {isTutorial && onSkipTutorial && (
-            <SkinButton
-              type="button"
-              className="game-action-btn secondary"
-              onClick={onSkipTutorial}
-            >
-              <ControlCopy>رد کردن آموزش</ControlCopy>
-            </SkinButton>
+            <button type="button" className="race-button" onClick={onSkipTutorial}>رد کردن آموزش</button>
           )}
           {!isTutorial && onExitToMenu && (
-            <SkinButton
-              type="button"
-              className="game-action-btn secondary"
-              onClick={onExitToMenu}
-            >
-              <ControlCopy>{mode === 'story' ? 'بازگشت به داستان' : 'منوی اصلی'}</ControlCopy>
-            </SkinButton>
+            <button type="button" className="race-button" onClick={onExitToMenu}>
+              {mode === 'story' ? 'بازگشت به داستان' : 'منوی اصلی'}
+            </button>
           )}
         </div>
       </div>
