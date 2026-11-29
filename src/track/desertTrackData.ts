@@ -51,6 +51,7 @@ export interface TrackDefinition {
   hazardSaws?: HazardSawDef[];
   rampVisualRanges?: ReadonlyArray<readonly [number, number]>;
   checkpointPoleXs?: ReadonlyArray<number>;
+  airborneCoins?: readonly { x: number; height: number }[];
 }
 
 export function isWoodenRoad(track: TrackDefinition, x: number): boolean {

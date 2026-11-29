@@ -23,6 +23,15 @@ export class RideCollectibles {
         this.pickups.push({id:`pickup:${index}`,kind,x,y:y+(kind === 'fuel' ? .62 : .55),collected:false});
       }
     }
+    if (track.airborneCoins?.length) {
+      for (const { x, height } of track.airborneCoins) {
+        this.pickups.push({
+          id: `airborne-coin:${x}`, kind: 'coin', x,
+          y: sampleTrackHeight(track, x) + height, collected: false,
+        });
+      }
+      this.pickups.sort((a, b) => a.x - b.x);
+    }
   }
   reset(): void {this.coins=0;this.fuel=1;this.previous=null;this.pickups.forEach(p=>p.collected=false);}
   update(dt: number, x: number, y: number, throttle: boolean, consume: boolean): CollectedPickup[] {

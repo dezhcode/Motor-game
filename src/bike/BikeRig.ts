@@ -4,7 +4,8 @@ import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { PhysicsSnapshot } from '../physics/PhysicsWorld';
 import { HeadDynamics } from './HeadDynamics';
 import { MotorcycleFork } from './MotorcycleFork';
-import { ARASH_HEAD, RIDER_SPRITE as R } from './riderSpriteGeometry';
+import { ARASH_HEAD, RAHA_HEAD, RAHA_WHEELS, RIDER_SPRITE as R } from './riderSpriteGeometry';
+import { ScarfRig } from './ScarfRig';
 import { carSprite, isCar, vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 
 export interface BikeSyncControls {
@@ -24,9 +25,11 @@ export class BikeRig {
   private readonly axleAngleOffset: number;
   private readonly nominalAxleAngle: number;
   private readonly fork?: MotorcycleFork;
+  private readonly scarf?: ScarfRig;
 
-  constructor(art: GameArtwork, vehicleId: VehicleId = 'motorcycle') {
+  constructor(art: GameArtwork, vehicleId: VehicleId = 'motorcycle', rider?: 'raha') {
     const jeep = isCar(vehicleId), J = carSprite(vehicleId);
+    const isRaha = !jeep && rider === 'raha';
     const cfg = vehiclePhysics(vehicleId);
     this.wheels = cfg.wheels;
     const geometry = jeep ? J : R;
@@ -37,15 +40,18 @@ export class BikeRig {
     this.nominalAxleAngle = Math.atan2(axleDy, axleDx);
     this.axleAngleOffset = this.nominalAxleAngle - Math.atan2(nativeDy, nativeDx);
     this.chassisLayer.scale.set(Math.hypot(axleDx, axleDy) * PHYSICS_CONFIG.world.pixelsPerMeter / Math.hypot(nativeDx, nativeDy));
-    this.root.label = vehicleId;
+    this.root.label = isRaha ? 'raha' : vehicleId;
     this.chassisLayer.label = 'motorcycle:fixed-body-and-suspension';
     this.root.addChild(this.rearWheelLayer, this.frontWheelLayer, this.chassisLayer);
     for (const [index, layer] of [this.rearWheelLayer, this.frontWheelLayer].entries()) {
-      const wheel = new Sprite(art[jeep ? 'jeep-wheel' : 'rider-wheel']);
+      const wheelKey = index === 0 ? 'raha-rear-wheel' : 'raha-front-wheel';
+      const wheel = new Sprite(art[jeep ? 'jeep-wheel' : isRaha ? wheelKey : 'rider-wheel']);
       wheel.label = `motorcycle:${index === 0 ? 'rear' : 'front'}-wheel`;
-      const center = jeep ? J.wheelCenter : R.wheelCenter;
+      const registration = RAHA_WHEELS[index];
+      const center = jeep ? J.wheelCenter : isRaha ? registration : R.wheelCenter;
       wheel.pivot.set(center.x, center.y);
-      wheel.scale.set(cfg.wheels.radius * PHYSICS_CONFIG.world.pixelsPerMeter / (jeep ? J.wheelRadius : R.wheelRadius));
+      const radius = jeep ? J.wheelRadius : isRaha ? registration.radius : R.wheelRadius;
+      wheel.scale.set(cfg.wheels.radius * PHYSICS_CONFIG.world.pixelsPerMeter / radius);
       layer.addChild(wheel);
     }
     if (jeep) {
@@ -53,16 +59,20 @@ export class BikeRig {
       this.chassisLayer.pivot.set(J.rearAxle.x, J.rearAxle.y);
       return;
     }
-    const isArash = vehicleId === 'motorcycle';
-    this.fork = new MotorcycleFork(art[isArash ? 'rider-body' : 'sport-body']);
-    const head = new Sprite(art[isArash ? 'arash-head' : 'rider-head']);
-    const headScale = isArash ? ARASH_HEAD.scale : R.headScale;
-    const headOffset = isArash ? ARASH_HEAD.offset : R.headOffset;
+    const isArash = !isRaha && vehicleId === 'motorcycle';
+    this.fork = new MotorcycleFork(art[isRaha ? 'raha-body' : isArash ? 'rider-body' : 'sport-body']);
+    const head = new Sprite(art[isRaha ? 'raha-head' : isArash ? 'arash-head' : 'rider-head']);
+    const headScale = isRaha ? RAHA_HEAD.scale : isArash ? ARASH_HEAD.scale : R.headScale;
+    const headOffset = isRaha ? RAHA_HEAD.offset : isArash ? ARASH_HEAD.offset : R.headOffset;
     head.label = 'rider:head';
     head.scale.set(headScale.x, headScale.y);
     head.position.set(headOffset.x - R.neckPivot.x, headOffset.y - R.neckPivot.y);
     this.headPivot.position.set(R.neckPivot.x, R.neckPivot.y);
     this.headPivot.addChild(head);
+    if (isRaha) {
+      this.scarf = new ScarfRig(art['raha-scarf']);
+      this.chassisLayer.addChild(this.scarf.view);
+    }
     this.chassisLayer.addChild(this.fork.shaft, this.fork.slider, this.fork.body, this.headPivot, this.fork.wheelWell);
     this.frontWheelLayer.mask = this.fork.wheelWell;
     this.chassisLayer.pivot.set(R.rearAxle.x, R.rearAxle.y);
@@ -71,6 +81,7 @@ export class BikeRig {
   reset(): void {
     this.headMotion.reset();
     this.headPivot.rotation = 0;
+    this.scarf?.reset();
   }
 
   sync(snapshot: PhysicsSnapshot, _leanInput: -1 | 0 | 1, dt: number, controls?: BikeSyncControls): void {
@@ -106,6 +117,7 @@ export class BikeRig {
       throttle: controls?.throttle ?? false,
       brake: controls?.brake ?? false,
     }, dt);
+    this.scarf?.update(snapshot.chassisVelX, dt);
   }
 
   private syncCarChassis(

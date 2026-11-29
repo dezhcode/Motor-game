@@ -10,6 +10,8 @@ import { createDynamicPropGraphic, createSawWheelGraphic } from './ObstacleGraph
 import { createPaintedTerrain } from './PaintedTerrain';
 import { farShoulderOffset, ROAD_FAR_EDGE } from './roadDepth';
 import type { Pickup } from './RideCollectibles';
+import { FRIDAY_TRACK } from '../story/fridayTrack';
+import { FridayVillage } from '../story/FridayVillage';
 
 const INK = 0x141e26;
 
@@ -28,6 +30,7 @@ export class TrackRenderer {
   private readonly pickupSprites = new Map<string, Sprite>();
   private pickupStates:readonly Pickup[]=[];
   private readonly terrain: ReturnType<typeof createPaintedTerrain>;
+  private readonly fridayVillage?: FridayVillage;
 
   constructor(private readonly track: TrackDefinition, private readonly art: GameArtwork) {
     this.sky = new Sprite(art.sky);this.backgroundContainer.addChild(this.sky);
@@ -38,6 +41,10 @@ export class TrackRenderer {
       this.layers.push({sprite, factor, height, bottom});this.backgroundContainer.addChild(sprite);
     }
     this.terrain = createPaintedTerrain(track, art);
+    if (track === FRIDAY_TRACK) {
+      this.fridayVillage = new FridayVillage(art, x => this.roadsideBaseY(x));
+      this.worldContainer.addChild(this.fridayVillage.root);
+    }
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root, this.obstacleLayer, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
   }
@@ -177,10 +184,11 @@ export class TrackRenderer {
     return -this.lookupY(x) * ppm + edge + 5;
   }
 
-  updateParallax(cam: CameraTransform): void {
+  updateParallax(cam: CameraTransform, time = 0): void {
     this.sky.width = cam.viewportWidth;this.sky.height = cam.viewportHeight;
     const halfView = cam.viewportWidth / (2 * cam.scale);
     const left = cam.worldX * 44 - halfView - 160, right = cam.worldX * 44 + halfView + 160;
+    this.fridayVillage?.update(left, right, time);
     this.terrain.updateView(left,right);
     for(const pickup of this.pickupStates) {
       const sprite=this.pickupSprites.get(pickup.id)!;

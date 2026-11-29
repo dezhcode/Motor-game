@@ -6,6 +6,7 @@ import {
 import { FRIDAY_COMPLETE, FRIDAY_GARAGE, FRIDAY_RECAP, FRIDAY_START_LINE } from '../story/dustyFridays';
 import { FridayRival } from '../story/fridayRival';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
+import { RideCollectibles } from '../track/RideCollectibles';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { vehiclePhysics } from '../vehicles/vehicleCatalog';
 
@@ -51,6 +52,7 @@ describe('Dusty Fridays', () => {
   it('gives a starter rider an actual jump and lets both racers finish', () => {
     const player = new PhysicsWorld(FRIDAY_TRACK, vehiclePhysics('motorcycle'));
     const rival = new FridayRival();
+    const pickups = new RideCollectibles(FRIDAY_TRACK);
     const gas = { throttle: true, brake: false, leanLeft: false, leanRight: false, anyActive: true };
     for (let frame = 0; frame < 30; frame++) rival.step(1 / 60, false);
     expect(rival.pose.chassis.x).toBeCloseTo(FRIDAY_TRACK.startX - 1.3, 1);
@@ -58,12 +60,14 @@ describe('Dusty Fridays', () => {
     let jumped = false;
     for (let frame = 0; frame < 1350; frame++) {
       if (!snap.finished) snap = player.step(1 / 60, gas, true);
+      pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, true, true);
       if (snap.chassis.x > 133 && snap.chassis.x < 149 && !snap.rearGrounded && !snap.frontGrounded)
         jumped = true;
       rival.step(1 / 60, true);
       if (snap.finished && rival.pose.finished) break;
     }
     expect(jumped).toBe(true);
+    expect(pickups.pickups.filter(pickup => pickup.id.startsWith('airborne-coin:') && pickup.collected)).toHaveLength(4);
     expect(snap.finished).toBe(true);
     expect(rival.pose.finished).toBe(true);
   });

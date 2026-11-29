@@ -21,6 +21,11 @@ export const FRIDAY_TRACK: TrackDefinition = {
     afterCrest[afterCrest.length - 1],
   ],
   startX: 4, startY: .72, finishX: 182, minX: -12, maxX: 201,
+  checkpointPoleXs: [1.1, 65, 154],
+  airborneCoins: [
+    { x: 135.6, height: 2.1 }, { x: 136.8, height: 2.35 },
+    { x: 138, height: 2.32 }, { x: 139.2, height: 2.12 },
+  ],
   hints: [
     { id: 'throttle', startX: 0, endX: 13, labelFa: 'گاز بده و مسابقه رو شروع کن' },
     { id: 'jump1', startX: 116, endX: 134, labelFa: 'نزدیک نوک تپه گاز رو رها کن' },

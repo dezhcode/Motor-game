@@ -474,7 +474,7 @@ export class GameEngine {
     this.storyFinishPlace = undefined;
     this.configureRunVehicle();
     if (this.mode === 'story' && this.artwork && this.bikeRig) {
-      const rig = new BikeRig(this.artwork, 'sport');
+      const rig = new BikeRig(this.artwork, 'sport', 'raha');
       const name = new Text({
         text: 'رها',
         style: { fontFamily: 'Ray, sans-serif', fontSize: 10, fontWeight: '700', fill: 0xffffff,
@@ -776,7 +776,7 @@ export class GameEngine {
     );
 
     this.trackRenderer.syncObstacles(snap.dynamicProps, this.animSec);
-    this.trackRenderer.updateParallax(cam);
+    this.trackRenderer.updateParallax(cam, this.animSec);
   }
 
   private resolveHint(chassisX: number): string | null {
