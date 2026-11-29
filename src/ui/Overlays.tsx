@@ -245,56 +245,40 @@ export const FinishOverlay: React.FC<{
 }> = ({ elapsedMs, bestTimeMs, isNewRecord, onReplay, onExitToMenu }) => {
   const stars = elapsedMs <= 24000 ? 3 : elapsedMs <= 32000 ? 2 : 1;
   return (
-    <div className="overlay-backdrop" role="dialog" aria-label="پایان مسیر">
-      <div className="overlay-card game-dialog-frame">
-        <div className="dialog-rivets" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
+    <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-label="پایان مسیر" aria-modal="true" dir="rtl">
+      <div className="race-pause-card race-finish-card">
+        <div className="race-finish-heading">
+          <BitmapIcon kind="flag" />
+          <h2>مسیر تمام شد!</h2>
         </div>
-        <OverlayBadgeArt kind="victory" stars={stars} />
-        {isNewRecord && <div className="record-badge">رکورد جدید ثبت شد!</div>}
-        <h2 className="game-title">مسیر تمام شد!</h2>
-        <p className="game-subtitle">آفرین، با موفقیت از خط پایان کویر گذشتی</p>
-
-        <div className="stats-row">
-          <div className="stat-pill">
-            <TimerStopwatchArt />
-            <div>
-              <span className="stat-pill-label">زمان این دور</span>
-              <span className="stat-pill-val">
-                {formatTimeEnglish(elapsedMs)}
-              </span>
-            </div>
+        <div className="race-finish-achievements">
+          <div className="race-finish-stars" role="img" aria-label={`${menuNumber.format(stars)} از ۳ ستاره`}>
+            {[1, 2, 3].map(index => <BitmapIcon key={index} kind={index <= stars ? "star" : "star-empty"} />)}
           </div>
-          <div className="stat-pill">
-            <TimerStopwatchArt />
-            <div>
-              <span className="stat-pill-label">بهترین زمان</span>
-              <span className="stat-pill-val">
-                {formatTimeEnglish(bestTimeMs ?? elapsedMs)}
-              </span>
-            </div>
-          </div>
+          {isNewRecord && (
+            <span className="race-dialog-tag race-finish-record">
+              <MenuIcon name="check" /> رکورد جدید
+            </span>
+          )}
         </div>
-
-        <div className="btn-row">
-          <SkinButton
-            type="button"
-            className="game-action-btn primary"
-            onClick={onReplay}
-          >
-            <ActionBtnIconArt kind="replay" />
-            <ControlCopy>دوباره بازی کن</ControlCopy>
-          </SkinButton>
+        <dl className="race-finish-stats">
+          <div className="race-pause-time">
+            <dt>زمان این دور</dt>
+            <dd dir="ltr">{formatTimeEnglish(elapsedMs)}</dd>
+          </div>
+          <div className="race-pause-time">
+            <dt>بهترین زمان</dt>
+            <dd dir="ltr">{formatTimeEnglish(bestTimeMs ?? elapsedMs)}</dd>
+          </div>
+        </dl>
+        <div className="race-pause-actions race-finish-actions">
+          <button type="button" className="race-button race-button-primary" onClick={onReplay} autoFocus>
+            <RaceActionIcon kind="restart" /> دوباره بازی کن
+          </button>
           {onExitToMenu && (
-            <SkinButton
-              className="game-action-btn secondary"
-              onClick={onExitToMenu}
-            >
-              <ControlCopy>گاراژ و فروشگاه</ControlCopy>
-            </SkinButton>
+            <button type="button" className="race-button" onClick={onExitToMenu}>
+              <MenuIcon name="garage" /> گاراژ و فروشگاه
+            </button>
           )}
         </div>
       </div>

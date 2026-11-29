@@ -209,6 +209,34 @@
 .race-pause-actions .race-action-icon { width: 17px; height: 17px; }
 .race-pause-wide { grid-column: 1 / -1; }
 
+.race-finish-card { width: min(410px, 100%); }
+.race-finish-heading,
+.race-finish-achievements,
+.race-finish-stars { display: flex; align-items: center; justify-content: center; }
+.race-finish-heading { gap: 9px; }
+.race-finish-heading .bitmap-icon { width: 32px; height: 32px; }
+.race-finish-achievements { flex-wrap: wrap; gap: 5px 14px; margin-top: 2px; }
+.race-finish-stars { gap: 3px; }
+.race-finish-stars .bitmap-icon { width: 24px; height: 24px; }
+.race-finish-record {
+  padding: 2px 8px;
+  border: 1px solid #ffcd7f69;
+  border-radius: 6px;
+  color: #ffdda3;
+  background: #182e2c;
+}
+.race-finish-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 12px 0 0;
+}
+.race-finish-stats .race-pause-time { flex-direction: column; gap: 2px; margin: 0; padding: 5px 8px; }
+.race-finish-stats dt { color: #d8e4cf; font-size: 13px; }
+.race-finish-stats dd { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 900; font-variant-numeric: tabular-nums; }
+.race-finish-actions .race-button:only-child { grid-column: 1 / -1; }
+.race-finish-actions .front-icon { width: 19px; height: 19px; }
+
 @media (max-height: 540px) {
   .race-toolbar-button { width: 46px; height: 46px; }
   .race-toolbar-button .race-action-icon { width: 25px; height: 25px; }
@@ -226,5 +254,9 @@
   .painted-hud .painted-coin-counter { min-width: 48px; }
   .painted-hud .painted-distance-counter { font-size: 20px; }
   .painted-hud .painted-counter.friday-position { min-height: 21px; }
+}
+@media (max-height: 320px) {
+  .race-finish-card { padding-block: 12px 14px; }
+  .race-finish-stats, .race-finish-actions { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .race-button { transition: none; } }
