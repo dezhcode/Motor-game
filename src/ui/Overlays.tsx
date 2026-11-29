@@ -75,7 +75,7 @@ export const PauseOverlay: React.FC<{
           )}
           {!isTutorial && onExitToMenu && (
             <button type="button" className="race-button" onClick={onExitToMenu}>
-              {mode === 'story' ? 'بازگشت به داستان' : 'منوی اصلی'}
+              {mode === 'story' ? 'بازگشت به داستان' : mode === 'bridge' ? 'بازگشت به مرحله‌ها' : 'منوی اصلی'}
             </button>
           )}
         </div>
@@ -240,18 +240,20 @@ export const FinishOverlay: React.FC<{
   elapsedMs: number;
   bestTimeMs: number | null;
   isNewRecord: boolean;
+  bridgePlace?: 1 | 2;
   onReplay: () => void;
   onExitToMenu?: () => void;
-}> = ({ elapsedMs, bestTimeMs, isNewRecord, onReplay, onExitToMenu }) => {
-  const stars = elapsedMs <= 24000 ? 3 : elapsedMs <= 32000 ? 2 : 1;
+}> = ({ elapsedMs, bestTimeMs, isNewRecord, bridgePlace, onReplay, onExitToMenu }) => {
+  const stars = elapsedMs <= (bridgePlace ? 32000 : 24000) ? 3 : elapsedMs <= (bridgePlace ? 44000 : 32000) ? 2 : 1;
   return (
     <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-label="پایان مسیر" aria-modal="true" dir="rtl">
       <div className="race-pause-card race-finish-card">
         <div className="race-finish-heading">
           <BitmapIcon kind="flag" />
-          <h2>مسیر تمام شد!</h2>
+          <h2>{bridgePlace ? 'پایان مسیر پل چوبی' : 'مسیر تمام شد!'}</h2>
         </div>
         <div className="race-finish-achievements">
+          {bridgePlace && <span className="race-dialog-tag">رتبهٔ {menuNumber.format(bridgePlace)} از ۲</span>}
           <div className="race-finish-stars" role="img" aria-label={`${menuNumber.format(stars)} از ۳ ستاره`}>
             {[1, 2, 3].map(index => <BitmapIcon key={index} kind={index <= stars ? "star" : "star-empty"} />)}
           </div>
@@ -277,7 +279,7 @@ export const FinishOverlay: React.FC<{
           </button>
           {onExitToMenu && (
             <button type="button" className="race-button" onClick={onExitToMenu}>
-              <MenuIcon name="garage" /> گاراژ و فروشگاه
+              <MenuIcon name={bridgePlace ? 'book' : 'garage'} /> {bridgePlace ? 'بازگشت به مرحله‌ها' : 'گاراژ و فروشگاه'}
             </button>
           )}
         </div>

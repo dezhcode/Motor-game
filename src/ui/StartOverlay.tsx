@@ -11,7 +11,7 @@ import { ChapterMenu, ModeMenu, StageMenu } from './CampaignMenus';
 import './front-menu.css';
 
 type RegularMenu = 'home' | 'modes' | 'chapters' | 'stages' | 'garage' | 'records';
-export type MenuScreen = RegularMenu | 'story';
+export type MenuScreen = RegularMenu | 'story' | 'bridge-story';
 
 interface Props {
   bestTimeMs: number | null;
@@ -23,6 +23,7 @@ interface Props {
   onProgress: (progress: GarageProgress) => void;
   onStart: () => void;
   onReplayStory: () => void;
+  onBridgeStory: () => void;
   onTestVehicle: () => void;
   onTutorial: () => void;
   onOpenSettings: () => void;
@@ -33,7 +34,7 @@ const titles: Record<RegularMenu, string> = {
   stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من',
 };
 
-export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onStart, onReplayStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
+export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onStart, onReplayStory, onBridgeStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
   const [preview, setPreview] = useState<VehicleId>(progress.selected);
   const [confirming, setConfirming] = useState(false);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
@@ -112,7 +113,7 @@ export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNav
 
         {screen === 'modes' && <ModeMenu onBack={onBack} onGarage={openGarage} onStory={() => onNavigate('chapters')} onStart={onStart} />}
         {screen === 'chapters' && <ChapterMenu progress={progress} onBack={onBack} onGarage={openGarage} onStages={() => onNavigate('stages')} />}
-        {screen === 'stages' && <StageMenu progress={progress} onBack={onBack} onGarage={openGarage} onStory={openStory} onReplay={onReplayStory} />}
+        {screen === 'stages' && <StageMenu progress={progress} onBack={onBack} onGarage={openGarage} onStory={openStory} onReplay={onReplayStory} onBridgeStory={onBridgeStory} />}
         {garage && <GarageSelection preview={preview} progress={progress} onPreview={id => { setPreview(id); setNotice(''); }}
           onSelect={() => { onProgress(selectVehicle(preview)); onBack(); }}
           onBack={onBack} onPurchase={() => setConfirming(true)}

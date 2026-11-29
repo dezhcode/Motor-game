@@ -33,6 +33,8 @@ import { LoadingScreen } from './ui/LoadingScreen';
 import { useBitmapGeometry } from './ui/useBitmapGeometry';
 import { BackgroundMusic } from './effects/BackgroundMusic';
 import { FridayChapter } from './ui/FridayChapter';
+import { BridgeChapter } from './ui/BridgeChapter';
+import { FRIDAY_COMPLETE } from './story/dustyFridays';
 
 export const App: React.FC = () => {
   const shellRef = useRef<HTMLElement | null>(null);
@@ -110,6 +112,21 @@ export const App: React.FC = () => {
   const storyVisibleRef = useRef(storyVisible);
   storyVisibleRef.current = storyVisible;
 
+  const handleExitBridgeStory = useCallback(() => setMenuScreen('stages'), []);
+
+  const handleOpenBridgeStory = () => {
+    if (garage.friday?.scene !== FRIDAY_COMPLETE) return;
+    const engine = engineRef.current;
+    if (engine && !engine.isAtStartMenu()) engine.exitToStartMenu();
+    setMenuScreen('bridge-story');
+  };
+
+  const handleBridgeRace = () => {
+    if (!engineRef.current?.startBridgeRace()) return;
+    setMenuScreen('stages');
+    void requestLandscapeAndFullscreenIfSupported();
+  };
+
   const handleExitStory = useCallback(() => {
     setMenuScreen('home');
     const engine = engineRef.current;
@@ -117,13 +134,16 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!storyVisible || settingsOpen || showLoading) return;
+    if ((!storyVisible && menuScreen !== 'bridge-story') || settingsOpen || showLoading) return;
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') handleExitStory();
+      if (event.key === 'Escape') {
+        if (menuScreen === 'bridge-story') handleExitBridgeStory();
+        else handleExitStory();
+      }
     };
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
-  }, [storyVisible, settingsOpen, showLoading, handleExitStory]);
+  }, [storyVisible, menuScreen, settingsOpen, showLoading, handleExitStory, handleExitBridgeStory]);
 
   useEffect(() => {
     let active = true;
@@ -180,6 +200,10 @@ export const App: React.FC = () => {
           setSettingsOpen(false);
           return;
         }
+        if (menuScreenRef.current === 'bridge-story') {
+          handleExitBridgeStory();
+          return;
+        }
         if (storyVisibleRef.current) {
           handleExitStory();
           return;
@@ -206,7 +230,7 @@ export const App: React.FC = () => {
       inputManager.destroy();
       engineRef.current = null;
     };
-  }, [inputManager, handleExitStory, goBackFromMenu]);
+  }, [inputManager, handleExitStory, handleExitBridgeStory, goBackFromMenu]);
 
   const handleStart = () => {
     void requestLandscapeAndFullscreenIfSupported();
@@ -267,7 +291,7 @@ export const App: React.FC = () => {
 
   const handleReplayTutorial = () => {
     setSettingsOpen(false);
-    if (menuScreen === 'story') setMenuScreen('home');
+    if (menuScreen === 'story' || menuScreen === 'bridge-story') setMenuScreen('home');
     void requestLandscapeAndFullscreenIfSupported();
     engineRef.current?.startTutorial();
   };
@@ -288,7 +312,7 @@ export const App: React.FC = () => {
     <main className="game-shell" ref={shellRef} onClickCapture={handleMenuClick}>
       {import.meta.env.MODE === 'android' && isNativeAndroid() && (
         <BackgroundMusic
-          enabled={appActive && !showLoading && !isPortrait && !storyVisible && hud.phase === 'start' && settings.soundEnabled}
+          enabled={appActive && !showLoading && !isPortrait && !storyVisible && menuScreen !== 'bridge-story' && hud.phase === 'start' && settings.soundEnabled}
         />
       )}
       <div className="game-stage" inert={showLoading} aria-hidden={showLoading}>
@@ -318,15 +342,27 @@ export const App: React.FC = () => {
           onUpgrade={level => setGarage(buyFridaySuspension(level).progress)}
           onRace={() => handleFridayRace()}
           onReplay={() => handleFridayRace(true)}
+          onNextStage={handleOpenBridgeStory}
         />
       )}
 
-      {hud.phase === 'start' && menuScreen !== 'story' && !settingsOpen && (
+      {hud.phase === 'start' && menuScreen === 'bridge-story' && !settingsOpen && (
+        <BridgeChapter
+          active={appActive && !showLoading && !isPortrait}
+          muted={hud.muted}
+          onToggleMute={handleToggleMute}
+          onExit={handleExitBridgeStory}
+          onRace={handleBridgeRace}
+        />
+      )}
+
+      {hud.phase === 'start' && menuScreen !== 'story' && menuScreen !== 'bridge-story' && !settingsOpen && (
         <StartOverlay
           bestTimeMs={hud.bestTimeMs}
           tutorialDone={hud.tutorialDone}
           onStart={handleStart}
           onReplayStory={() => handleFridayRace(true)}
+          onBridgeStory={handleOpenBridgeStory}
           onTestVehicle={() => { void requestLandscapeAndFullscreenIfSupported(); engineRef.current?.startMainRace(); }}
           onOpenSettings={handleOpenSettings}
           onTutorial={handleReplayTutorial}
@@ -347,7 +383,7 @@ export const App: React.FC = () => {
           onRestart={handleRestart}
           onOpenSettings={handleOpenSettings}
           onSkipTutorial={handleSkipTutorial}
-          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : 'home'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : hud.mode === 'bridge' ? 'stages' : 'home'); engineRef.current?.exitToStartMenu(); }}
         />
       )}
 
@@ -355,9 +391,9 @@ export const App: React.FC = () => {
         <CrashOverlay
           reason={hud.crashReason}
           progressRatio={hud.progressRatio}
-          exitLabel={hud.mode === 'story' ? 'بازگشت به داستان' : undefined}
+          exitLabel={hud.mode === 'story' ? 'بازگشت به داستان' : hud.mode === 'bridge' ? 'بازگشت به مرحله‌ها' : undefined}
           onRetry={handleRestart}
-          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : 'garage'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : hud.mode === 'bridge' ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
         />
       )}
 
@@ -393,8 +429,9 @@ export const App: React.FC = () => {
           elapsedMs={hud.elapsedMs}
           bestTimeMs={hud.bestTimeMs}
           isNewRecord={hud.isNewRecord}
+          bridgePlace={hud.mode === 'bridge' ? hud.racePlace : undefined}
           onReplay={handleRestart}
-          onExitToMenu={() => { setMenuScreen('garage'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={() => { setMenuScreen(hud.mode === 'bridge' ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
         />
       )}
 

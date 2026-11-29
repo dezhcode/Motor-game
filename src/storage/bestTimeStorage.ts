@@ -1,13 +1,18 @@
 import type { VehicleId } from "../vehicles/vehicleCatalog";
 const BEST_TIME_KEY = "kavirsavar_best_time_ms_v1";
+type RecordRoute = "desert" | "wooden-bridge";
+
+function bestTimeKey(vehicle: VehicleId, route: RecordRoute): string {
+  if (route === "wooden-bridge") return `${BEST_TIME_KEY}_bridge_${vehicle}`;
+  return vehicle === "motorcycle" ? BEST_TIME_KEY : `${BEST_TIME_KEY}_${vehicle}`;
+}
 
 export function loadBestTimeMs(
   vehicle: VehicleId = "motorcycle",
+  route: RecordRoute = "desert",
 ): number | null {
   try {
-    const raw = window.localStorage.getItem(
-      vehicle === "motorcycle" ? BEST_TIME_KEY : `${BEST_TIME_KEY}_${vehicle}`,
-    );
+    const raw = window.localStorage.getItem(bestTimeKey(vehicle, route));
     if (!raw) return null;
     const parsed = Number(raw);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
@@ -19,17 +24,16 @@ export function loadBestTimeMs(
 export function saveBestTimeIfFaster(
   timeMs: number,
   vehicle: VehicleId = "motorcycle",
+  route: RecordRoute = "desert",
 ): {
   bestTimeMs: number;
   isNewRecord: boolean;
 } {
-  const currentBest = loadBestTimeMs(vehicle);
+  const currentBest = loadBestTimeMs(vehicle, route);
   if (currentBest === null || timeMs < currentBest) {
     try {
       window.localStorage.setItem(
-        vehicle === "motorcycle"
-          ? BEST_TIME_KEY
-          : `${BEST_TIME_KEY}_${vehicle}`,
+        bestTimeKey(vehicle, route),
         String(Math.round(timeMs)),
       );
     } catch {

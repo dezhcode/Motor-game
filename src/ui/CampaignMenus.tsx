@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { FRIDAY_COMPLETE, FRIDAY_RECAP, FRIDAY_TITLE, fridayArt } from '../story/dustyFridays';
+import { BRIDGE_TITLE, bridgeArt } from '../story/bridgeDialogue';
+import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
+import { formatTimeEnglish, loadBestTimeMs } from '../storage/bestTimeStorage';
 import type { GarageProgress } from '../storage/garageStorage';
 import { VEHICLES } from '../vehicles/vehicleCatalog';
 import { MenuButton, MenuIcon, menuArt, menuNumber } from './MenuControls';
@@ -12,7 +15,7 @@ interface CampaignActions {
 
 const stages = [
   { title: 'مسابقهٔ آبادی', art: fridayArt('06-start-line'), description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
-  { title: 'پل چوبی', art: menuArt('story/friday/wooden-bridge'), description: 'مسیر بعدی آرش از روی پل چوبی می‌گذرد.' },
+  { title: BRIDGE_TITLE, art: bridgeArt('04'), description: 'با رها از لبهٔ افت‌دار پل بگذر و در تپه‌های آن سوی رود خشک تمرین کن.' },
   { title: 'پیچ بادگیرها', art: fridayArt('02-spectator'), description: 'مسیر خاکی میان بادگیرهای آبادی.' },
 ];
 
@@ -79,42 +82,55 @@ export function ChapterMenu({ progress, onBack, onGarage, onStages }: CampaignAc
   );
 }
 
-export function StageMenu({ progress, onBack, onGarage, onStory, onReplay }: CampaignActions & {
+export function StageMenu({ progress, onBack, onGarage, onStory, onReplay, onBridgeStory }: CampaignActions & {
   progress: GarageProgress;
   onStory: () => void;
   onReplay: () => void;
+  onBridgeStory: () => void;
 }) {
   const [selected, setSelected] = useState(0);
   const stage = stages[selected];
-  const locked = selected !== 0;
   const scene = progress.friday?.scene ?? 0;
+  const bridgeReady = scene === FRIDAY_COMPLETE;
+  const bridgeBest = bridgeReady ? loadBestTimeMs('motorcycle', 'wooden-bridge') : null;
+  const isLocked = (index: number) => index > 1 || (index === 1 && !bridgeReady);
+  const locked = isLocked(selected);
+  const selectedTrack = selected === 1 ? BRIDGE_TRACK : FRIDAY_TRACK;
+  const lockLabel = selected === 1 ? 'پس از پایان مرحلهٔ اول' : 'به‌زودی';
   const completed = scene >= FRIDAY_RECAP;
-  const canReplay = scene === FRIDAY_COMPLETE;
-  const action = canReplay ? 'تکرار مسابقه' : scene ? 'ادامهٔ داستان' : 'شروع مرحله';
+  const canReplay = selected === 0 && bridgeReady;
+  const action = selected === 1 ? 'شروع مرحله' : canReplay ? 'تکرار مسابقه' : scene ? 'ادامهٔ داستان' : 'شروع مرحله';
   return (
     <>
       <div className="front-stage-layout">
         <div className="front-stage-list" aria-label="مرحله‌ها">
-          {stages.map(({ title }, index) => (
-            <button type="button" className={`front-stage-row${index === selected ? ' is-current' : ''}${index ? ' is-locked' : ''}`}
-              aria-pressed={index === selected} key={title} onClick={() => setSelected(index)}>
-              <span className="front-stage-index">{menuNumber.format(index + 1)}</span>
-              <span><strong>{title}</strong><small>{index ? 'به‌زودی' : completed ? 'مسابقه تمام شده' : 'آمادهٔ شروع'}</small></span>
-              <MenuIcon name={index ? 'lock' : completed ? 'check' : 'play'} />
-            </button>
-          ))}
+          {stages.map(({ title }, index) => {
+            const rowLocked = isLocked(index);
+            const rowComplete = index === 0 ? completed : bridgeBest !== null;
+            const status = rowLocked
+              ? (index === 1 ? 'پایان مرحلهٔ اول' : 'به‌زودی')
+              : (rowComplete ? 'مسابقه تمام شده' : 'آمادهٔ شروع');
+            return (
+              <button type="button" className={`front-stage-row${index === selected ? ' is-current' : ''}${rowLocked ? ' is-locked' : ''}`}
+                aria-pressed={index === selected} key={title} onClick={() => setSelected(index)}>
+                <span className="front-stage-index">{menuNumber.format(index + 1)}</span>
+                <span><strong>{title}</strong><small>{status}</small></span>
+                <MenuIcon name={rowLocked ? 'lock' : rowComplete ? 'check' : 'play'} />
+              </button>
+            );
+          })}
         </div>
         <article className="front-stage-sheet">
           <img src={stage.art} alt="" />
           <h2>{stage.title}</h2><p>{stage.description}</p>
           <div className="front-stage-data">
-            {locked ? <span>به‌زودی</span> : <><span>{menuNumber.format(FRIDAY_TRACK.finishX - FRIDAY_TRACK.startX)} متر</span><span>موتور کویری</span></>}
+            {locked ? <span>{lockLabel}</span> : <><span>{menuNumber.format(selectedTrack.finishX - selectedTrack.startX)} متر</span><span>موتور کویری</span>{selected === 1 && bridgeBest !== null && <span dir="ltr">{formatTimeEnglish(bridgeBest)}</span>}</>}
           </div>
         </article>
       </div>
       <footer className="front-footer">
         <div>
-          <MenuButton tone="amber" icon={locked ? 'lock' : 'play'} disabled={locked} onClick={canReplay ? onReplay : onStory}>{locked ? 'مرحله قفل است' : action}</MenuButton>
+          <MenuButton tone="amber" icon={locked ? 'lock' : 'play'} disabled={locked} onClick={selected === 1 ? onBridgeStory : canReplay ? onReplay : onStory}>{locked ? 'مرحله قفل است' : action}</MenuButton>
           {canReplay && !locked && <MenuButton onClick={onStory}>پایان داستان</MenuButton>}
           <MenuButton onClick={onBack}>فصل‌ها</MenuButton>
         </div>

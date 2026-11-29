@@ -16,13 +16,14 @@ interface Props {
   onAdvance: (scene: number) => void;
   onRace: () => void;
   onReplay: () => void;
+  onNextStage: () => void;
   onUpgrade: (level: number) => void;
   onExit: () => void;
 }
 
 const number = new Intl.NumberFormat('fa-IR');
 
-export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdvance, onRace, onReplay, onUpgrade, onExit }: Props) {
+export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdvance, onRace, onReplay, onNextStage, onUpgrade, onExit }: Props) {
   const scene = garage.friday?.scene ?? 0;
   const complete = scene === FRIDAY_COMPLETE;
   const frame = FRIDAY_SCENES[Math.min(scene, FRIDAY_GARAGE)];
@@ -98,8 +99,8 @@ export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdva
             </>
           ) : complete ? (
             <>
-              <MenuButton tone="amber" className="friday-action" onClick={onReplay}>تکرار مسابقه</MenuButton>
-              <MenuButton className="friday-action" onClick={onExit}>بازگشت به خانه</MenuButton>
+              <MenuButton tone="amber" className="friday-action" onClick={onNextStage}>مرحلهٔ دوم · پل چوبی</MenuButton>
+              <MenuButton className="friday-action" onClick={onReplay}>تکرار مسابقه</MenuButton>
             </>
           ) : (
             <MenuButton tone="amber" className="friday-action" onClick={action.run}>

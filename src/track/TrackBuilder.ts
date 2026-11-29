@@ -8,6 +8,7 @@ import { sampleTrackHeight, type TrackDefinition } from './desertTrackData';
 import type { CameraTransform } from '../camera/FollowCamera';
 import { createDynamicPropGraphic, createSawWheelGraphic, drawRoadSign } from './ObstacleGraphics';
 import { createPaintedTerrain } from './PaintedTerrain';
+import { createWoodenBridge } from './WoodenBridge';
 import { farShoulderOffset, ROAD_FAR_EDGE } from './roadDepth';
 import type { Pickup } from './RideCollectibles';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
@@ -32,6 +33,7 @@ export class TrackRenderer {
   private pickupStates:readonly Pickup[]=[];
   private readonly terrain: ReturnType<typeof createPaintedTerrain>;
   private readonly fridayVillage?: FridayVillage;
+  private readonly woodenBridge?: Container;
 
   constructor(private readonly track: TrackDefinition, private readonly art: GameArtwork) {
     this.sky = new Sprite(art.sky);this.backgroundContainer.addChild(this.sky);
@@ -57,6 +59,10 @@ export class TrackRenderer {
       this.fridayVillage = new FridayVillage(art, track, x => this.roadsideBaseY(x));
       this.worldContainer.addChild(this.fridayVillage.root);
     }
+    if (track.bridgeRavine) {
+      this.woodenBridge = createWoodenBridge(track, track.bridgeRavine, art);
+      this.worldContainer.addChild(this.woodenBridge);
+    }
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     this.worldContainer.addChild(this.obstacleLayer, this.pickupLayer);
@@ -68,7 +74,8 @@ export class TrackRenderer {
     const rocks = ['granite', 'sandstone', 'layeredRock', 'pebbles'] as const;
     const bushes = ['leafBush', 'dryGrass', 'sageBush'] as const;
     const put = (key: typeof rocks[number] | typeof bushes[number] | 'warningSign', x: number, width: number) => {
-      if (this.lookupY(x) < -2) return;
+      const ravine = this.track.bridgeRavine;
+      if (this.lookupY(x) < -2 || (ravine && x >= ravine.startX - .7 && x <= ravine.endX + .7)) return;
       const sprite = new Sprite(this.art[key]);sprite.anchor.set(.5,1);
       sprite.width = width;sprite.height = width * sprite.texture.height / sprite.texture.width;
       const worldX = x * ppm;
@@ -79,7 +86,7 @@ export class TrackRenderer {
     for (let x = this.track.startX+5, i=0; x<this.track.finishX-2; x+=5.3,i++) {
       put(bushes[i%3], x, 23+(i*13%24));
       put(rocks[i%4], x+1.6, 22+(i*17%32));
-      if (!this.fridayVillage && i % 5 === 2) put('warningSign', x + 3.5, 42);
+      if (!this.fridayVillage && !this.track.bridgeRavine && i % 5 === 2) put('warningSign', x + 3.5, 42);
     }
   }
 
@@ -87,7 +94,7 @@ export class TrackRenderer {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     for (const f of this.track.roadFeatures ?? []) {
       if (f.kind === 'sign') {
-        if (this.fridayVillage && f.signKind) {
+        if ((this.fridayVillage || this.track.bridgeRavine) && f.signKind) {
           const sign = new Graphics();
           sign.label = `friday:sign-${f.signKind}`;
           sign.position.set(f.startX * ppm, this.roadsideBaseY(f.startX));
@@ -215,6 +222,11 @@ export class TrackRenderer {
     const left = cam.worldX * 44 - halfView - 160, right = cam.worldX * 44 + halfView + 160;
     this.fridayVillage?.update(left, right, time);
     this.terrain.updateView(left,right);
+    const ravine = this.track.bridgeRavine;
+    if (ravine && this.woodenBridge) {
+      const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+      this.woodenBridge.visible = ravine.endX * ppm + 100 >= left && ravine.startX * ppm - 100 <= right;
+    }
     for(const pickup of this.pickupStates) {
       const sprite=this.pickupSprites.get(pickup.id)!;
       sprite.visible=!pickup.collected && sprite.x>=left && sprite.x<=right;

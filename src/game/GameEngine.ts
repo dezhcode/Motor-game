@@ -29,11 +29,12 @@ import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 import { TrackRenderer } from '../track/TrackBuilder';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
 import { TutorialController, type TutorialSnapshot } from '../tutorial/TutorialController';
+import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayRival, fridayRunoffControls } from '../story/fridayRival';
 import { FRIDAY_COMPLETE, FRIDAY_START_LINE } from '../story/dustyFridays';
 
-export type GameMode = 'race' | 'tutorial' | 'story';
+export type GameMode = 'race' | 'tutorial' | 'story' | 'bridge';
 export type GamePhase =
   | 'start'
   | 'playing'
@@ -314,7 +315,7 @@ export class GameEngine {
     this.renderedConfig = vehiclePhysics(id,levels);
     this.collectibles.setFuelCapacity(levels ? fuelCapacityMultiplier(levels) : 1);
     this.physics = new PhysicsWorld(this.activeTrack, this.renderedConfig);
-    this.bestTimeMs = loadBestTimeMs(id);
+    this.bestTimeMs = loadBestTimeMs(id, this.mode === 'bridge' ? 'wooden-bridge' : 'desert');
   }
 
   public startMainRace(): void {
@@ -334,6 +335,16 @@ export class GameEngine {
     this.mode = 'story';
     this.storyReplay = replay;
     this.switchActiveTrack(FRIDAY_TRACK);
+    this.resetInternal('playing');
+    return true;
+  }
+
+  public startBridgeRace(): boolean {
+    if (!this.app || this.phase !== 'start' || loadGarage().friday?.scene !== FRIDAY_COMPLETE) return false;
+    this.audio.unlock();
+    this.haptics.tapButton('ui');
+    this.mode = 'bridge';
+    this.switchActiveTrack(BRIDGE_TRACK);
     this.resetInternal('playing');
     return true;
   }
@@ -477,7 +488,7 @@ export class GameEngine {
     this.storyFinishPlace = undefined;
     this.storyRunoff = null;
     this.configureRunVehicle();
-    if (this.mode === 'story' && this.artwork && this.bikeRig) {
+    if ((this.mode === 'story' || this.mode === 'bridge') && this.artwork && this.bikeRig) {
       const rig = new BikeRig(this.artwork, 'sport', 'raha');
       const name = new Text({
         text: 'رها',
@@ -488,7 +499,7 @@ export class GameEngine {
       rig.root.alpha = .88;
       rig.root.addChild(name);
       this.cameraWorldLayer.addChildAt(rig.root, this.cameraWorldLayer.getChildIndex(this.bikeRig.root));
-      this.storyRival = { rider: new FridayRival(), rig, name };
+      this.storyRival = { rider: new FridayRival(this.activeTrack), rig, name };
     }
     if (spawnOverride) this.physics.reset(spawnOverride);
     this.collectibles.reset();
@@ -736,7 +747,10 @@ export class GameEngine {
           this.phase = 'finished';
           this.audio.updateEngine(false, false, 0, false, clampedDt);
           this.audio.playFinishChime();
-          const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle);
+          if (this.mode === 'bridge') this.storyFinishPlace =
+            rivalAlreadyFinished || (rival?.pose.finished && rival.pose.chassis.x > snap.chassis.x) ? 2 : 1;
+          const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle,
+            this.mode === 'bridge' ? 'wooden-bridge' : 'desert');
           this.bestTimeMs = result.bestTimeMs;
           this.isNewRecord = result.isNewRecord;
         }

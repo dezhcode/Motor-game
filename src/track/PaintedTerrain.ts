@@ -171,8 +171,11 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
   earthCtx.fillStyle = shade;
   earthCtx.fillRect(0, 0, earth.canvas.width, earth.height);
 
+  const openSpan = track.bridgeRavine && {
+    left: track.bridgeRavine.startX * ppm, right: track.bridgeRavine.endX * ppm,
+  };
   const bridges = (track.roadFeatures ?? [])
-    .filter(feature => feature.kind === 'bridge')
+    .filter(feature => feature.kind === 'bridge' && feature.startX !== track.bridgeRavine?.startX)
     .map(feature => ({ left: feature.startX * ppm, right: feature.endX * ppm }));
   const chunks: Chunk[] = [];
   const min = Math.floor(profile[0].x * ppm);
@@ -211,6 +214,9 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     soilCtx.fill();
     soilCtx.clip();
     paintBand(soilCtx, path, earth, SOIL_TOP);
+    if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
+      soilCtx.clearRect(openSpan.left, soilTop, openSpan.right - openSpan.left, bottom - soilTop);
+    }
 
     const surfaceTop = Math.floor(minY - ROAD_FAR_EDGE - 2);
     const surfaceBottom = Math.ceil(maxY + ROAD_NEAR_EDGE + 2);
@@ -219,6 +225,9 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     surfaceCtx.scale(SURFACE_RESOLUTION, SURFACE_RESOLUTION);
     surfaceCtx.translate(1 - left, -surfaceTop);
     paintBand(surfaceCtx, path, road, -ROAD_FAR_EDGE);
+    if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
+      surfaceCtx.clearRect(openSpan.left, surfaceTop, openSpan.right - openSpan.left, surfaceBottom - surfaceTop);
+    }
 
     for (const bridge of bridges) {
       if (bridge.left < right + 1 && bridge.right > left - 1) {

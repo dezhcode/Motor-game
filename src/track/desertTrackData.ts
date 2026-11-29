@@ -54,6 +54,7 @@ export interface TrackDefinition {
   airborneCoins?: readonly { x: number; height: number }[];
   fuelStops?: readonly number[];
   paintedFinish?: boolean;
+  bridgeRavine?: { startX: number; endX: number; bedY: number };
 }
 
 export function isWoodenRoad(track: TrackDefinition, x: number): boolean {
