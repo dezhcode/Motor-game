@@ -3,8 +3,13 @@ import { useLoadingMotion } from './useLoadingMotion';
 import '../styles/loading.css';
 
 const asset = (file: string) => new URL(`./assets/art/${file}`, document.baseURI).href;
-const SPLASH_FILES = ['loading/desert-splash.webp', 'loading/kavirsavar-wordmark.webp', 'loading/hero-airborne-v2.webp',
-  'loading/progress-frame-v2.webp', 'loading/progress-fill-v2.webp'];
+const SPLASH = {
+  race: 'loading/arash-raha-race.webp',
+  logo: 'home/logo.webp',
+  meterFrame: 'loading/progress-frame-v2.webp',
+  meterFill: 'loading/progress-fill-v2.webp',
+};
+const SPLASH_FILES = Object.values(SPLASH);
 const PARTICLES = Array.from({ length: 28 }, (_, i) => ({
   left: `${(i * 37 + 9) % 100}%`, top: `${(i * 19 + 23) % 100}%`,
   '--size': `${2 + i % 4}px`, '--delay': `${-i * 0.61}s`, '--duration': `${5 + i % 7}s`,
@@ -37,25 +42,18 @@ export function LoadingScreen({ progress, state, preview, onContinue }: {
   return (
     <section ref={surfaceRef} className="loading-screen" dir="rtl" aria-label="بارگذاری کویرسوار">
       <div className="loading-world" aria-hidden="true">
-        <img className="loading-backdrop" src={asset(SPLASH_FILES[0])} alt="" draggable={false} fetchPriority="high" />
-        <div className="loading-sunbeams" />
-        <div className="loading-halo" />
-        <div className="loading-hero-depth"><div className="loading-hero-float">
-          <img className="loading-hero" src={asset(SPLASH_FILES[2])} alt="" draggable={false} fetchPriority="high" />
-          <span className="loading-headlight" />
-        </div></div>
-        <div className="loading-dust"><span /><span /><span /></div>
+        <img className="loading-backdrop" src={asset(SPLASH.race)} alt="" draggable={false} fetchPriority="high" />
         <div className="loading-particles">{PARTICLES.map((style, i) => <i key={i} style={style} />)}</div>
         <div className="loading-vignette" />
       </div>
       <div className="loading-brand">
-        <h1><img src={asset(SPLASH_FILES[1])} alt="کویرسوار" draggable={false} fetchPriority="high" /></h1>
+        <h1><img src={asset(SPLASH.logo)} alt="کویرسوار" draggable={false} fetchPriority="high" /></h1>
       </div>
       <div className="loading-bottom">
         <div className="loading-meter" role="progressbar" aria-label="پیشرفت بارگذاری" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
-          <img className="loading-meter-frame" src={asset(SPLASH_FILES[3])} alt="" draggable={false} />
+          <img className="loading-meter-frame" src={asset(SPLASH.meterFrame)} alt="" draggable={false} />
           <div className="loading-meter-trough" aria-hidden="true">
-            <img className="loading-meter-fill" src={asset(SPLASH_FILES[4])} alt="" draggable={false}
+            <img className="loading-meter-fill" src={asset(SPLASH.meterFill)} alt="" draggable={false}
               style={{ clipPath: `inset(0 ${100 - percentage}% 0 0)` }} />
           </div>
         </div>

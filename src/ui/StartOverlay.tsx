@@ -4,6 +4,7 @@ import { buyUpgrade, buyVehicle, selectVehicle, type GarageProgress } from '../s
 import { fridayArt, FRIDAY_COMPLETE, FRIDAY_TITLE } from '../story/dustyFridays';
 import { VEHICLES, type VehicleId } from '../vehicles/vehicleCatalog';
 import { GarageSelection } from './GarageScreens';
+import { HomeRiderArt } from './HomeRiderArt';
 import { MenuCanvas } from './MenuCanvas';
 import { MenuButton, MenuCoin, MenuIcon, menuArt, menuNumber } from './MenuControls';
 import { ChapterMenu, ModeMenu, StageMenu } from './CampaignMenus';
@@ -89,7 +90,7 @@ export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNav
           </div>
         </header>
         {home ? <>
-          <img className="front-hero" src={menuArt('home/hero-jump')} alt="" draggable={false} />
+          <HomeRiderArt className="front-hero" />
           <div className="front-home-content">
             <h1 ref={titleRef} tabIndex={-1}><img src={menuArt('home/logo')} alt="کویرسوار" /></h1>
             <div className="front-home-actions">

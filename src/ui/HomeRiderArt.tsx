@@ -1,11 +1,11 @@
 import React from 'react';
 
 /** Dedicated title-screen illustration, independent of the gameplay sprite rig. */
-export const HomeRiderArt: React.FC = () => (
+export const HomeRiderArt: React.FC<{ className?: string }> = ({ className = 'home-rider-image' }) => (
   <img
-    src={new URL('./assets/art/home/hero-jump.webp', document.baseURI).href}
-    className="home-rider-image"
-    alt="تصویر نمایشی موتور فیروزه‌ای کویرسوار در پرش سه‌رخ، با نور طلایی و رد گردوخاک"
+    src={new URL('./assets/art/home/arash-17-jump.webp', document.baseURI).href}
+    className={className}
+    alt="آرش با موتور فیروزه‌ای شمارهٔ ۱۷ در حال پرش"
     draggable={false}
     decoding="async"
   />
