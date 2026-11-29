@@ -122,3 +122,30 @@
   .friday-chapter .friday-action { padding-inline: 8px; }
   .friday-chapter .friday-voice { padding: 0; }
 }
+
+.bridge-chapter .friday-caption {
+  gap: clamp(8px, 1.35vw, 18px);
+  padding-inline: max(var(--friday-edge), env(safe-area-inset-right), calc((100% - 860px) / 2))
+    max(var(--friday-edge), env(safe-area-inset-left), calc((100% - 860px) / 2));
+}
+.bridge-chapter .friday-portrait {
+  position: relative;
+  display: block;
+  width: clamp(40px, 6vw, 62px);
+}
+.bridge-chapter .friday-portrait img {
+  position: absolute;
+  top: 7%;
+  left: 50%;
+  width: 260%;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.bridge-chapter .bridge-speaker {
+  font-size: clamp(14px, 1.65vw, 18px);
+  color: #ffdf9e;
+}
+.bridge-chapter .bridge-line {
+  font-size: clamp(16px, 2.1vw, 23px);
+  line-height: 1.45;
+}

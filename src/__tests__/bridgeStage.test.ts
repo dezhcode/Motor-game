@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { loadBestTimeMs, saveBestTimeIfFaster } from '../storage/bestTimeStorage';
-import { BRIDGE_DIALOGUE, BRIDGE_SHOTS } from '../story/bridgeDialogue';
+import { BRIDGE_DIALOGUE, BRIDGE_PANELS } from '../story/bridgeDialogue';
 import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FridayRival } from '../story/fridayRival';
 import { isWoodenRoad, sampleTrackHeight } from '../track/desertTrackData';
@@ -66,8 +66,9 @@ describe('wooden bridge stage', () => {
   });
 
   it('keeps each Persian dialogue cue in its original shot and order', () => {
-    expect(BRIDGE_SHOTS.map(shot => BRIDGE_DIALOGUE.filter(cue => cue.start >= shot.start &&
-      cue.start < (BRIDGE_SHOTS.find(next => next.start > shot.start)?.start ?? Infinity)).length)).toEqual([2, 3, 3, 6]);
+    expect(BRIDGE_PANELS.map(panel => panel.dialogue.length)).toEqual([2, 3, 3, 6]);
+    expect(BRIDGE_PANELS.flatMap(panel => panel.dialogue)).toEqual(BRIDGE_DIALOGUE);
+    expect(BRIDGE_PANELS.map(panel => panel.dialogue[0].speaker)).toEqual(['raha', 'raha', 'raha', 'arash']);
     expect(BRIDGE_DIALOGUE[0].line).toBe('تازه‌واردی؟');
     expect(BRIDGE_DIALOGUE.at(-1)?.line).toBe('قبوله، هفده.');
     expect(BRIDGE_DIALOGUE.every((cue, i) => cue.end > cue.start &&
