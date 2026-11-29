@@ -155,6 +155,7 @@ jobs:
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
           KavirSavar 1.4 includes the updated menus, garage, settings, race HUD, and the playable Dusty Fridays chapter.
+          Mobile buttons, icons and text are larger, with roomier garage upgrade rows and clearer prices and levels.
           The coin, fuel, and distance backgrounds now fade to transparent over a short distance from the left edge.
 
           The APK includes the offline menu soundtrack and all nine Persian story tracks, with narration and dialogue by Arash and Khale Nahid.
