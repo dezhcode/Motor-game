@@ -57,6 +57,7 @@ export interface PhysicsSnapshot {
   chassisGrounded: boolean;
   justLandedStrength: number;
   justHitObstacleStrength: number;
+  justHitObstacleKind?: DynamicObstacleDef['kind'];
   crashedReason: CrashReason | null;
   finished: boolean;
   progressRatio: number;
@@ -104,6 +105,7 @@ export class PhysicsWorld {
   private preLandingVy = 0;
   private pendingLandingStrength = 0;
   private pendingObstacleStrength = 0;
+  private pendingObstacleKind?: DynamicObstacleDef['kind'];
   private throttleSeconds = 0;
   private sandBreakaway = 0;
 
@@ -141,6 +143,7 @@ export class PhysicsWorld {
     this.preLandingVy = 0;
     this.pendingLandingStrength = 0;
     this.pendingObstacleStrength = 0;
+    this.pendingObstacleKind = undefined;
     this.throttleSeconds = 0;
     this.sandBreakaway = 0;
     this.propBodies = [];
@@ -199,6 +202,7 @@ export class PhysicsWorld {
         position: Vec2(prop.x, groundY + prop.yOffset),
         linearDamping: 0.15,
         angularDamping: 0.25,
+        userData: prop.kind,
       });
       body.createFixture({
         shape: new BoxShape(prop.width * 0.5, prop.height * 0.5),
@@ -429,7 +433,13 @@ export class PhysicsWorld {
           (tb === 'dynamic-prop' && (ta === 'chassis-body' || ta === 'rear-wheel' || ta === 'front-wheel'))) {
         const speed = Math.hypot(this.chassis.getLinearVelocity().x, this.chassis.getLinearVelocity().y);
         if (speed > 2.0) {
-          this.pendingObstacleStrength = Math.max(this.pendingObstacleStrength, Math.min(1, speed / 12));
+          const strength = Math.min(1, speed / 12);
+          if (strength > this.pendingObstacleStrength) {
+            const fixture = ta === 'dynamic-prop' ? contact.getFixtureA() : contact.getFixtureB();
+            const kind = fixture.getBody().getUserData();
+            this.pendingObstacleKind = kind === 'crate' || kind === 'barrel' || kind === 'cone' ? kind : undefined;
+            this.pendingObstacleStrength = strength;
+          }
         }
         return;
       }
@@ -541,7 +551,9 @@ export class PhysicsWorld {
     const landing = this.pendingLandingStrength;
     this.pendingLandingStrength = 0;
     const obstacleHit = this.pendingObstacleStrength;
+    const obstacleKind = this.pendingObstacleKind;
     this.pendingObstacleStrength = 0;
+    this.pendingObstacleKind = undefined;
 
     const rearCompression = this.rearJoint instanceof WheelJoint ? this.rearJoint.getJointTranslation() : 0;
     const frontCompression = this.frontJoint.getJointTranslation();
@@ -569,6 +581,7 @@ export class PhysicsWorld {
       chassisGrounded: this.chassisGroundContacts > 0,
       justLandedStrength: landing,
       justHitObstacleStrength: obstacleHit,
+      justHitObstacleKind: obstacleKind,
       crashedReason: this.crashedReason,
       finished: this.finished,
       progressRatio,

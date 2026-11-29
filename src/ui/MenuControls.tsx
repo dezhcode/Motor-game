@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { paintedUrl } from '../artwork/paintedManifest';
+import type { MenuCue } from '../effects/GameSamples';
 
 const paths = {
   play: 'M8 5v14l11-7z',
@@ -29,10 +30,11 @@ export function MenuIcon({ name }: { name: MenuIconName }) {
   );
 }
 
-export function MenuButton({ icon, tone = 'steel', className = '', children, ...props }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { icon?: MenuIconName; tone?: 'steel' | 'amber' | 'teal' }) {
+export function MenuButton({ icon, tone = 'steel', className = '', children, sound, ...props }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { icon?: MenuIconName; tone?: 'steel' | 'amber' | 'teal'; sound?: MenuCue }) {
+  const cue = sound ?? (icon === 'close' ? 'back' : tone === 'amber' ? 'confirm' : 'click');
   return (
-    <button type="button" className={`front-button front-${tone} ${className}`} {...props}>
+    <button type="button" data-sound={cue} className={`front-button front-${tone} ${className}`} {...props}>
       {icon && <MenuIcon name={icon} />}
       {children}
     </button>

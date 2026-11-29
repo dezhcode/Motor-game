@@ -38,7 +38,7 @@ export function ModeMenu({ onBack, onGarage, onStory, onStart }: CampaignActions
         ))}
       </div>
       <footer className="front-footer">
-        <div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسیر</MenuButton><MenuButton onClick={onBack}>خانه</MenuButton></div>
+        <div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسیر</MenuButton><MenuButton sound="back" onClick={onBack}>خانه</MenuButton></div>
         <MenuButton tone="teal" icon="garage" onClick={onGarage}>گاراژ</MenuButton>
       </footer>
     </>
@@ -72,7 +72,7 @@ export function ChapterMenu({ progress, onBack, onGarage, onStages }: CampaignAc
         ))}
       </div>
       <footer className="front-footer">
-        <div><MenuButton tone="amber" icon="play" onClick={onStages}>ورود به فصل</MenuButton><MenuButton onClick={onBack}>برگشت</MenuButton></div>
+        <div><MenuButton tone="amber" icon="play" onClick={onStages}>ورود به فصل</MenuButton><MenuButton sound="back" onClick={onBack}>برگشت</MenuButton></div>
         <MenuButton tone="teal" icon="garage" onClick={onGarage}>گاراژ</MenuButton>
       </footer>
     </>
@@ -111,7 +111,7 @@ export function StageMenu({ progress, onBack, onGarage, onStory }: CampaignActio
         </article>
       </div>
       <footer className="front-footer">
-        <div><MenuButton tone="amber" icon={locked ? 'lock' : 'play'} disabled={locked} onClick={onStory}>{locked ? 'مرحله قفل است' : action}</MenuButton><MenuButton onClick={onBack}>فصل‌ها</MenuButton></div>
+        <div><MenuButton tone="amber" icon={locked ? 'lock' : 'play'} disabled={locked} onClick={onStory}>{locked ? 'مرحله قفل است' : action}</MenuButton><MenuButton sound="back" onClick={onBack}>فصل‌ها</MenuButton></div>
         <div><MenuButton tone="teal" icon="garage" onClick={onGarage}>گاراژ</MenuButton><span className="front-footer-note">{VEHICLES[progress.selected].name}</span></div>
       </footer>
     </>

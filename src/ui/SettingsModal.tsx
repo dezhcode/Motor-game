@@ -345,7 +345,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 چیدمان پیش‌فرض
               </MenuButton>
               <MenuButton onClick={handleTutorialClick} aria-label="اجرای دوبارهٔ آموزش">تکرار آموزش</MenuButton>
-              <MenuButton tone="amber" onClick={onClose}>بستن</MenuButton>
+              <MenuButton tone="amber" sound="back" onClick={onClose}>بستن</MenuButton>
             </div>
           </div>
         </div>

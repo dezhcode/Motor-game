@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { MAX_UPGRADE_LEVEL, upgradePrice } from '../vehicles/vehicleUpgrades';
 import {
-  FRIDAY_COMPLETE, FRIDAY_GARAGE, FRIDAY_NAMES, FRIDAY_PRIZE, FRIDAY_SCENES,
+  FRIDAY_COMPLETE, FRIDAY_GARAGE, FRIDAY_NAMES, FRIDAY_PRIZE, FRIDAY_RECAP, FRIDAY_SCENES,
   FRIDAY_START_LINE, FRIDAY_TITLE, fridayArt, fridayPrize,
 } from '../story/dustyFridays';
 import { MenuButton } from './MenuControls';
@@ -12,6 +12,7 @@ import './friday-chapter.css';
 interface Props {
   garage: GarageProgress;
   voiceEnabled: boolean;
+  resultSoundPlaying?: boolean;
   onAdvance: (scene: number) => void;
   onRace: () => void;
   onUpgrade: (level: number) => void;
@@ -20,7 +21,7 @@ interface Props {
 
 const number = new Intl.NumberFormat('fa-IR');
 
-export function FridayChapter({ garage, voiceEnabled, onAdvance, onRace, onUpgrade, onExit }: Props) {
+export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdvance, onRace, onUpgrade, onExit }: Props) {
   const scene = garage.friday?.scene ?? 0;
   const complete = scene === FRIDAY_COMPLETE;
   const frame = FRIDAY_SCENES[Math.min(scene, FRIDAY_GARAGE)];
@@ -53,8 +54,9 @@ export function FridayChapter({ garage, voiceEnabled, onAdvance, onRace, onUpgra
           <span>فصل اول</span><h1>{FRIDAY_TITLE}</h1>
         </div>
         <div className="friday-tools">
-          {!complete && <FridayVoice scene={frame.file} enabled={voiceEnabled} />}
-          <MenuButton className="friday-action" onClick={onExit}>خروج از داستان</MenuButton>
+          {!complete && <FridayVoice scene={frame.file} enabled={voiceEnabled}
+            autoplayDelay={resultSoundPlaying && scene === FRIDAY_RECAP ? 2750 : 0} />}
+          <MenuButton className="friday-action" sound="back" onClick={onExit}>خروج از داستان</MenuButton>
         </div>
       </header>
 

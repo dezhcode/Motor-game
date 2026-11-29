@@ -6,6 +6,7 @@ import { FollowCamera } from '../camera/FollowCamera';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { renderResolution } from '../config/renderBudget';
 import { DesertAudio, DustSystem } from '../effects/DustAndAudio';
+import type { MenuCue } from '../effects/GameSamples';
 import { HapticController, type HapticButtonKind } from '../effects/Haptics';
 import { PickupFlightSystem } from '../effects/PickupFlightSystem';
 import type { PickupTargets } from '../effects/PickupFlightModel';
@@ -345,7 +346,7 @@ export class GameEngine {
     this.audio.unlock();
     this.haptics.tapButton('ui');
     const spawn = this.tutorial.retryCurrentStep();
-    this.resetInternal('playing', spawn);
+    this.resetInternal('playing', spawn, true);
   }
 
   public skipTutorial(startRaceImmediately = true): void {
@@ -375,7 +376,7 @@ export class GameEngine {
     }
     this.audio.unlock();
     this.haptics.tapButton('ui');
-    this.resetInternal('playing');
+    this.resetInternal('playing', undefined, true);
   }
 
   public pause(): void {
@@ -443,19 +444,25 @@ export class GameEngine {
     this.haptics.tapButton(kind);
   }
 
+  public playMenuCue(cue: MenuCue): void {
+    if (this.phase === 'finished' || this.phase === 'crashed') this.audio.pause();
+    this.audio.playMenu(cue);
+  }
+
   public pauseForPortraitOrBackground(): void {
     this.haptics.stopAll();
     if (this.phase === 'playing') {
       this.pause();
     } else {
       this.input.clearAll();
-      this.audio.pause();
     }
+    this.audio.pause(true);
   }
 
   private resetInternal(
     nextPhase: GamePhase,
-    spawnOverride?: { startX?: number; startVx?: number }
+    spawnOverride?: { startX?: number; startVx?: number },
+    retry = false
   ): void {
     this.clearStoryRival();
     this.configureRunVehicle();
@@ -483,6 +490,11 @@ export class GameEngine {
     this.contactShadow.reset();
     this.dust.reset();
     this.audio.resetEngineState();
+    if (nextPhase === 'playing') {
+      this.audio.startRide(this.renderedVehicle === 'motorcycle' || this.renderedVehicle === 'sport', retry);
+    } else {
+      this.audio.pause();
+    }
     this.haptics.resetRunState();
     this.input.clearAll();
     this.input.setLocked(nextPhase !== 'playing');
@@ -597,7 +609,7 @@ export class GameEngine {
 
       if (snap.justHitObstacleStrength > 0) {
         this.haptics.onObstacleHit(snap.justHitObstacleStrength);
-        this.audio.playObstacleCollision(snap.justHitObstacleStrength);
+        this.audio.playObstacleCollision(snap.justHitObstacleStrength, snap.justHitObstacleKind);
         this.dust.emitObstacleBurst(
           snap.frontWheel.x + 0.35,
           frontContactY,
@@ -634,7 +646,12 @@ export class GameEngine {
         snap.rearGrounded,
         snap.frontGrounded,
         snap.chassisVelY,
-        carvingOnSand
+        carvingOnSand,
+        {
+          onSand: rearOnSand || frontOnSand,
+          rearSlip: snap.rearSlipMps,
+          tilted: this.speedKmh > 8 && !snap.crashedReason && Math.cos(snap.chassis.angle) < .5,
+        }
       );
       if (audioFeedback.justShiftedUp) {
         this.haptics.onUpshift(audioFeedback.gear);
@@ -696,14 +713,15 @@ export class GameEngine {
         this.input.setLocked(true);
         this.input.clearAll();
         this.audio.updateEngine(false, false, 0, false, clampedDt);
-        this.audio.playFinishChime();
         this.haptics.stopAll();
         this.haptics.onFinish();
         if (this.mode === 'story') {
           const aheadAtFinish = rival?.pose.finished && rival.pose.chassis.x > snap.chassis.x;
           const place = rivalAlreadyFinished || aheadAtFinish ? 2 : 1;
+          this.audio.playFinishChime(place === 1);
           this.onGarageSync?.(finishFirstFridayRace(place));
         } else {
+          this.audio.playFinishChime();
           const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle);
           this.bestTimeMs = result.bestTimeMs;
           this.isNewRecord = result.isNewRecord;

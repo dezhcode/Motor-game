@@ -4,7 +4,8 @@ import { MenuButton } from './MenuControls';
 
 type VoiceState = 'ready' | 'playing' | 'ended' | 'failed';
 
-export function FridayVoice({ scene, enabled }: { scene: string; enabled: boolean }) {
+export function FridayVoice({ scene, enabled, autoplayDelay = 0 }:
+  { scene: string; enabled: boolean; autoplayDelay?: number }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const pausedScene = useRef<string | null>(null);
   const [playback, setPlayback] = useState<{ scene: string; state: VoiceState }>();
@@ -24,17 +25,19 @@ export function FridayVoice({ scene, enabled }: { scene: string; enabled: boolea
         void audio.play().catch(() => {});
       }
     };
-    syncPlayback();
+    const timer = autoplayDelay ? window.setTimeout(syncPlayback, autoplayDelay) : undefined;
+    if (!autoplayDelay) syncPlayback();
     document.addEventListener('visibilitychange', syncPlayback);
     window.addEventListener('pagehide', pause);
     window.addEventListener('pageshow', syncPlayback);
     return () => {
+      clearTimeout(timer);
       pause();
       document.removeEventListener('visibilitychange', syncPlayback);
       window.removeEventListener('pagehide', pause);
       window.removeEventListener('pageshow', syncPlayback);
     };
-  }, [scene, enabled]);
+  }, [scene, enabled, autoplayDelay]);
 
   const togglePlayback = () => {
     const audio = audioRef.current;

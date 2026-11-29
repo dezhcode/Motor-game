@@ -268,8 +268,17 @@ export const App: React.FC = () => {
     engineRef.current?.skipTutorial(true);
   };
 
+  const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (!appActive || !settings.soundEnabled || !(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>('button');
+    if (!button || button.disabled || button.closest('.drive-controls')) return;
+    const cue = button.dataset.sound;
+    if (cue === 'off') return;
+    engineRef.current?.playMenuCue(cue === 'confirm' || cue === 'back' ? cue : 'click');
+  };
+
   return (
-    <main className="game-shell" ref={shellRef}>
+    <main className="game-shell" ref={shellRef} onClickCapture={handleMenuClick}>
       {import.meta.env.MODE === 'android' && isNativeAndroid() && (
         <BackgroundMusic
           enabled={appActive && !showLoading && !isPortrait && !storyVisible && hud.phase === 'start' && settings.soundEnabled}
@@ -296,6 +305,7 @@ export const App: React.FC = () => {
         <FridayChapter
           garage={garage}
           voiceEnabled={appActive && !showLoading && !isPortrait && settings.soundEnabled}
+          resultSoundPlaying={hud.phase === 'finished'}
           onExit={handleExitStory}
           onAdvance={scene => setGarage(advanceFridayScene(scene))}
           onUpgrade={level => setGarage(buyFridaySuspension(level).progress)}
