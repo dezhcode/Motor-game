@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatTimeEnglish } from '../storage/bestTimeStorage';
 import { buyUpgrade, buyVehicle, selectVehicle, type GarageProgress } from '../storage/garageStorage';
 import { fridayArt, FRIDAY_COMPLETE, FRIDAY_TITLE } from '../story/dustyFridays';
+import { UPGRADE_INFO } from '../vehicles/vehicleUpgrades';
 import { VEHICLES, type VehicleId } from '../vehicles/vehicleCatalog';
 import { GarageSelection } from './GarageScreens';
 import { HomeRiderArt } from './HomeRiderArt';
@@ -21,6 +22,7 @@ interface Props {
   onNavigate: (screen: MenuScreen) => void;
   onBack: () => void;
   onProgress: (progress: GarageProgress) => void;
+  onUpgradeSuccess: () => void;
   onStart: () => void;
   onReplayStory: () => void;
   onBridgeStory: () => void;
@@ -34,7 +36,7 @@ const titles: Record<RegularMenu, string> = {
   stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من',
 };
 
-export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onStart, onReplayStory, onBridgeStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
+export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onUpgradeSuccess, onStart, onReplayStory, onBridgeStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
   const [preview, setPreview] = useState<VehicleId>(progress.selected);
   const [confirming, setConfirming] = useState(false);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
@@ -120,7 +122,12 @@ export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNav
           onUpgrade={(part, level) => {
             const result = buyUpgrade(preview, part, level);
             onProgress(result.progress);
-            setNotice(result.purchased ? 'ارتقا انجام شد' : result.reason === 'funds' ? 'سکه کافی نداری' : 'این ارتقا انجام شده است');
+            if (result.purchased) {
+              onUpgradeSuccess();
+              setNotice(`${UPGRADE_INFO[part].label} به سطح ${menuNumber.format(level + 1)} رسید`);
+            } else {
+              setNotice(result.reason === 'funds' ? 'سکه کافی نداری' : 'این ارتقا انجام شده است');
+            }
           }}
           onTest={() => { onProgress(selectVehicle(preview)); onTestVehicle(); }} />}
         {screen === 'records' && <>

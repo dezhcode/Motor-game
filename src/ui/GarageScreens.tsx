@@ -48,7 +48,7 @@ export function GarageSelection({ preview, progress, onPreview, onSelect, onPurc
                       <span>{menuNumber.format(level)}/۸</span>
                     </div>
                   </div>
-                  <MenuButton tone="amber" aria-label={`ارتقای ${info.label}`}
+                  <MenuButton tone="amber" data-upgrade-purchase aria-label={`ارتقای ${info.label}`}
                     disabled={maxed || progress.coins < price} onClick={() => onUpgrade(part, level)}>
                     {maxed ? 'کامل' : <><MenuCoin />{menuNumber.format(price)}</>}
                   </MenuButton>

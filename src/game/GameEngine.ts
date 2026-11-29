@@ -474,6 +474,10 @@ export class GameEngine {
     this.audio.playMenuClick();
   }
 
+  public playGarageUpgrade(): void {
+    this.audio.playGarageUpgrade();
+  }
+
   public pauseForPortraitOrBackground(): void {
     this.haptics.stopAll();
     if (this.phase === 'playing') {
@@ -592,9 +596,9 @@ export class GameEngine {
       this.speedKmh = Math.hypot(snap.chassisVelX, snap.chassisVelY) * 3.6;
       this.chassisX = snap.chassis.x;
       const collected = this.collectibles.update(clampedDt, snap.chassis.x, snap.chassis.y, resolveEffectiveControls(controls).throttleActive, isRace && this.timerStarted);
-      if (isRace && this.timerStarted) {
-        this.audio.updateRaceAmbience(this.collectibles.fuel < LOW_FUEL_THRESHOLD,
-          this.trackRenderer?.crowdIntensityAt(snap.chassis.x) ?? 0);
+      if (isRace) {
+        this.audio.updateRaceAmbience(this.timerStarted && this.collectibles.fuel < LOW_FUEL_THRESHOLD,
+          this.trackRenderer?.crowdIntensityAt(snap.chassis.x) ?? 0, snap.chassisVelX, snap.chassis.y);
       }
       const earnedCoins = isRace ? collected.filter(pickup => pickup.kind === 'coin').length : 0;
       if (earnedCoins) {
@@ -755,6 +759,7 @@ export class GameEngine {
         this.input.setLocked(true);
         this.input.clearAll();
         this.audio.updateEngine(false, false, 0, false, clampedDt);
+        this.audio.stopRaceAmbience();
         this.audio.playCrashCollision(snap.crashedReason);
         this.haptics.stopAll();
         this.haptics.onCrash();
@@ -783,6 +788,7 @@ export class GameEngine {
         } else {
           this.phase = 'finished';
           this.audio.updateEngine(false, false, 0, false, clampedDt);
+          this.audio.stopRaceAmbience();
           this.audio.playFinishChime();
         }
         if (this.mode !== 'story') {
@@ -813,7 +819,8 @@ export class GameEngine {
     }
     rival?.step(dt, true);
     const pose = runoff.pose;
-    this.audio.updateRaceAmbience(false, this.trackRenderer?.crowdIntensityAt(pose.chassis.x) ?? 0);
+    this.audio.updateRaceAmbience(false, this.trackRenderer?.crowdIntensityAt(pose.chassis.x) ?? 0,
+      pose.chassisVelX, pose.chassis.y);
     this.dust.update(dt);
     const camera = this.renderSnapshot(pose, fridayRunoffControls, dt);
     this.app?.renderer.render(this.app.stage);
@@ -831,7 +838,7 @@ export class GameEngine {
     if ((playerLeft && rivalLeft && runoff.seconds >= .8) || runoff.seconds >= 12) {
       this.phase = 'finished';
       this.storyRunoff = null;
-      this.audio.updateRaceAmbience(false, 0);
+      this.audio.stopRaceAmbience();
       this.audio.updateEngine(false, false, 0, false, dt);
       this.pushHud(true);
     }

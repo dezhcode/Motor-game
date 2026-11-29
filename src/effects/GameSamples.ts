@@ -9,6 +9,9 @@ const clips = {
   landing: 'terrain/11-hard-landing',
   rollover: 'terrain/12-rollover',
   crowd: 'ambience/village-cheer',
+  wind: 'ambience/desert-breeze',
+  bird: 'ambience/desert-bird',
+  upgrade: 'menu/garage-upgrade',
   fuelTick: 'menu/27-low-fuel-ticks',
   click: 'menu/13-menu-click',
   win: 'menu/16-race-win',
@@ -25,18 +28,19 @@ const clips = {
 } as const;
 
 type Clip = keyof typeof clips;
-type Channel = 'menu' | 'ride' | 'voice' | 'ignition' | 'alert';
+type Channel = 'menu' | 'ride' | 'voice' | 'ignition' | 'alert' | 'ambience';
+type AmbienceLoop = 'crowd' | 'wind';
 type Sample = { source: AudioBufferSourceNode; gain: GainNode; endsAt: number };
 
 export class GameSamples {
   private readonly buffers = new Map<Clip, AudioBuffer>();
   private readonly loading = new Map<Clip, Promise<AudioBuffer | null>>();
   private readonly playing: Record<Channel, Set<Sample>> = {
-    menu: new Set(), ride: new Set(), voice: new Set(), ignition: new Set(), alert: new Set(),
+    menu: new Set(), ride: new Set(), voice: new Set(), ignition: new Set(), alert: new Set(), ambience: new Set(),
   };
-  private readonly revision: Record<Channel, number> = { menu: 0, ride: 0, voice: 0, ignition: 0, alert: 0 };
+  private readonly revision: Record<Channel, number> = { menu: 0, ride: 0, voice: 0, ignition: 0, alert: 0, ambience: 0 };
   private readonly downloads = new AbortController();
-  private crowd: { source: AudioBufferSourceNode; gain: GainNode; target: number } | null = null;
+  private readonly loops = new Map<AmbienceLoop, { source: AudioBufferSourceNode; gain: GainNode; target: number }>();
 
   constructor(private readonly ctx: AudioContext, private readonly output: AudioNode) {}
 
@@ -60,7 +64,7 @@ export class GameSamples {
   }
 
   public preload(): void {
-    const priority: Clip[] = ['click', 'high', 'ignition', 'voiceStart', 'crowd', 'fuelTick'];
+    const priority: Clip[] = ['click', 'upgrade', 'high', 'ignition', 'fuelTick', 'voiceStart', 'crowd', 'wind'];
     const rest = (Object.keys(clips) as Clip[]).filter(clip => !priority.includes(clip));
     const queue = [...priority, ...rest];
     const worker = async () => {
@@ -116,10 +120,11 @@ export class GameSamples {
     this.playing[channel].clear();
   }
 
-  public setCrowdVolume(volume: number): void {
-    if (!this.crowd && volume > 0) {
-      const buffer = this.buffers.get('crowd');
-      if (!buffer) return;
+  public setAmbienceVolume(clip: AmbienceLoop, volume: number): void {
+    let loop = this.loops.get(clip);
+    if (!loop) {
+      const buffer = this.buffers.get(clip);
+      if (!buffer || volume <= 0) return;
       const source = this.ctx.createBufferSource();
       const gain = this.ctx.createGain();
       source.buffer = buffer;
@@ -127,23 +132,28 @@ export class GameSamples {
       gain.gain.value = 0;
       source.connect(gain).connect(this.output);
       source.start();
-      this.crowd = { source, gain, target: 0 };
+      loop = { source, gain, target: 0 };
+      this.loops.set(clip, loop);
     }
-    if (this.crowd && (volume === 0 || Math.abs(volume - this.crowd.target) >= .004) &&
-        this.crowd.target !== volume) {
-      this.crowd.gain.gain.setTargetAtTime(volume, this.ctx.currentTime, .13);
-      this.crowd.target = volume;
+    if (loop.target !== volume && (volume === 0 || Math.abs(volume - loop.target) >= .004)) {
+      loop.gain.gain.setTargetAtTime(volume, this.ctx.currentTime, .16);
+      loop.target = volume;
     }
   }
 
-  public stopRide(): void {
-    if (this.crowd) {
-      this.crowd.source.stop();
-      this.crowd.source.disconnect();
-      this.crowd.gain.disconnect();
-      this.crowd = null;
+  public stopAmbience(): void {
+    for (const { source, gain } of this.loops.values()) {
+      source.stop();
+      source.disconnect();
+      gain.disconnect();
     }
+    this.loops.clear();
+    this.stop('ambience');
     this.stop('alert');
+  }
+
+  public stopRide(): void {
+    this.stopAmbience();
     this.stop('ignition');
     this.stop('ride');
     this.stop('voice');

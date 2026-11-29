@@ -204,6 +204,7 @@ export class DesertAudio {
   private lastRideVoice = -10;
   private lowFuelAlert = false;
   private nextFuelTick = 0;
+  private nextBirdAt = 0;
   private engineState: EngineAudioState = createInitialEngineAudioState();
   private muted = false;
   private destroyed = false;
@@ -530,22 +531,31 @@ export class DesertAudio {
     this.readiedEngine = false;
     this.brakingOnSand = this.skidding = this.nearCrash = false;
     this.lastSkidCue = this.lastRideVoice = this.lastWoodRoll = -10;
-    this.lowFuelAlert = false;
-    this.nextFuelTick = 0;
     this.engineState = createInitialEngineAudioState();
   }
 
-  public updateRaceAmbience(lowFuel: boolean, crowdIntensity: number): void {
+  public updateRaceAmbience(lowFuel: boolean, crowdIntensity: number, speedMps: number, elevation: number): void {
     if (!lowFuel && this.lowFuelAlert) {
       this.lowFuelAlert = false;
       this.samples?.stop('alert');
     }
     if (this.muted || this.destroyed || this.ctx?.state !== 'running' || !this.samples) return;
-    this.samples.setCrowdVolume(crowdIntensity * .35);
-    if (!lowFuel) return;
     const now = this.ctx.currentTime;
+    const speed = Math.min(1, Math.abs(speedMps) / 14);
+    const exposure = Math.max(0, Math.min(1, (elevation - 5) / 13));
+    const wind = (.19 + .13 * speed + .12 * exposure) * (1 - .32 * crowdIntensity);
+    this.samples.setAmbienceVolume('wind', wind * (lowFuel ? .40 : 1));
+    this.samples.setAmbienceVolume('crowd', crowdIntensity * (lowFuel ? .28 : .44));
+
+    if (this.nextBirdAt === 0) this.nextBirdAt = now + 8 + 4 * Math.random();
+    if (!lowFuel && crowdIntensity < .22 && now >= this.nextBirdAt) {
+      const played = this.samples.play('bird', .23, 'ambience');
+      this.nextBirdAt = now + (played ? 14 + 12 * Math.random() : 1);
+    }
+    if (!lowFuel) return;
     if (!this.lowFuelAlert) {
       this.lowFuelAlert = true;
+      this.samples.stop('ambience');
       this.nextFuelTick = now;
     }
     if (now >= this.nextFuelTick) {
@@ -554,10 +564,22 @@ export class DesertAudio {
     }
   }
 
+  public stopRaceAmbience(): void {
+    this.samples?.stopAmbience();
+    this.lowFuelAlert = false;
+    this.nextBirdAt = 0;
+  }
+
   public playMenuClick(): void {
     if (this.muted || this.destroyed) return;
     this.unlock();
     this.samples?.play('click', .25, 'menu', 0, 300);
+  }
+
+  public playGarageUpgrade(): void {
+    if (this.muted || this.destroyed) return;
+    this.unlock();
+    this.samples?.play('upgrade', .82, 'menu', 0, 500);
   }
 
   public startRide(motorcycle: boolean, retry: boolean): void {
@@ -875,6 +897,8 @@ export class DesertAudio {
   public pause(background = false): void {
     this.stopPickupVoices();
     this.samples?.stopRide();
+    this.lowFuelAlert = false;
+    this.nextBirdAt = 0;
     if (background) this.samples?.stop('menu');
     const now = this.ctx?.currentTime ?? 0;
     this.masterGain?.gain.setTargetAtTime(0, now, 0.02);

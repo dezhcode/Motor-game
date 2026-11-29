@@ -88,7 +88,7 @@ export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdva
         <div className="friday-nav">
           {scene === FRIDAY_GARAGE ? (
             <>
-              <MenuButton tone="amber" className="friday-action"
+              <MenuButton tone="amber" className="friday-action" data-upgrade-purchase
                 disabled={level >= MAX_UPGRADE_LEVEL || garage.coins < price}
                 onClick={() => onUpgrade(level)}>
                 ارتقای کمک · {number.format(price)} سکه

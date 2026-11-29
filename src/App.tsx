@@ -304,8 +304,12 @@ export const App: React.FC = () => {
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     if (!appActive || !settings.soundEnabled || !(event.target instanceof Element)) return;
     const button = event.target.closest<HTMLButtonElement>('button');
-    if (!button || button.disabled || button.closest('.drive-controls')) return;
+    if (!button || button.disabled || button.hasAttribute('data-upgrade-purchase') || button.closest('.drive-controls')) return;
     engineRef.current?.playMenuClick();
+  };
+
+  const playUpgradeSuccess = () => {
+    if (appActive && settings.soundEnabled) engineRef.current?.playGarageUpgrade();
   };
 
   return (
@@ -339,7 +343,11 @@ export const App: React.FC = () => {
           resultSoundPlaying={hud.phase === 'finished'}
           onExit={handleExitStory}
           onAdvance={scene => setGarage(advanceFridayScene(scene))}
-          onUpgrade={level => setGarage(buyFridaySuspension(level).progress)}
+          onUpgrade={level => {
+            const result = buyFridaySuspension(level);
+            setGarage(result.progress);
+            if (result.purchased) playUpgradeSuccess();
+          }}
           onRace={() => handleFridayRace()}
           onReplay={() => handleFridayRace(true)}
           onNextStage={handleOpenBridgeStory}
@@ -371,6 +379,7 @@ export const App: React.FC = () => {
           onNavigate={navigateMenu}
           onBack={goBackFromMenu}
           onProgress={next => { setGarage(next); engineRef.current?.selectMenuVehicle(next.selected); }}
+          onUpgradeSuccess={playUpgradeSuccess}
         />
       )}
 
