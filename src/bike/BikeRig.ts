@@ -4,7 +4,7 @@ import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { PhysicsSnapshot } from '../physics/PhysicsWorld';
 import { HeadDynamics } from './HeadDynamics';
 import { MotorcycleFork } from './MotorcycleFork';
-import { RIDER_SPRITE as R } from './riderSpriteGeometry';
+import { ARASH_HEAD, RIDER_SPRITE as R } from './riderSpriteGeometry';
 import { carSprite, isCar, vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 
 export interface BikeSyncControls {
@@ -53,11 +53,14 @@ export class BikeRig {
       this.chassisLayer.pivot.set(J.rearAxle.x, J.rearAxle.y);
       return;
     }
-    this.fork = new MotorcycleFork(art[vehicleId === 'sport' ? 'sport-body' : 'rider-body']);
-    const head = new Sprite(art['rider-head']);
+    const isArash = vehicleId === 'motorcycle';
+    this.fork = new MotorcycleFork(art[isArash ? 'rider-body' : 'sport-body']);
+    const head = new Sprite(art[isArash ? 'arash-head' : 'rider-head']);
+    const headScale = isArash ? ARASH_HEAD.scale : R.headScale;
+    const headOffset = isArash ? ARASH_HEAD.offset : R.headOffset;
     head.label = 'rider:head';
-    head.scale.set(R.headScale.x, R.headScale.y);
-    head.position.set(R.headOffset.x - R.neckPivot.x, R.headOffset.y - R.neckPivot.y);
+    head.scale.set(headScale.x, headScale.y);
+    head.position.set(headOffset.x - R.neckPivot.x, headOffset.y - R.neckPivot.y);
     this.headPivot.position.set(R.neckPivot.x, R.neckPivot.y);
     this.headPivot.addChild(head);
     this.chassisLayer.addChild(this.fork.shaft, this.fork.slider, this.fork.body, this.headPivot, this.fork.wheelWell);
