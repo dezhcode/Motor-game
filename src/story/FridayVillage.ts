@@ -140,6 +140,7 @@ class CheeringCrowd {
 export class FridayVillage {
   readonly root = new Container();
   readonly roadsideForeground = new Container();
+  private readonly crowdLocations: number[] = [];
   private readonly props: { view: Container; x: number; reach: number; animate?: (time: number) => void }[] = [];
 
   constructor(art: GameArtwork, track: TrackDefinition, roadsideY: (x: number) => number) {
@@ -210,6 +211,7 @@ export class FridayVillage {
       add(this.root, sprite, x, baseY, width / 2);
     }
     for (const [x, height, phase] of [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [finish - 13.5, 73, 6], [finish - 5.9, 63, 5]]) {
+      this.crowdLocations.push(x);
       const ground = groundDelta(roadsideY, x);
       const crowd = new CheeringCrowd(art.fridayCrowd, height, phase % 2 > 0, ground);
       add(this.root, crowd.view, x, roadsideY(x), height * 1.1, time => crowd.animate(time + phase));
@@ -222,6 +224,13 @@ export class FridayVillage {
     }
     const archGround = terrainUnder(roadsideY, finish);
     add(this.root, finishArch(art.fridayFinishArch), finish, Math.max(archGround(-87), archGround(87)), 126);
+  }
+
+  crowdIntensityAt(x: number): number {
+    let nearest = Infinity;
+    for (const spectatorX of this.crowdLocations) nearest = Math.min(nearest, Math.abs(x - spectatorX));
+    const envelope = Math.max(0, Math.min(1, (13 - nearest) / 10));
+    return envelope * envelope * (3 - 2 * envelope);
   }
 
   update(left: number, right: number, time: number): void {

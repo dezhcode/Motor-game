@@ -1,3 +1,4 @@
+import { LOW_FUEL_THRESHOLD } from '../track/RideCollectibles';
 import { BitmapIcon } from './BitmapArtwork';
 import React, { useEffect, useRef } from 'react';
 import type { GameEngine, HudSnapshot } from '../game/GameEngine';
@@ -8,7 +9,7 @@ import { VehicleGauge } from './VehicleGauge';
 export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine | null; gaugeWidth: number }> = ({ hud, engine, gaugeWidth }) => {
   const countersRef = useRef<HTMLDivElement>(null);
   const remainingMeters = Math.ceil(hud.distanceToFinishM);
-  const lowFuel = hud.fuelRatio < .18;
+  const lowFuel = hud.fuelRatio < LOW_FUEL_THRESHOLD;
   useEffect(() => {
     const counters = countersRef.current;
     const shell = counters?.closest('.game-shell');

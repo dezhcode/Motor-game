@@ -4,6 +4,7 @@ import { lowerBoundX } from './trackProfile';
 export interface Pickup { id: string; kind: 'coin' | 'fuel'; x: number; y: number; collected: boolean }
 export interface CollectedPickup extends Omit<Pickup, 'collected'> { amount: number }
 
+export const LOW_FUEL_THRESHOLD = .18;
 const FUEL_RESERVE_M = 5;
 const PICKUP_RADIUS = 1.05;
 

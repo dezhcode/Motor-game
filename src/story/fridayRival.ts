@@ -19,7 +19,18 @@ export class FridayRival {
   controls = coast;
 
   constructor(private readonly track: TrackDefinition = FRIDAY_TRACK) {
-    this.world = new PhysicsWorld(track, vehiclePhysics('sport'));
+    const sport = vehiclePhysics('sport');
+    const pace = track.bridgeRavine ? 1.055 : 1;
+    this.world = new PhysicsWorld(track, {
+      ...sport,
+      drive: {
+        ...sport.drive,
+        maxMotorTorque: sport.drive.maxMotorTorque * pace,
+        targetWheelOmega: sport.drive.targetWheelOmega * pace,
+        speedGovernorMps: sport.drive.speedGovernorMps === undefined
+          ? undefined : sport.drive.speedGovernorMps * pace,
+      },
+    });
     this.world.reset({ startX: track.startX - 1.3 });
     this.pose = this.world.step(0, coast, false);
   }

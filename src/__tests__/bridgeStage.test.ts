@@ -6,6 +6,7 @@ import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FridayRival } from '../story/fridayRival';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { isWoodenRoad, sampleTrackHeight } from '../track/desertTrackData';
+import { groundedRockPlacement } from '../track/roadDepth';
 import { RideCollectibles, trackFuelStops } from '../track/RideCollectibles';
 import { vehiclePhysics } from '../vehicles/vehicleCatalog';
 
@@ -33,6 +34,8 @@ describe('wooden bridge stage', () => {
     const pickups = new RideCollectibles(BRIDGE_TRACK);
     let snap = player.step(0, gas, false);
     let crossedOnWheels = false;
+    let playerFinish = 0;
+    let rahaFinish = 0;
     for (let frame = 0; frame < 60 * 120; frame++) {
       if (!snap.finished && !snap.crashedReason) {
         const controls = pickups.fuel > 0 ? gas : { ...gas, throttle: false, anyActive: false };
@@ -43,12 +46,28 @@ describe('wooden bridge stage', () => {
         crossedOnWheels = true;
       }
       rival.step(1 / 60, true);
-      if (snap.finished && rival.pose.finished) break;
+      if (snap.finished && !playerFinish) playerFinish = (frame + 1) / 60;
+      if (rival.pose.finished && !rahaFinish) rahaFinish = (frame + 1) / 60;
+      if (playerFinish && rahaFinish) break;
     }
     expect(crossedOnWheels).toBe(true);
     expect(snap, `player x=${snap.chassis.x}, fuel=${pickups.fuel}`).toMatchObject({ finished: true, crashedReason: null });
     expect(rival.pose, `Raha x=${rival.pose.chassis.x}`).toMatchObject({ finished: true, crashedReason: null });
     expect(pickups.pickups.filter(pickup => pickup.kind === 'fuel').every(pickup => pickup.collected)).toBe(true);
+    expect(playerFinish - rahaFinish).toBeGreaterThan(.8);
+    expect(playerFinish - rahaFinish).toBeLessThan(6);
+  });
+
+  it('rotates roadside rocks with the incline and embeds both edges in the shoulder', () => {
+    for (const slope of [-.45, .35]) {
+      const roadY = (x: number) => slope * x;
+      const shoulderY = (x: number) => roadY(x) - 18 + 2 * Math.sin(x / 15);
+      const { y, rotation } = groundedRockPlacement(110, 80, roadY, shoulderY);
+      expect(rotation).toBeCloseTo(Math.atan(slope));
+      for (const x of [-1, -.5, 0, .5, 1].map(side => side * 40 * Math.cos(rotation))) {
+        expect(y + Math.tan(rotation) * x).toBeGreaterThan(shoulderY(110 + x));
+      }
+    }
   });
 
   it('runs over 700 m with at least 150 m of clear space between coin groups', () => {

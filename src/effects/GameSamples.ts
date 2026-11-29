@@ -8,6 +8,8 @@ const clips = {
   metal: 'terrain/10-hit-metal',
   landing: 'terrain/11-hard-landing',
   rollover: 'terrain/12-rollover',
+  crowd: 'ambience/village-cheer',
+  fuelTick: 'menu/27-low-fuel-ticks',
   click: 'menu/13-menu-click',
   win: 'menu/16-race-win',
   loss: 'menu/17-race-loss',
@@ -20,20 +22,22 @@ const clips = {
   voiceWin: 'voice/24-arash-win',
   voiceLoss: 'voice/25-arash-loss',
   voiceRetry: 'voice/26-arash-retry',
+  voiceLowFuel: 'voice/28-arash-low-fuel',
 } as const;
 
 type Clip = keyof typeof clips;
-type Channel = 'menu' | 'ride' | 'voice' | 'ignition';
+type Channel = 'menu' | 'ride' | 'voice' | 'ignition' | 'alert';
 type Sample = { source: AudioBufferSourceNode; gain: GainNode; endsAt: number };
 
 export class GameSamples {
   private readonly buffers = new Map<Clip, AudioBuffer>();
   private readonly loading = new Map<Clip, Promise<AudioBuffer | null>>();
   private readonly playing: Record<Channel, Set<Sample>> = {
-    menu: new Set(), ride: new Set(), voice: new Set(), ignition: new Set(),
+    menu: new Set(), ride: new Set(), voice: new Set(), ignition: new Set(), alert: new Set(),
   };
-  private readonly revision: Record<Channel, number> = { menu: 0, ride: 0, voice: 0, ignition: 0 };
+  private readonly revision: Record<Channel, number> = { menu: 0, ride: 0, voice: 0, ignition: 0, alert: 0 };
   private readonly downloads = new AbortController();
+  private crowd: { source: AudioBufferSourceNode; gain: GainNode; target: number } | null = null;
 
   constructor(private readonly ctx: AudioContext, private readonly output: AudioNode) {}
 
@@ -57,7 +61,7 @@ export class GameSamples {
   }
 
   public preload(): void {
-    const priority: Clip[] = ['click', 'high', 'ignition', 'voiceStart'];
+    const priority: Clip[] = ['click', 'high', 'ignition', 'voiceStart', 'crowd', 'fuelTick', 'voiceLowFuel'];
     const rest = (Object.keys(clips) as Clip[]).filter(clip => !priority.includes(clip));
     const queue = [...priority, ...rest];
     const worker = async () => {
@@ -113,7 +117,34 @@ export class GameSamples {
     this.playing[channel].clear();
   }
 
+  public setCrowdVolume(volume: number): void {
+    if (!this.crowd && volume > 0) {
+      const buffer = this.buffers.get('crowd');
+      if (!buffer) return;
+      const source = this.ctx.createBufferSource();
+      const gain = this.ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      gain.gain.value = 0;
+      source.connect(gain).connect(this.output);
+      source.start();
+      this.crowd = { source, gain, target: 0 };
+    }
+    if (this.crowd && (volume === 0 || Math.abs(volume - this.crowd.target) >= .004) &&
+        this.crowd.target !== volume) {
+      this.crowd.gain.gain.setTargetAtTime(volume, this.ctx.currentTime, .13);
+      this.crowd.target = volume;
+    }
+  }
+
   public stopRide(): void {
+    if (this.crowd) {
+      this.crowd.source.stop();
+      this.crowd.source.disconnect();
+      this.crowd.gain.disconnect();
+      this.crowd = null;
+    }
+    this.stop('alert');
     this.stop('ignition');
     this.stop('ride');
     this.stop('voice');

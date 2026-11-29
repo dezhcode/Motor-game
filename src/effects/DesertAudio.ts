@@ -201,6 +201,8 @@ export class DesertAudio {
   private nearCrash = false;
   private lastSkidCue = -10;
   private lastRideVoice = -10;
+  private lowFuelAlert = false;
+  private nextFuelTick = 0;
   private engineState: EngineAudioState = createInitialEngineAudioState();
   private muted = false;
   private destroyed = false;
@@ -527,7 +529,31 @@ export class DesertAudio {
     this.readiedEngine = false;
     this.brakingOnSand = this.skidding = this.nearCrash = false;
     this.lastSkidCue = this.lastRideVoice = -10;
+    this.lowFuelAlert = false;
+    this.nextFuelTick = 0;
     this.engineState = createInitialEngineAudioState();
+  }
+
+  public updateRaceAmbience(lowFuel: boolean, crowdIntensity: number): void {
+    if (!lowFuel && this.lowFuelAlert) {
+      this.lowFuelAlert = false;
+      this.samples?.stop('alert');
+    }
+    if (this.muted || this.destroyed || this.ctx?.state !== 'running' || !this.samples) return;
+    this.samples.setCrowdVolume(crowdIntensity * .35);
+    if (!lowFuel) return;
+    const now = this.ctx.currentTime;
+    if (!this.lowFuelAlert) {
+      this.lowFuelAlert = true;
+      this.nextFuelTick = now;
+      this.samples.stop('voice');
+      this.samples.play('voiceLowFuel', .70, 'voice', .26, 650);
+      this.lastRideVoice = now;
+    }
+    if (now >= this.nextFuelTick) {
+      this.samples.play('fuelTick', .52, 'alert', 0, 300);
+      this.nextFuelTick = now + 1.7;
+    }
   }
 
   public playMenuClick(): void {

@@ -23,7 +23,7 @@ import {
 } from '../storage/settingsStorage';
 import { ContactShadowSprite, sampleTrackSlopeRad } from '../track/contactShadow';
 import { DESERT_TRACK, isWoodenRoad, type TrackDefinition } from '../track/desertTrackData';
-import { RideCollectibles } from '../track/RideCollectibles';
+import { LOW_FUEL_THRESHOLD, RideCollectibles } from '../track/RideCollectibles';
 import { creditRideCoins, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 import { TrackRenderer } from '../track/TrackBuilder';
@@ -584,6 +584,10 @@ export class GameEngine {
       this.speedKmh = Math.hypot(snap.chassisVelX, snap.chassisVelY) * 3.6;
       this.chassisX = snap.chassis.x;
       const collected = this.collectibles.update(clampedDt, snap.chassis.x, snap.chassis.y, resolveEffectiveControls(controls).throttleActive, isRace && this.timerStarted);
+      if (isRace && this.timerStarted) {
+        this.audio.updateRaceAmbience(this.collectibles.fuel < LOW_FUEL_THRESHOLD,
+          this.trackRenderer?.crowdIntensityAt(snap.chassis.x) ?? 0);
+      }
       const earnedCoins = isRace ? collected.filter(pickup => pickup.kind === 'coin').length : 0;
       if (earnedCoins) {
         const progress = creditRideCoins(earnedCoins);
@@ -776,6 +780,7 @@ export class GameEngine {
     }
     rival?.step(dt, true);
     const pose = runoff.pose;
+    this.audio.updateRaceAmbience(false, this.trackRenderer?.crowdIntensityAt(pose.chassis.x) ?? 0);
     this.dust.update(dt);
     const camera = this.renderSnapshot(pose, fridayRunoffControls, dt);
     this.app?.renderer.render(this.app.stage);
@@ -793,6 +798,7 @@ export class GameEngine {
     if ((playerLeft && rivalLeft && runoff.seconds >= .8) || runoff.seconds >= 12) {
       this.phase = 'finished';
       this.storyRunoff = null;
+      this.audio.updateRaceAmbience(false, 0);
       this.audio.updateEngine(false, false, 0, false, dt);
       this.pushHud(true);
     }

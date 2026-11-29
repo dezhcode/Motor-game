@@ -9,13 +9,13 @@ import type { CameraTransform } from '../camera/FollowCamera';
 import { createDynamicPropGraphic, createSawWheelGraphic, drawRoadSign } from './ObstacleGraphics';
 import { createPaintedTerrain } from './PaintedTerrain';
 import { createWoodenBridge } from './WoodenBridge';
-import { farShoulderOffset, ROAD_FAR_EDGE } from './roadDepth';
+import { farShoulderOffset, groundedRockPlacement, ROAD_FAR_EDGE } from './roadDepth';
 import type { Pickup } from './RideCollectibles';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayVillage } from '../story/FridayVillage';
 
 const INK = 0x141e26;
-const ESCARPMENT = { startX: 257, widthM: 70, parallax: .52, lastX: 404 };
+const ESCARPMENT = { startX: 257, widthM: 55, parallax: .62, lastX: 404 };
 
 export class TrackRenderer {
   readonly backgroundContainer = new Container();
@@ -94,10 +94,21 @@ export class TrackRenderer {
     const put = (key: typeof rocks[number] | typeof bushes[number] | 'warningSign', x: number, width: number) => {
       const ravine = this.track.bridgeRavine;
       if (this.lookupY(x) < -2 || (ravine && x >= ravine.startX - .7 && x <= ravine.endX + .7)) return;
-      const sprite = new Sprite(this.art[key]);sprite.anchor.set(.5,1);
-      sprite.width = width;sprite.height = width * sprite.texture.height / sprite.texture.width;
+      const sprite = new Sprite({ texture: this.art[key], label: `roadside:${key}` });
+      const isRock = key === 'granite' || key === 'sandstone' || key === 'layeredRock' || key === 'pebbles';
+      sprite.anchor.set(.5, isRock ? .98 : 1);
+      sprite.width = width;
+      sprite.height = width * sprite.texture.height / sprite.texture.width;
       const worldX = x * ppm;
-      sprite.position.set(worldX, this.roadsideBaseY(x));
+      if (isRock) {
+        const placement = groundedRockPlacement(worldX, width,
+          position => -this.lookupY(position / ppm) * ppm,
+          position => this.roadsideBaseY(position / ppm));
+        sprite.rotation = placement.rotation;
+        sprite.position.set(worldX, placement.y);
+      } else {
+        sprite.position.set(worldX, this.roadsideBaseY(x));
+      }
       this.scenery.addChild(sprite);
       this.decorations.push(sprite);
     };
@@ -231,6 +242,8 @@ export class TrackRenderer {
       }
     }
   }
+
+  crowdIntensityAt(x: number): number { return this.fridayVillage?.crowdIntensityAt(x) ?? 0; }
 
   private lookupY(x: number): number { return sampleTrackHeight(this.track, x); }
 

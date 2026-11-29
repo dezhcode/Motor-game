@@ -10,3 +10,21 @@ export function farShoulderOffset(worldX: number): number {
   const x = Math.min(wrappedX, period - wrappedX);
   return -20 + 3.3 * Math.sin(x / 21) + 2.7 * Math.sin(x / 9.5 + 2.6) + Math.sin(x / 3.8 + 0.8);
 }
+
+/** Orient a rock along the road chord and sink its footprint into the shoulder. */
+export function groundedRockPlacement(
+  centerX: number,
+  width: number,
+  roadY: (worldX: number) => number,
+  shoulderY: (worldX: number) => number,
+): { rotation: number; y: number } {
+  const half = width * .5;
+  const slope = (roadY(centerX + half) - roadY(centerX - half)) / width;
+  const rotation = Math.atan(slope);
+  const footprint = half * Math.cos(rotation);
+  const floor = Math.max(...[-1, -.5, 0, .5, 1].map(fraction => {
+    const dx = fraction * footprint;
+    return shoulderY(centerX + dx) - dx * slope;
+  }));
+  return { rotation, y: floor + 3 };
+}
