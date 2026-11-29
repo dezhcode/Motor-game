@@ -6,7 +6,6 @@ import { FollowCamera } from '../camera/FollowCamera';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { renderResolution } from '../config/renderBudget';
 import { DesertAudio, DustSystem } from '../effects/DustAndAudio';
-import type { MenuCue } from '../effects/GameSamples';
 import { HapticController, type HapticButtonKind } from '../effects/Haptics';
 import { PickupFlightSystem } from '../effects/PickupFlightSystem';
 import type { PickupTargets } from '../effects/PickupFlightModel';
@@ -430,6 +429,7 @@ export class GameEngine {
       },
       { silent: true }
     );
+    if (nextSound) this.playMenuClick();
   }
 
   public toggleHaptics(): void {
@@ -444,9 +444,9 @@ export class GameEngine {
     this.haptics.tapButton(kind);
   }
 
-  public playMenuCue(cue: MenuCue): void {
+  public playMenuClick(): void {
     if (this.phase === 'finished' || this.phase === 'crashed') this.audio.pause();
-    this.audio.playMenu(cue);
+    this.audio.playMenuClick();
   }
 
   public pauseForPortraitOrBackground(): void {

@@ -69,7 +69,7 @@ export function GarageSelection({ preview, progress, onPreview, onSelect, onPurc
           <MenuButton tone="amber" disabled={!owned && !canBuy} onClick={owned ? onSelect : onPurchase}>
             {owned ? (preview === progress.selected ? 'تأیید و برگشت' : 'انتخاب این وسیله') : `خرید · ${menuNumber.format(vehicle.price)} سکه`}
           </MenuButton>
-          <MenuButton sound="back" onClick={onBack}>برگشت</MenuButton>
+          <MenuButton onClick={onBack}>برگشت</MenuButton>
         </div>
         {owned ? <MenuButton className="front-test-vehicle" onClick={onTest}>آزمایش وسیله</MenuButton>
           : !canBuy && <span className="front-footer-note">سکه کافی نیست</span>}

@@ -1,9 +1,6 @@
 const clips = {
   ignition: 'engine/01-engine-ignition',
-  idle: 'engine/02-engine-idle',
-  throttle: 'engine/03-engine-throttle',
   high: 'engine/04-engine-high-loop',
-  release: 'engine/05-engine-release',
   brake: 'terrain/06-brake-sand',
   skid: 'terrain/07-skid-gravel',
   wood: 'terrain/08-hit-wood',
@@ -12,8 +9,6 @@ const clips = {
   landing: 'terrain/11-hard-landing',
   rollover: 'terrain/12-rollover',
   click: 'menu/13-menu-click',
-  confirm: 'menu/14-menu-confirm',
-  back: 'menu/15-menu-back',
   win: 'menu/16-race-win',
   loss: 'menu/17-race-loss',
   retry: 'menu/18-retry-ready',
@@ -27,18 +22,17 @@ const clips = {
   voiceRetry: 'voice/26-arash-retry',
 } as const;
 
-export type MenuCue = 'click' | 'confirm' | 'back';
 type Clip = keyof typeof clips;
-type Channel = 'menu' | 'ride' | 'voice' | 'engine';
+type Channel = 'menu' | 'ride' | 'voice' | 'ignition';
 type Sample = { source: AudioBufferSourceNode; gain: GainNode; endsAt: number };
 
 export class GameSamples {
   private readonly buffers = new Map<Clip, AudioBuffer>();
   private readonly loading = new Map<Clip, Promise<AudioBuffer | null>>();
   private readonly playing: Record<Channel, Set<Sample>> = {
-    menu: new Set(), ride: new Set(), voice: new Set(), engine: new Set(),
+    menu: new Set(), ride: new Set(), voice: new Set(), ignition: new Set(),
   };
-  private readonly revision: Record<Channel, number> = { menu: 0, ride: 0, voice: 0, engine: 0 };
+  private readonly revision: Record<Channel, number> = { menu: 0, ride: 0, voice: 0, ignition: 0 };
   private readonly downloads = new AbortController();
 
   constructor(private readonly ctx: AudioContext, private readonly output: AudioNode) {}
@@ -63,7 +57,7 @@ export class GameSamples {
   }
 
   public preload(): void {
-    const priority: Clip[] = ['click', 'confirm', 'back', 'idle', 'high', 'ignition', 'voiceStart', 'throttle'];
+    const priority: Clip[] = ['click', 'high', 'ignition', 'voiceStart'];
     const rest = (Object.keys(clips) as Clip[]).filter(clip => !priority.includes(clip));
     const queue = [...priority, ...rest];
     const worker = async () => {
@@ -120,7 +114,7 @@ export class GameSamples {
   }
 
   public stopRide(): void {
-    this.stop('engine');
+    this.stop('ignition');
     this.stop('ride');
     this.stop('voice');
   }

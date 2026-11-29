@@ -56,7 +56,7 @@ export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdva
         <div className="friday-tools">
           {!complete && <FridayVoice scene={frame.file} enabled={voiceEnabled}
             autoplayDelay={resultSoundPlaying && scene === FRIDAY_RECAP ? 2750 : 0} />}
-          <MenuButton className="friday-action" sound="back" onClick={onExit}>خروج از داستان</MenuButton>
+          <MenuButton className="friday-action" onClick={onExit}>خروج از داستان</MenuButton>
         </div>
       </header>
 

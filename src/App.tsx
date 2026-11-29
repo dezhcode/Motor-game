@@ -247,7 +247,9 @@ export const App: React.FC = () => {
 
   const handleUpdateSettings = (next: GameSettings) => {
     setSettings(next);
-    engineRef.current?.applySettings(next);
+    const engine = engineRef.current;
+    engine?.applySettings(next);
+    if (!settings.soundEnabled && next.soundEnabled) engine?.playMenuClick();
   };
 
   const handleResetLayout = () => {
@@ -272,9 +274,7 @@ export const App: React.FC = () => {
     if (!appActive || !settings.soundEnabled || !(event.target instanceof Element)) return;
     const button = event.target.closest<HTMLButtonElement>('button');
     if (!button || button.disabled || button.closest('.drive-controls')) return;
-    const cue = button.dataset.sound;
-    if (cue === 'off') return;
-    engineRef.current?.playMenuCue(cue === 'confirm' || cue === 'back' ? cue : 'click');
+    engineRef.current?.playMenuClick();
   };
 
   return (

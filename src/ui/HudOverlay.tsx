@@ -174,7 +174,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <button
               type="button"
               className={`race-button race-toolbar-button${hud.muted ? " is-off" : ""}`}
-              data-sound="off"
               onClick={onToggleMute}
               aria-label={hud.muted ? "فعال کردن صدا" : "قطع صدا"}
               title={hud.muted ? "فعال کردن صدا" : "قطع صدا"}
@@ -193,7 +192,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <button
               type="button"
               className="race-button race-toolbar-button"
-              data-sound="off"
               onClick={onRestart}
               aria-label={isTutorial ? "تکرار این بخش" : "شروع دوباره"}
               title={isTutorial ? "تکرار این بخش" : "شروع دوباره"}

@@ -9,7 +9,7 @@ import {
 } from './EngineAudioModel';
 import type { CrashReason } from '../physics/PhysicsWorld';
 import type { DynamicObstacleDef } from '../track/desertTrackData';
-import { GameSamples, type MenuCue } from './GameSamples';
+import { GameSamples } from './GameSamples';
 import { pickupNotes } from './PickupSound';
 
 function decodeRiffPcmFallback(ctx: AudioContext, arrayBuffer: ArrayBuffer): AudioBuffer {
@@ -195,13 +195,10 @@ export class DesertAudio {
   private loadPromise: Promise<void> | null = null;
   private samples: GameSamples | null = null;
   private useMotorcycleSamples = true;
-  private sampledEngine = false;
   private readiedEngine = false;
   private brakingOnSand = false;
   private skidding = false;
   private nearCrash = false;
-  private lastThrottleCue = -10;
-  private lastReleaseCue = -10;
   private lastSkidCue = -10;
   private lastRideVoice = -10;
   private engineState: EngineAudioState = createInitialEngineAudioState();
@@ -348,27 +345,33 @@ export class DesertAudio {
     const ctx = this.ctx;
     if (!ctx || this.destroyed) return;
 
-    if (!this.idleBuffer) {
+    if (!this.peakBuffer) {
       if (!this.loadPromise) {
         const load = async () => {
           if (this.useMotorcycleSamples && this.samples) {
-            const [idle, high] = await Promise.all([this.samples.load('idle'), this.samples.load('high')]);
+            const high = await this.samples.load('high');
             if (this.destroyed || this.loadPromise !== job) return;
-            if (idle && high) {
-              this.idleBuffer = buildSeamlessLoopBuffer(ctx, idle, 0, idle.duration, .045);
+            if (high) {
               this.peakBuffer = buildSeamlessLoopBuffer(ctx, high, 0, high.duration, .045);
-              this.sampledEngine = true;
               return;
             }
           }
           const [engineDecoded, gearDecoded] = await Promise.all([
             this.decodeWavUrl(ctx, ENGINE_AUDIO_PATH),
-            this.decodeWavUrl(ctx, GEAR_SHIFT_AUDIO_PATH),
+            this.useMotorcycleSamples ? null : this.decodeWavUrl(ctx, GEAR_SHIFT_AUDIO_PATH),
           ]);
           if (this.destroyed || this.loadPromise !== job) return;
 
-          if (engineDecoded && !this.idleBuffer) {
+          if (engineDecoded) {
             const seg = ENGINE_AUDIO_SEGMENTS;
+            this.peakBuffer = buildSeamlessLoopBuffer(
+              ctx,
+              engineDecoded,
+              seg.peakStartSec,
+              seg.peakEndSec,
+              seg.loopCrossfadeSec
+            );
+            if (this.useMotorcycleSamples) return;
             this.idleBuffer = buildSeamlessLoopBuffer(
               ctx,
               engineDecoded,
@@ -390,13 +393,6 @@ export class DesertAudio {
               seg.midEndSec,
               seg.loopCrossfadeSec
             );
-            this.peakBuffer = buildSeamlessLoopBuffer(
-              ctx,
-              engineDecoded,
-              seg.peakStartSec,
-              seg.peakEndSec,
-              seg.loopCrossfadeSec
-            );
           }
 
           if (gearDecoded && this.barkBuffers.length === 0) {
@@ -411,7 +407,7 @@ export class DesertAudio {
       await this.loadPromise;
     }
 
-    if (!this.destroyed && this.ctx && this.idleBuffer && !this.idleSource) {
+    if (!this.destroyed) {
       this.startLoopSources();
     }
   }
@@ -419,13 +415,12 @@ export class DesertAudio {
   private startLoopSources(): void {
     if (
       !this.ctx ||
-      !this.idleBuffer ||
       !this.peakBuffer ||
       !this.idleGain ||
       !this.coastGain ||
       !this.midGain ||
       !this.peakGain ||
-      this.idleSource
+      this.peakSource
     ) {
       return;
     }
@@ -439,7 +434,7 @@ export class DesertAudio {
       return src;
     };
 
-    this.idleSource = createLoop(this.idleBuffer, this.idleGain);
+    if (this.idleBuffer) this.idleSource = createLoop(this.idleBuffer, this.idleGain);
     if (this.coastBuffer) this.coastSource = createLoop(this.coastBuffer, this.coastGain);
     if (this.midBuffer) this.midSource = createLoop(this.midBuffer, this.midGain);
     this.peakSource = createLoop(this.peakBuffer, this.peakGain);
@@ -531,20 +526,19 @@ export class DesertAudio {
     this.pause();
     this.readiedEngine = false;
     this.brakingOnSand = this.skidding = this.nearCrash = false;
-    this.lastThrottleCue = this.lastReleaseCue = this.lastSkidCue = this.lastRideVoice = -10;
+    this.lastSkidCue = this.lastRideVoice = -10;
     this.engineState = createInitialEngineAudioState();
   }
 
-  public playMenu(cue: MenuCue): void {
+  public playMenuClick(): void {
     if (this.muted || this.destroyed) return;
     this.unlock();
-    this.samples?.play(cue, cue === 'click' ? .25 : .29, 'menu', 0, 300);
+    this.samples?.play('click', .25, 'menu', 0, 300);
   }
 
   public startRide(motorcycle: boolean, retry: boolean): void {
     if (motorcycle !== this.useMotorcycleSamples) {
       this.useMotorcycleSamples = motorcycle;
-      this.sampledEngine = false;
       this.loadPromise = null;
       this.idleBuffer = this.coastBuffer = this.midBuffer = this.peakBuffer = null;
       this.barkBuffers = [];
@@ -558,7 +552,7 @@ export class DesertAudio {
     this.unlock();
     void this.ensureLoadedAndStarted();
     if (retry) this.samples?.play('retry', .31, 'ride', 0, 450);
-    if (motorcycle) this.samples?.play('ignition', .44, 'ride', retry ? .15 : 0, 550);
+    if (motorcycle) this.samples?.play('ignition', .44, 'ignition', retry ? .15 : 0, 550);
     this.samples?.play(retry ? 'voiceRetry' : 'voiceStart', .60, 'voice', .38, 550);
   }
 
@@ -609,20 +603,8 @@ export class DesertAudio {
       this.readiedEngine = true;
       void this.ensureLoadedAndStarted();
     }
-    if (this.idleBuffer && !this.idleSource) {
-      this.startLoopSources();
-    }
-
-    const driving = throttle && !brake;
-    if (this.useMotorcycleSamples && driving !== wasThrottling) {
-      this.samples?.stop('engine');
-      if (driving && now - this.lastThrottleCue > .65) {
-        this.samples?.play('throttle', .32, 'engine', 0, 180);
-        this.lastThrottleCue = now;
-      } else if (!driving && now - this.lastReleaseCue > .65) {
-        this.samples?.play('release', .25, 'engine', 0, 180);
-        this.lastReleaseCue = now;
-      }
+    if (this.useMotorcycleSamples && this.engineState.wasThrottling && !wasThrottling) {
+      this.samples?.stop('ignition');
     }
     const speed = Math.abs(speedMetersPerSec);
     const braking = brake && speedMetersPerSec > 1.6 && !!surface?.onSand;
@@ -636,12 +618,6 @@ export class DesertAudio {
     if (surface?.tilted && !this.nearCrash) this.playRideVoice('voiceNearCrash');
     this.nearCrash = !!surface?.tilted;
 
-    if (mix.justShiftedUp) {
-      this.playSubtleExhaustBark(mix.barkVariationIndex, 0.15, 0.9 + mix.gear * 0.06);
-    } else if (mix.justChokedExhaustPop) {
-      this.playSubtleExhaustBark(mix.barkVariationIndex, 0.11, 0.84);
-    }
-
     if (mix.airLaunchStrength > 0) {
       this.playAirLaunchWhoosh(mix.airLaunchStrength);
       if (mix.airLaunchStrength > .34) this.playRideVoice('voiceJump');
@@ -650,17 +626,30 @@ export class DesertAudio {
     this.masterGain.gain.setTargetAtTime(mix.masterGain, now, 0.03);
     this.masterFilter.frequency.setTargetAtTime(mix.filterHz, now, 0.045);
 
-    this.idleGain?.gain.setTargetAtTime(this.sampledEngine ? .72 * (mix.idleGain + mix.coastGain) : mix.idleGain, now, 0.05);
-    this.coastGain?.gain.setTargetAtTime(mix.coastGain, now, 0.05);
-    this.midGain?.gain.setTargetAtTime(mix.midGain, now, 0.04);
-    this.peakGain?.gain.setTargetAtTime(this.sampledEngine ? .68 * (mix.midGain + mix.peakGain) : mix.peakGain, now, 0.04);
+    if (this.useMotorcycleSamples) {
+      // One source stays running across gear changes. The modeled RPM drops on
+      // an upshift and then climbs, so there is no separate gear-shift clip.
+      const rate = .50 + mix.rpm * .83 + (mix.gear - 1) * .025;
+      this.peakSource?.playbackRate.setTargetAtTime(rate, now, mix.justShiftedUp ? .035 : .075);
+      this.peakGain?.gain.setTargetAtTime(.46 + mix.rpm * .46, now, .06);
+    } else {
+      if (mix.justShiftedUp) {
+        this.playSubtleExhaustBark(mix.barkVariationIndex, 0.15, 0.9 + mix.gear * 0.06);
+      } else if (mix.justChokedExhaustPop) {
+        this.playSubtleExhaustBark(mix.barkVariationIndex, 0.11, 0.84);
+      }
+      this.idleGain?.gain.setTargetAtTime(mix.idleGain, now, 0.05);
+      this.coastGain?.gain.setTargetAtTime(mix.coastGain, now, 0.05);
+      this.midGain?.gain.setTargetAtTime(mix.midGain, now, 0.04);
+      this.peakGain?.gain.setTargetAtTime(mix.peakGain, now, 0.04);
+      this.idleSource?.playbackRate.setTargetAtTime(mix.idleRate, now, 0.05);
+      this.coastSource?.playbackRate.setTargetAtTime(mix.coastRate, now, 0.05);
+      this.midSource?.playbackRate.setTargetAtTime(mix.midRate, now, 0.04);
+      this.peakSource?.playbackRate.setTargetAtTime(mix.peakRate, now, 0.04);
+    }
 
-    this.idleSource?.playbackRate.setTargetAtTime(mix.idleRate, now, 0.05);
-    this.coastSource?.playbackRate.setTargetAtTime(mix.coastRate, now, 0.05);
-    this.midSource?.playbackRate.setTargetAtTime(mix.midRate, now, 0.04);
-    this.peakSource?.playbackRate.setTargetAtTime(this.sampledEngine ? .70 + mix.rpm * .42 : mix.peakRate, now, 0.04);
-
-    this.sandGain?.gain.setTargetAtTime(mix.sandGain, now, 0.04);
+    const sandGain = this.useMotorcycleSamples && !braking && !skid ? 0 : mix.sandGain;
+    this.sandGain?.gain.setTargetAtTime(sandGain, now, 0.04);
     this.sandFilter?.frequency.setTargetAtTime(mix.sandFilterHz, now, 0.05);
 
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.06);
