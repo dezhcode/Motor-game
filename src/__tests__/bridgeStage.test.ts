@@ -171,12 +171,15 @@ describe('wooden bridge stage', () => {
     }
   });
 
-  it('keeps each Persian dialogue cue in its original shot and order', () => {
+  it('shows the revised Persian lines in their matching shots', () => {
     expect(BRIDGE_PANELS.map(panel => panel.dialogue.length)).toEqual([2, 3, 3, 6]);
     expect(BRIDGE_PANELS.flatMap(panel => panel.dialogue)).toEqual(BRIDGE_DIALOGUE);
     expect(BRIDGE_PANELS.map(panel => panel.dialogue[0].speaker)).toEqual(['raha', 'raha', 'raha', 'arash']);
     expect(BRIDGE_DIALOGUE[0].line).toBe('تازه‌واردی؟');
-    expect(BRIDGE_DIALOGUE.at(-1)?.line).toBe('قبوله، هفده.');
+    expect(BRIDGE_PANELS[1].dialogue[1].line).toContain('آرش.');
+    expect(BRIDGE_PANELS[2].dialogue[1].line).toBe('خاله‌م چسبونده. گفته اگه کج شد، دست نزن. خودم درستش می‌کنم.');
+    expect(BRIDGE_PANELS[3].dialogue[0].line).toBe('این همون پُله؟!');
+    expect(BRIDGE_PANELS[3].dialogue.at(-1)?.line).toBe('قبوله، شماره هفده.');
     expect(BRIDGE_DIALOGUE.every((cue, i) => cue.end > cue.start &&
       (i === 0 || cue.start > BRIDGE_DIALOGUE[i - 1].end))).toBe(true);
   });
