@@ -135,7 +135,8 @@ export function stepEngineAudioMix(
   rearGrounded = true,
   frontGrounded = true,
   verticalVelY = 0,
-  carvingOnSand = false
+  carvingOnSand = false,
+  rearSlipMps = 0,
 ): EngineMixOutput {
   const safeDt = Math.min(0.1, Math.max(0.001, dt));
   const absSpeed = Math.abs(speedMetersPerSec);
@@ -252,9 +253,10 @@ export function stepEngineAudioMix(
   } else if (throttling) {
     // Free-wheel flare when rear wheel unloads in mid-air; steady realistic pull on ground
     const airFlare = rearGrounded ? 0 : 0.11;
-    const basePull = 0.32 + gearProgress * 0.5 + state.throttleLoad * 0.18 + airFlare;
+    const spinFlare = rearGrounded ? Math.min(.16, Math.max(0, rearSlipMps) * .055) : 0;
+    const basePull = 0.32 + gearProgress * 0.5 + state.throttleLoad * 0.18 + airFlare + spinFlare;
     targetRpm = Math.min(activeBand.rpmCeiling, clamp01(basePull));
-    rpmResponseRate = targetRpm > state.rpm ? (rearGrounded ? 2.15 : 5.4) : 2.0;
+    rpmResponseRate = targetRpm > state.rpm ? (rearGrounded ? 2.15 + spinFlare * 9 : 5.4) : 2.0;
   } else {
     targetRpm = 0.07 + gearProgress * 0.16 + speedNorm * 0.08;
     rpmResponseRate = 2.4;

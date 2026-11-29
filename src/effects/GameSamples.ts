@@ -22,7 +22,6 @@ const clips = {
   voiceWin: 'voice/24-arash-win',
   voiceLoss: 'voice/25-arash-loss',
   voiceRetry: 'voice/26-arash-retry',
-  voiceLowFuel: 'voice/28-arash-low-fuel',
 } as const;
 
 type Clip = keyof typeof clips;
@@ -61,7 +60,7 @@ export class GameSamples {
   }
 
   public preload(): void {
-    const priority: Clip[] = ['click', 'high', 'ignition', 'voiceStart', 'crowd', 'fuelTick', 'voiceLowFuel'];
+    const priority: Clip[] = ['click', 'high', 'ignition', 'voiceStart', 'crowd', 'fuelTick'];
     const rest = (Object.keys(clips) as Clip[]).filter(clip => !priority.includes(clip));
     const queue = [...priority, ...rest];
     const worker = async () => {

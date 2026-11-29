@@ -24,6 +24,14 @@ const CAT_HEAD = 0x0008;
 const CAT_SENSOR = 0x0010;
 const CAT_PROP = 0x0020;
 const ROAD_FRICTION = 0.95;
+const MOTORCYCLE_TERRAIN_DRIVE = {
+  launchSeconds: .84,
+  launchFadeSpeed: 6.5,
+  launchGripLoss: .74,
+  launchSlipMps: 2.15,
+  extraGradeGravity: .28,
+  maxDescentBoostMps: 2.5,
+};
 
 export type CrashReason = 'head_impact' | 'sustained_flip' | 'out_of_bounds' | 'hazard_impact';
 
@@ -401,6 +409,7 @@ export class PhysicsWorld {
     };
 
     // Firm wood retains full grip. Sand gives briefly under the powered rear tire.
+    const launchGripLoss = this.cfg.vehicleShape === 'jeep' ? .66 : MOTORCYCLE_TERRAIN_DRIVE.launchGripLoss;
     const roadGrip = Math.sqrt(ROAD_FRICTION * this.cfg.wheels.friction);
     this.world.on('pre-solve', (contact) => {
       const { ta, tb } = classifyPair(contact);
@@ -434,7 +443,7 @@ export class PhysicsWorld {
       const rear = other === 'rear-wheel';
       const wheel = rear ? this.rearWheel : this.frontWheel;
       const grip = isWoodenRoad(this.track, wheel.getPosition().x)
-        ? 1 : .88 - (rear ? .66 * this.sandBreakaway : 0);
+        ? 1 : .88 - (rear ? launchGripLoss * this.sandBreakaway : 0);
       contact.setFriction(roadGrip * grip);
     });
 
@@ -689,10 +698,17 @@ export class PhysicsWorld {
     const grounded = this.rearGroundContacts > 0 || this.frontGroundContacts > 0;
     const canDrive = allowControl && !this.crashedReason && (!this.finished || allowRunoff);
     const driving = canDrive && controls.throttle && !controls.brake;
+    const motorcycle = this.cfg.vehicleShape !== 'jeep';
+    const tune = MOTORCYCLE_TERRAIN_DRIVE;
+    const launchSeconds = motorcycle ? tune.launchSeconds : .58;
+    const launchSpeed = motorcycle ? tune.launchFadeSpeed : 5;
+    const x = this.chassis.getPosition().x;
+    const slope = Math.atan2(sampleTrackHeight(this.track, x + .6) - sampleTrackHeight(this.track, x - .6), 1.2);
+    const grade = grounded && motorcycle ? Math.sin(slope) : 0;
     this.sandBreakaway = driving
-      ? Math.max(0, 1 - this.throttleSeconds / .58) * Math.max(0, 1 - Math.abs(vel.x) / 5)
+      ? Math.max(0, 1 - this.throttleSeconds / launchSeconds) * Math.max(0, 1 - Math.abs(vel.x) / launchSpeed)
       : 0;
-    this.throttleSeconds = driving ? Math.min(.58, this.throttleSeconds + dt) : 0;
+    this.throttleSeconds = driving ? Math.min(launchSeconds, this.throttleSeconds + dt) : 0;
 
     if (!canDrive) {
       this.rearJoint.enableMotor(true);
@@ -704,9 +720,17 @@ export class PhysicsWorld {
       return;
     }
 
-    // Starter-bike governor adds progressive drag rather than snapping velocity on slopes.
-    if (drive.speedGovernorMps !== undefined && vel.x > drive.speedGovernorMps) {
-      this.chassis.applyForceToCenter(Vec2(-(vel.x - drive.speedGovernorMps) * this.chassis.getMass() * 8, 0), true);
+    if (grade !== 0) {
+      // Enhance gravity along the contact tangent, independently of jumping and landing.
+      const mass = this.chassis.getMass() + this.rearWheel.getMass() + this.frontWheel.getMass();
+      const force = mass * this.cfg.world.gravityY * tune.extraGradeGravity * Math.max(-.6, Math.min(.6, grade));
+      this.chassis.applyForceToCenter(Vec2(Math.cos(slope) * force, grade * force), true);
+    }
+    const descent = Math.max(0, -grade);
+    const governor = drive.speedGovernorMps === undefined ? undefined
+      : drive.speedGovernorMps + Math.min(tune.maxDescentBoostMps, descent * 8);
+    if (governor !== undefined && vel.x > governor && (!motorcycle || grounded)) {
+      this.chassis.applyForceToCenter(Vec2(-(vel.x - governor) * this.chassis.getMass() * 8, 0), true);
     }
 
     if (controls.brake) {
@@ -726,11 +750,16 @@ export class PhysicsWorld {
         this.frontJoint.enableMotor(false);
       }
     } else if (controls.throttle) {
-      this.rearJoint.enableMotor(true);
-      const looseGround = this.rearGroundContacts > 0 && !isWoodenRoad(this.track, this.rearWheel.getPosition().x);
-      // Cap extra rim speed on sand so wheelspin recovers instead of running away.
+      const rearGrounded = this.rearGroundContacts > 0;
+      const looseGround = rearGrounded && !isWoodenRoad(this.track, this.rearWheel.getPosition().x);
+      const rollingSpeed = rearGrounded ? this.rearRollingSpeed() : 0;
+      // The rear wheel can overrun the engine on a descent without the motor braking it.
+      const overrunning = rearGrounded && descent > .035 &&
+        rollingSpeed > drive.targetWheelOmega * this.cfg.wheels.radius + .08;
+      this.rearJoint.enableMotor(!overrunning);
+      const launchSlip = motorcycle ? tune.launchSlipMps : 1.05;
       const looseTarget = looseGround
-        ? (Math.max(0, this.rearRollingSpeed()) + .65 + 1.05 * this.sandBreakaway) / this.cfg.wheels.radius
+        ? (Math.max(0, rollingSpeed) + .65 + launchSlip * this.sandBreakaway) / this.cfg.wheels.radius
           + this.chassis.getAngularVelocity()
         : drive.targetWheelOmega;
       this.rearJoint.setMotorSpeed(-Math.max(0, Math.min(drive.targetWheelOmega, looseTarget)));
@@ -739,7 +768,7 @@ export class PhysicsWorld {
     } else {
       this.rearJoint.enableMotor(true);
       this.rearJoint.setMotorSpeed(0);
-      this.rearJoint.setMaxMotorTorque(drive.coastDragTorque);
+      this.rearJoint.setMaxMotorTorque(drive.coastDragTorque * (1 - Math.min(.58, descent * 2.5)));
       this.frontJoint.enableMotor(false);
     }
 
@@ -756,8 +785,6 @@ export class PhysicsWorld {
         this.chassis.applyTorque(-leanStrength, true);
       }
     } else {
-      const x = this.chassis.getPosition().x;
-      const slope = Math.atan2(sampleTrackHeight(this.track, x + .6) - sampleTrackHeight(this.track, x - .6), 1.2);
       const torque = pedalPitchTorque(controls.throttle, controls.brake, grounded, this.chassis.getAngle(), slope, omega, this.chassis.getInertia());
       this.chassis.applyTorque(torque, true);
     }

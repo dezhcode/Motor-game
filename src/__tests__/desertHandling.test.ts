@@ -21,13 +21,17 @@ function measureLaunch(world: PhysicsWorld) {
   for (let frame = 0; frame < 90; frame++) world.step(dt, coast, true);
   let breakaway = 0;
   let sustained = 0;
+  let spinningFrames = 0;
   for (let frame = 0; frame < 180; frame++) {
     const snap = world.step(dt, gas, true);
-    if (frame < 36) breakaway = Math.max(breakaway, snap.rearSlipMps);
+    if (frame < 36) {
+      breakaway = Math.max(breakaway, snap.rearSlipMps);
+      if (snap.rearSlipMps > 1) spinningFrames++;
+    }
     if (frame >= 60) sustained = Math.max(sustained, snap.rearSlipMps);
     if (!snap.rearGrounded) expect(snap.rearSlipMps).toBe(0);
   }
-  return { breakaway, sustained };
+  return { breakaway, sustained, spinningFrames };
 }
 
 describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
@@ -35,8 +39,10 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
     const config = vehiclePhysics(vehicle);
     const sand = measureLaunch(new PhysicsWorld(flat, config));
     const wood = measureLaunch(new PhysicsWorld(bridge, config));
-    expect(sand.breakaway).toBeGreaterThan(.45);
-    expect(sand.breakaway).toBeLessThan(2);
+    const car = isCar(vehicle);
+    expect(sand.breakaway).toBeGreaterThan(car ? .45 : 1.8);
+    expect(sand.breakaway).toBeLessThan(car ? 2 : 2.9);
+    if (!car) expect(sand.spinningFrames).toBeGreaterThan(8);
     expect(sand.sustained).toBeLessThan(.35);
     expect(wood.breakaway).toBeLessThan(.15);
   });
@@ -88,5 +94,39 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
     }
     expect(snap.suspensionCompressionFront).toBeLessThan(peakFront * .45);
     expect(Math.abs(snap.chassisVelY)).toBeLessThan(.08);
+  });
+});
+
+describe('motorcycle grade response', () => {
+  function speedOnGrade(grade: number, throttle: boolean, engine = 1): number {
+    const track: TrackDefinition = {
+      ...flat,
+      points: [{ x: -20, y: 35 }, { x: 17, y: 35 }, { x: 111, y: 35 + 94 * grade }, { x: 360, y: 35 + 94 * grade }],
+      startY: 35.72,
+    };
+    const world = new PhysicsWorld(track, vehiclePhysics('motorcycle', {
+      engine, suspension: 1, tires: 1, fuel: 1,
+    }));
+    let pose = world.step(0, gas, false);
+    for (let frame = 0; frame < 60 * 12; frame++) {
+      pose = world.step(dt, throttle || pose.chassis.x <= 23 ? gas : coast, true);
+      expect(pose.crashedReason).toBeNull();
+      if (pose.chassis.x >= 55) return pose.chassisVelX;
+    }
+    throw new Error('Motorcycle did not reach the measurement point');
+  }
+
+  it('loads the engine on a climb and rewards more engine power', () => {
+    const flatSpeed = speedOnGrade(0, true);
+    const climbSpeed = speedOnGrade(.25, true);
+    expect(climbSpeed).toBeLessThan(flatSpeed - .75);
+    expect(speedOnGrade(.25, true, 4)).toBeGreaterThan(climbSpeed + .50);
+  });
+
+  it('picks up speed on a descent with the throttle held and when coasting', () => {
+    const flatSpeed = speedOnGrade(0, true);
+    const downhill = speedOnGrade(-.25, true);
+    expect(downhill).toBeGreaterThan(flatSpeed + 2);
+    expect(speedOnGrade(-.25, false)).toBeGreaterThan(speedOnGrade(0, false) + 3);
   });
 });

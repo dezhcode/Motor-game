@@ -546,9 +546,6 @@ export class DesertAudio {
     if (!this.lowFuelAlert) {
       this.lowFuelAlert = true;
       this.nextFuelTick = now;
-      this.samples.stop('voice');
-      this.samples.play('voiceLowFuel', .70, 'voice', .26, 650);
-      this.lastRideVoice = now;
     }
     if (now >= this.nextFuelTick) {
       this.samples.play('fuelTick', .52, 'alert', 0, 300);
@@ -610,7 +607,8 @@ export class DesertAudio {
       rearGrounded,
       frontGrounded,
       verticalVelY,
-      carvingOnSand
+      carvingOnSand,
+      this.useMotorcycleSamples && surface?.onSand ? surface.rearSlip : 0,
     );
 
     if (!this.ctx || !this.masterGain || !this.masterFilter) {
