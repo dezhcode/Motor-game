@@ -243,6 +243,8 @@ export class TrackRenderer {
     }
   }
 
+  windExposureAt(x: number): number { return this.fridayVillage?.windExposureAt(x) ?? 1; }
+
   crowdIntensityAt(x: number): number { return this.fridayVillage?.crowdIntensityAt(x) ?? 0; }
 
   private lookupY(x: number): number { return sampleTrackHeight(this.track, x); }

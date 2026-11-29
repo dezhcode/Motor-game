@@ -597,8 +597,7 @@ export class GameEngine {
       this.chassisX = snap.chassis.x;
       const collected = this.collectibles.update(clampedDt, snap.chassis.x, snap.chassis.y, resolveEffectiveControls(controls).throttleActive, isRace && this.timerStarted);
       if (isRace) {
-        this.audio.updateRaceAmbience(this.timerStarted && this.collectibles.fuel < LOW_FUEL_THRESHOLD,
-          this.trackRenderer?.crowdIntensityAt(snap.chassis.x) ?? 0, snap.chassisVelX, snap.chassis.y);
+        this.updateRaceAmbience(snap, this.timerStarted && this.collectibles.fuel < LOW_FUEL_THRESHOLD);
       }
       const earnedCoins = isRace ? collected.filter(pickup => pickup.kind === 'coin').length : 0;
       if (earnedCoins) {
@@ -810,6 +809,17 @@ export class GameEngine {
     this.pickupEffects.setVisible(this.phase === 'playing');
   };
 
+  private updateRaceAmbience(pose: PhysicsSnapshot, lowFuel: boolean): void {
+    const x = pose.chassis.x;
+    this.audio.updateRaceAmbience({
+      lowFuel,
+      crowdIntensity: this.trackRenderer?.crowdIntensityAt(x) ?? 0,
+      windExposure: this.trackRenderer?.windExposureAt(x) ?? 1,
+      speedMps: pose.chassisVelX,
+      elevation: pose.chassis.y,
+    });
+  }
+
   private advanceStoryRunoff(dt: number, runoff: NonNullable<GameEngine['storyRunoff']>): void {
     const rival = this.storyRival?.rider;
     runoff.seconds += dt;
@@ -819,8 +829,7 @@ export class GameEngine {
     }
     rival?.step(dt, true);
     const pose = runoff.pose;
-    this.audio.updateRaceAmbience(false, this.trackRenderer?.crowdIntensityAt(pose.chassis.x) ?? 0,
-      pose.chassisVelX, pose.chassis.y);
+    this.updateRaceAmbience(pose, false);
     this.dust.update(dt);
     const camera = this.renderSnapshot(pose, fridayRunoffControls, dt);
     this.app?.renderer.render(this.app.stage);

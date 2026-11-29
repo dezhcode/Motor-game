@@ -141,6 +141,7 @@ export class FridayVillage {
   readonly root = new Container();
   readonly roadsideForeground = new Container();
   private readonly crowdLocations: number[] = [];
+  private readonly openRoad: readonly [exitX: number, entryX: number];
   private readonly props: { view: Container; x: number; reach: number; animate?: (time: number) => void }[] = [];
 
   constructor(art: GameArtwork, track: TrackDefinition, roadsideY: (x: number) => number) {
@@ -170,16 +171,19 @@ export class FridayVillage {
       const group = new Container({ label: `friday:${key}` });
       group.addChild(masonryFooting(span, wallBase), view);
       add(this.root, group, x, wallBase, width / 2);
+      const halfWidthM = width / (2 * ppm);
+      return { startX: x - halfWidthM, endX: x + halfWidthM };
     };
     building('villageOasis', 3, 303);
     building('villageCaravanserai', 13.6, 426);
     building('villageWindcatchers', 25, 300);
     building('villageCaravanserai', 38, 394);
     building('villageOasis', 50.4, 362);
-    building('villageWindcatchers', 61.5, 362);
-    if (!track.bridgeRavine) building('villageOasis', 84, 332);
-    building('villageWindcatchers', finish - 24, 299);
+    const windcatchers = building('villageWindcatchers', 61.5, 362);
+    const lastDeparture = track.bridgeRavine ? windcatchers : building('villageOasis', 84, 332);
+    const firstArrival = building('villageWindcatchers', finish - 24, 299);
     building('villageCaravanserai', finish - 7, 450);
+    this.openRoad = [lastDeparture.endX, firstArrival.startX];
 
     for (const [x, width, seed] of [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [finish - 16, 255, 4], [finish - 5, 208, 5]]) {
       add(this.root, pennants(width, seed, groundDelta(roadsideY, x)), x, roadsideY(x), width / 2);
@@ -224,6 +228,13 @@ export class FridayVillage {
     }
     const archGround = terrainUnder(roadsideY, finish);
     add(this.root, finishArch(art.fridayFinishArch), finish, Math.max(archGround(-87), archGround(87)), 126);
+  }
+
+  windExposureAt(x: number): number {
+    const [exitX, entryX] = this.openRoad;
+    const distance = Math.min(x - exitX, entryX - x);
+    const fade = Math.max(0, Math.min(1, distance / 28));
+    return fade * fade * (3 - 2 * fade);
   }
 
   crowdIntensityAt(x: number): number {

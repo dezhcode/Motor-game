@@ -534,7 +534,13 @@ export class DesertAudio {
     this.engineState = createInitialEngineAudioState();
   }
 
-  public updateRaceAmbience(lowFuel: boolean, crowdIntensity: number, speedMps: number, elevation: number): void {
+  public updateRaceAmbience({ lowFuel, crowdIntensity, windExposure, speedMps, elevation }: {
+    lowFuel: boolean;
+    crowdIntensity: number;
+    windExposure: number;
+    speedMps: number;
+    elevation: number;
+  }): void {
     if (!lowFuel && this.lowFuelAlert) {
       this.lowFuelAlert = false;
       this.samples?.stop('alert');
@@ -543,7 +549,7 @@ export class DesertAudio {
     const now = this.ctx.currentTime;
     const speed = Math.min(1, Math.abs(speedMps) / 14);
     const exposure = Math.max(0, Math.min(1, (elevation - 5) / 13));
-    const wind = (.19 + .13 * speed + .12 * exposure) * (1 - .32 * crowdIntensity);
+    const wind = windExposure * (.82 + .10 * speed + .08 * exposure);
     this.samples.setAmbienceVolume('wind', wind * (lowFuel ? .40 : 1));
     this.samples.setAmbienceVolume('crowd', crowdIntensity * (lowFuel ? .28 : .44));
 

@@ -9,7 +9,7 @@ const clips = {
   landing: 'terrain/11-hard-landing',
   rollover: 'terrain/12-rollover',
   crowd: 'ambience/village-cheer',
-  wind: 'ambience/desert-breeze',
+  wind: 'ambience/desert-wind-loop',
   bird: 'ambience/desert-bird',
   upgrade: 'menu/garage-upgrade',
   fuelTick: 'menu/27-low-fuel-ticks',
