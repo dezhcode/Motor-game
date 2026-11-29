@@ -9,14 +9,10 @@ import type {
   ControlState,
   InputManager,
 } from "../input/InputManager";
-import { formatTimeEnglish } from "../storage/bestTimeStorage";
+import type { TutorialStepId } from "../tutorial/TutorialController";
 import { DriveControlArt } from "./GameControlsArtwork";
-import {
-  FinishFlagMiniArt,
-  ProgressRiderMarkerArt,
-  RaceActionIcon,
-  TimerStopwatchArt,
-} from "./GameUiArtwork";
+import { RaceActionIcon } from "./GameUiArtwork";
+import { menuNumber } from "./MenuControls";
 
 interface HudOverlayProps {
   hud: HudSnapshot;
@@ -35,6 +31,13 @@ function actionToHaptic(action: ControlAction): HapticButtonKind {
   if (action === "brake") return "brake";
   return "lean";
 }
+
+const tutorialStepTitles: Record<TutorialStepId, string> = {
+  throttle: "گاز دادن",
+  brake: "ترمز گرفتن",
+  balance: "حفظ تعادل",
+  jump: "پرش و فرود",
+};
 
 export const HudOverlay: React.FC<HudOverlayProps> = ({
   hud,
@@ -92,12 +95,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   const isHighlighted = (action: ControlAction) =>
     isTutorial && highlights.includes(action);
 
-  const progressPct = Math.round(hud.progressRatio * 100);
-  const bannerText =
-    isTutorial && tutorialState
-      ? (tutorialState.feedbackFa ?? tutorialState.instructionFa)
-      : hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
-  const bannerIsFeedback = Boolean(isTutorial && tutorialState?.feedbackFa);
+  const bannerText = hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
   const paused = hud.phase === "paused";
 
   return (
@@ -106,61 +104,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       <PaintedDashboard hud={hud} engine={engine} gaugeWidth={placement.dashboardWidth} />
       <div>
         <div className="hud-top">
-          {isTutorial && tutorialState ? (
-            <div className="hud-metrics game-plaque tutorial-plaque">
-              <div className="tutorial-badge-title">آموزش عملی</div>
-              <div className="tutorial-steps-pills" aria-label="پیشرفت آموزش">
-                {Array.from({ length: tutorialState.totalSteps }).map(
-                  (_, idx) => {
-                    const done = idx < tutorialState.stepIndex;
-                    const active = idx === tutorialState.stepIndex;
-                    return (
-                      <span
-                        key={idx}
-                        className={`tutorial-step-dot ${done ? "is-done" : active ? "is-active" : ""}`}
-                      />
-                    );
-                  },
-                )}
-                <span className="tutorial-step-counter">
-                  بخش {tutorialState.stepIndex + 1} از{" "}
-                  {tutorialState.totalSteps}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="hud-metrics game-plaque">
-              <div className="timer-box">
-                <TimerStopwatchArt />
-                <div className="timer-digits">
-                  <span className="metric-label">زمان</span>
-                  <span className="metric-value">
-                    {formatTimeEnglish(hud.elapsedMs)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="progress-wrap" aria-label="پیشرفت مسیر">
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                  <div
-                    className="progress-rider-pin"
-                    style={{
-                      left: `calc(${Math.max(4, Math.min(96, progressPct))}% - 15px)`,
-                    }}
-                  >
-                    <ProgressRiderMarkerArt />
-                  </div>
-                </div>
-                <FinishFlagMiniArt />
-                <span className="progress-pct">{progressPct}%</span>
-              </div>
-            </div>
-          )}
-
           <div className="hud-actions">
             {isTutorial && (
               <button
@@ -210,13 +153,24 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </div>
         </div>
 
-        {bannerText && (
-          <div style={{ display: "flex", justifyContent: "center" }}>
-            <div
-              className={`hint-banner ${bannerIsFeedback ? "is-feedback" : ""}`}
-            >
-              {bannerText}
+        {isTutorial && tutorialState && (
+          <section className={`tutorial-guide${tutorialState.feedbackFa ? " is-feedback" : ""}`}
+            aria-label="آموزش رانندگی" dir="rtl">
+            <header className="tutorial-guide-header">
+              <strong>{tutorialStepTitles[tutorialState.stepId]}</strong>
+              <span>بخش {menuNumber.format(tutorialState.stepIndex + 1)} از {menuNumber.format(tutorialState.totalSteps)}</span>
+            </header>
+            <div className="tutorial-guide-progress" aria-hidden="true">
+              {Array.from({ length: tutorialState.totalSteps }, (_, index) => (
+                <span key={index} className={index < tutorialState.stepIndex ? "is-done" : index === tutorialState.stepIndex ? "is-current" : ""} />
+              ))}
             </div>
+            <p role="status">{tutorialState.feedbackFa ?? tutorialState.instructionFa}</p>
+          </section>
+        )}
+        {!isTutorial && bannerText && (
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <div className="hint-banner">{bannerText}</div>
           </div>
         )}
       </div>

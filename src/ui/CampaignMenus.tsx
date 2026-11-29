@@ -79,16 +79,18 @@ export function ChapterMenu({ progress, onBack, onGarage, onStages }: CampaignAc
   );
 }
 
-export function StageMenu({ progress, onBack, onGarage, onStory }: CampaignActions & {
+export function StageMenu({ progress, onBack, onGarage, onStory, onReplay }: CampaignActions & {
   progress: GarageProgress;
   onStory: () => void;
+  onReplay: () => void;
 }) {
   const [selected, setSelected] = useState(0);
   const stage = stages[selected];
   const locked = selected !== 0;
   const scene = progress.friday?.scene ?? 0;
   const completed = scene >= FRIDAY_RECAP;
-  const action = scene === FRIDAY_COMPLETE ? 'مشاهدهٔ پایان مرحله' : scene ? 'ادامهٔ داستان' : 'شروع مرحله';
+  const canReplay = scene === FRIDAY_COMPLETE;
+  const action = canReplay ? 'تکرار مسابقه' : scene ? 'ادامهٔ داستان' : 'شروع مرحله';
   return (
     <>
       <div className="front-stage-layout">
@@ -111,7 +113,11 @@ export function StageMenu({ progress, onBack, onGarage, onStory }: CampaignActio
         </article>
       </div>
       <footer className="front-footer">
-        <div><MenuButton tone="amber" icon={locked ? 'lock' : 'play'} disabled={locked} onClick={onStory}>{locked ? 'مرحله قفل است' : action}</MenuButton><MenuButton onClick={onBack}>فصل‌ها</MenuButton></div>
+        <div>
+          <MenuButton tone="amber" icon={locked ? 'lock' : 'play'} disabled={locked} onClick={canReplay ? onReplay : onStory}>{locked ? 'مرحله قفل است' : action}</MenuButton>
+          {canReplay && !locked && <MenuButton onClick={onStory}>پایان داستان</MenuButton>}
+          <MenuButton onClick={onBack}>فصل‌ها</MenuButton>
+        </div>
         <div><MenuButton tone="teal" icon="garage" onClick={onGarage}>گاراژ</MenuButton><span className="front-footer-note">{VEHICLES[progress.selected].name}</span></div>
       </footer>
     </>

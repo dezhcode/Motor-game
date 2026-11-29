@@ -54,7 +54,9 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
       </div>
     )}
   </div>
-  <span className="painted-timer" dir="ltr"><BitmapIcon kind="time"/> {formatTimeEnglish(hud.elapsedMs)}</span>
+  {hud.mode !== 'tutorial' && (
+    <span className="painted-timer" dir="ltr"><BitmapIcon kind="time"/> {formatTimeEnglish(hud.elapsedMs)}</span>
+  )}
   <div className="painted-dashboard" style={{ width: gaugeWidth }}>
     <VehicleGauge vehicle={hud.vehicleId} speed={hud.speedKmh} fuel={hud.fuelRatio} />
     {lowFuel && <span className="fuel-warning">بنزین کم است</span>}

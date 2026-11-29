@@ -1,4 +1,4 @@
-/* The shared race surfaces are scoped to the HUD and its pause dialog. */
+/* Shared materials for the race HUD and dialogs. */
 :is(.painted-hud, .race-pause-overlay) {
   --race-ui-cream: #fff0cf;
   --race-ui-rim: #b7a278;
@@ -67,9 +67,38 @@
   padding: 3px 12px;
   font-size: 13px;
 }
-.painted-hud .hint-banner.is-feedback {
-  border-color: #e1c185;
-  background: linear-gradient(#326760, #174340);
+.tutorial-guide {
+  width: min(400px, calc(100% - 230px));
+  margin: 8px auto 0;
+  padding: 7px 13px 8px;
+  border: 1px solid #c9ad75;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #25484cfa, #112c31f0 72%);
+  box-shadow: inset 0 1px #ecf8d32a, 0 3px #0c262a, 0 5px 12px #0e202761;
+  color: var(--race-ui-cream);
+  line-height: 1.35;
+}
+.tutorial-guide-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tutorial-guide-header strong { color: #ffda9a; font-size: 17px; }
+.tutorial-guide-header > span { color: #d8e4cf; font-size: 12px; white-space: nowrap; }
+.tutorial-guide-progress { display: flex; gap: 4px; height: 4px; margin: 4px 0; }
+.tutorial-guide-progress span { flex: 1; background: #6881836b; border-radius: 4px; }
+.tutorial-guide-progress .is-done { background: #81bea9; }
+.tutorial-guide-progress .is-current { background: #efbd68; }
+.tutorial-guide p { margin: 0; font-size: 14px; font-weight: 750; }
+.tutorial-guide.is-feedback { border-color: #83c0a9; }
+.tutorial-guide.is-feedback p { color: #b8e8ce; }
+@media (max-width: 540px) {
+  .tutorial-guide {
+    width: calc(100% - 140px);
+    margin-left: auto;
+    margin-right: max(12px, env(safe-area-inset-right));
+  }
 }
 
 .race-button {
@@ -130,6 +159,16 @@
   text-shadow: 0 2px #142e33;
 }
 .race-pause-step { color: #d8e4cf; margin: 4px 0 0; font-size: 13px; }
+.race-dialog-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #bce2cf;
+  font-size: 13px;
+  font-weight: 800;
+}
+.race-dialog-tag .front-icon { width: 17px; height: 17px; }
+.race-dialog-copy { margin: 5px 0 0; color: #f8ecd4; font-size: 15px; line-height: 1.55; }
 .race-pause-time {
   display: inline-flex;
   align-items: center;

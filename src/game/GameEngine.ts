@@ -31,7 +31,7 @@ import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
 import { TutorialController, type TutorialSnapshot } from '../tutorial/TutorialController';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayRival } from '../story/fridayRival';
-import { FRIDAY_START_LINE } from '../story/dustyFridays';
+import { FRIDAY_COMPLETE, FRIDAY_START_LINE } from '../story/dustyFridays';
 
 export type GameMode = 'race' | 'tutorial' | 'story';
 export type GamePhase =
@@ -67,6 +67,7 @@ export interface HudSnapshot {
   coinPulse: number;
   fuelPulse: number;
   racePlace?: 1 | 2;
+  storyReplay?: boolean;
 }
 
 export class GameEngine {
@@ -91,6 +92,8 @@ export class GameEngine {
   private artwork: GameArtwork | null = null;
   private bikeRig: BikeRig | null = null;
   private storyRival: { rider: FridayRival; rig: BikeRig; name: Text } | null = null;
+  private storyReplay = false;
+  private storyFinishPlace?: 1 | 2;
   private renderedVehicle: VehicleId = loadGarage().selected;
   private renderedConfig = vehiclePhysics(this.renderedVehicle,garageLevels(loadGarage(),this.renderedVehicle));
   private trackRenderer: TrackRenderer | null = null;
@@ -321,13 +324,16 @@ export class GameEngine {
     this.resetInternal('playing');
   }
 
-  public startFridayRace(): void {
-    if (!this.app || loadGarage().friday?.scene !== FRIDAY_START_LINE) return;
+  public startFridayRace(replay = false): boolean {
+    const requiredScene = replay ? FRIDAY_COMPLETE : FRIDAY_START_LINE;
+    if (!this.app || loadGarage().friday?.scene !== requiredScene) return false;
     this.audio.unlock();
     this.haptics.tapButton('ui');
     this.mode = 'story';
+    this.storyReplay = replay;
     this.switchActiveTrack(FRIDAY_TRACK);
     this.resetInternal('playing');
+    return true;
   }
 
   public startTutorial(): void {
@@ -368,7 +374,7 @@ export class GameEngine {
   }
 
   public restartRun(): void {
-    if (this.mode === 'story' && this.phase === 'finished') return;
+    if (this.mode === 'story' && this.phase === 'finished' && !this.storyReplay) return;
     if (this.mode === 'tutorial') {
       this.retryTutorialStep();
       return;
@@ -465,6 +471,7 @@ export class GameEngine {
     retry = false
   ): void {
     this.clearStoryRival();
+    this.storyFinishPlace = undefined;
     this.configureRunVehicle();
     if (this.mode === 'story' && this.artwork && this.bikeRig) {
       const rig = new BikeRig(this.artwork, 'sport');
@@ -718,8 +725,9 @@ export class GameEngine {
         if (this.mode === 'story') {
           const aheadAtFinish = rival?.pose.finished && rival.pose.chassis.x > snap.chassis.x;
           const place = rivalAlreadyFinished || aheadAtFinish ? 2 : 1;
+          this.storyFinishPlace = place;
           this.audio.playFinishChime(place === 1);
-          this.onGarageSync?.(finishFirstFridayRace(place));
+          if (!this.storyReplay) this.onGarageSync?.(finishFirstFridayRace(place));
         } else {
           this.audio.playFinishChime();
           const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle);
@@ -826,9 +834,10 @@ export class GameEngine {
       coins: this.collectibles.coins - this.pickupEffects.queue.pending('coin'),
       fuelRatio: Math.max(0, this.collectibles.fuel - this.pickupEffects.queue.pending('fuel')),
       coinPulse: this.coinPulse, fuelPulse: this.fuelPulse,
-      racePlace: this.storyRival
+      storyReplay: this.mode === 'story' && this.storyReplay,
+      racePlace: this.storyFinishPlace ?? (this.storyRival
         ? (this.storyRival.rider.pose.finished || this.storyRival.rider.pose.chassis.x > this.chassisX ? 2 : 1)
-        : undefined,
+        : undefined),
     });
   }
 

@@ -22,6 +22,7 @@ import {
   FinishOverlay,
   PauseOverlay,
   RotatePromptOverlay,
+  StoryReplayFinishOverlay,
   TutorialCompletedOverlay,
   TutorialFailedOverlay,
 } from './ui/Overlays';
@@ -105,7 +106,7 @@ export const App: React.FC = () => {
     };
   });
   const storyVisible = menuScreen === 'story' &&
-    (hud.phase === 'start' || (hud.mode === 'story' && hud.phase === 'finished'));
+    (hud.phase === 'start' || (hud.mode === 'story' && hud.phase === 'finished' && !hud.storyReplay));
   const storyVisibleRef = useRef(storyVisible);
   storyVisibleRef.current = storyVisible;
 
@@ -212,6 +213,12 @@ export const App: React.FC = () => {
     engineRef.current?.startGame();
   };
 
+  const handleFridayRace = (replay = false) => {
+    if (!engineRef.current?.startFridayRace(replay)) return;
+    setMenuScreen('story');
+    void requestLandscapeAndFullscreenIfSupported();
+  };
+
   const handleRestart = () => {
     engineRef.current?.restartRun();
   };
@@ -309,10 +316,8 @@ export const App: React.FC = () => {
           onExit={handleExitStory}
           onAdvance={scene => setGarage(advanceFridayScene(scene))}
           onUpgrade={level => setGarage(buyFridaySuspension(level).progress)}
-          onRace={() => {
-            void requestLandscapeAndFullscreenIfSupported();
-            engineRef.current?.startFridayRace();
-          }}
+          onRace={() => handleFridayRace()}
+          onReplay={() => handleFridayRace(true)}
         />
       )}
 
@@ -321,6 +326,7 @@ export const App: React.FC = () => {
           bestTimeMs={hud.bestTimeMs}
           tutorialDone={hud.tutorialDone}
           onStart={handleStart}
+          onReplayStory={() => handleFridayRace(true)}
           onTestVehicle={() => { void requestLandscapeAndFullscreenIfSupported(); engineRef.current?.startMainRace(); }}
           onOpenSettings={handleOpenSettings}
           onTutorial={handleReplayTutorial}
@@ -370,6 +376,15 @@ export const App: React.FC = () => {
             engineRef.current?.startMainRace();
           }}
           onReplayTutorial={() => engineRef.current?.startTutorial()}
+        />
+      )}
+
+      {hud.phase === 'finished' && hud.storyReplay && hud.racePlace && !settingsOpen && (
+        <StoryReplayFinishOverlay
+          elapsedMs={hud.elapsedMs}
+          place={hud.racePlace}
+          onReplay={handleRestart}
+          onExitToStory={() => engineRef.current?.exitToStartMenu()}
         />
       )}
 

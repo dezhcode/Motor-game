@@ -42,7 +42,6 @@
     .game-action-btn,
     .stat-pill,
     .skip-tutorial-btn,
-    .tutorial-step-counter,
     .fuel-warning,
     .record-badge,
     .tutorial-item.illustrated,
@@ -303,18 +302,6 @@
 }
 .game-shell .dialog-rivets {
   display: none !important;
-}
-.game-shell .tutorial-step-dot {
-  background: center/contain no-repeat
-    url("../../public/assets/art/ui-bitmaps/icon-star-empty.webp");
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  width: 18px;
-  height: 18px;
-}
-.game-shell .tutorial-step-dot:is(.is-done, .is-active) {
-  background-image: url("../../public/assets/art/ui-bitmaps/icon-star.webp");
 }
 .game-shell .progress-track {
   background: none;

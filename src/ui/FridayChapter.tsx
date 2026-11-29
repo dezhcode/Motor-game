@@ -15,13 +15,14 @@ interface Props {
   resultSoundPlaying?: boolean;
   onAdvance: (scene: number) => void;
   onRace: () => void;
+  onReplay: () => void;
   onUpgrade: (level: number) => void;
   onExit: () => void;
 }
 
 const number = new Intl.NumberFormat('fa-IR');
 
-export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdvance, onRace, onUpgrade, onExit }: Props) {
+export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdvance, onRace, onReplay, onUpgrade, onExit }: Props) {
   const scene = garage.friday?.scene ?? 0;
   const complete = scene === FRIDAY_COMPLETE;
   const frame = FRIDAY_SCENES[Math.min(scene, FRIDAY_GARAGE)];
@@ -42,9 +43,7 @@ export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdva
 
   const action = scene === FRIDAY_START_LINE
     ? { label: 'شروع مسابقهٔ اول', run: onRace }
-    : complete
-      ? { label: 'بازگشت به خانه', run: onExit }
-      : { label: 'ادامه', run: () => onAdvance(scene) };
+    : { label: 'ادامه', run: () => onAdvance(scene) };
 
   return (
     <section className="friday-chapter" dir="rtl" aria-label={FRIDAY_TITLE}>
@@ -96,6 +95,11 @@ export function FridayChapter({ garage, voiceEnabled, resultSoundPlaying, onAdva
               <MenuButton className="friday-action" onClick={() => onAdvance(scene)}>
                 نگه‌داشتن سکه‌ها
               </MenuButton>
+            </>
+          ) : complete ? (
+            <>
+              <MenuButton tone="amber" className="friday-action" onClick={onReplay}>تکرار مسابقه</MenuButton>
+              <MenuButton className="friday-action" onClick={onExit}>بازگشت به خانه</MenuButton>
             </>
           ) : (
             <MenuButton tone="amber" className="friday-action" onClick={action.run}>

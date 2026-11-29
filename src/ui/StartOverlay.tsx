@@ -21,6 +21,7 @@ interface Props {
   onBack: () => void;
   onProgress: (progress: GarageProgress) => void;
   onStart: () => void;
+  onReplayStory: () => void;
   onTestVehicle: () => void;
   onTutorial: () => void;
   onOpenSettings: () => void;
@@ -31,7 +32,7 @@ const titles: Record<RegularMenu, string> = {
   stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من',
 };
 
-export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onStart, onTestVehicle, onTutorial, onOpenSettings }: Props) {
+export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onStart, onReplayStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
   const [preview, setPreview] = useState<VehicleId>(progress.selected);
   const [confirming, setConfirming] = useState(false);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
@@ -110,7 +111,7 @@ export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNav
 
         {screen === 'modes' && <ModeMenu onBack={onBack} onGarage={openGarage} onStory={() => onNavigate('chapters')} onStart={onStart} />}
         {screen === 'chapters' && <ChapterMenu progress={progress} onBack={onBack} onGarage={openGarage} onStages={() => onNavigate('stages')} />}
-        {screen === 'stages' && <StageMenu progress={progress} onBack={onBack} onGarage={openGarage} onStory={openStory} />}
+        {screen === 'stages' && <StageMenu progress={progress} onBack={onBack} onGarage={openGarage} onStory={openStory} onReplay={onReplayStory} />}
         {garage && <GarageSelection preview={preview} progress={progress} onPreview={id => { setPreview(id); setNotice(''); }}
           onSelect={() => { onProgress(selectVehicle(preview)); onBack(); }}
           onBack={onBack} onPurchase={() => setConfirming(true)}

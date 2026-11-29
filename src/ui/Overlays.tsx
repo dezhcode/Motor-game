@@ -12,6 +12,7 @@ import {
   TimerStopwatchArt,
 } from "./GameUiArtwork";
 import { BitmapIcon } from "./BitmapArtwork";
+import { MenuIcon, menuNumber } from "./MenuControls";
 
 export const PauseOverlay: React.FC<{
   mode: GameMode;
@@ -46,7 +47,7 @@ export const PauseOverlay: React.FC<{
         </h2>
         {isTutorial ? tutorialState && (
           <p className="race-pause-step">
-            بخش {tutorialState.stepIndex + 1} از {tutorialState.totalSteps}
+            بخش {menuNumber.format(tutorialState.stepIndex + 1)} از {menuNumber.format(tutorialState.totalSteps)}
           </p>
         ) : (
           <div className="race-pause-time">
@@ -158,39 +159,24 @@ export const TutorialFailedOverlay: React.FC<{
 }> = ({ tutorialState, onRetryStep, onSkip }) => {
   return (
     <div
-      className="overlay-backdrop"
+      className="overlay-backdrop race-pause-overlay"
       role="dialog"
-      aria-label="تلاش دوباره آموزش"
+      aria-labelledby="tutorial-failed-title"
+      aria-modal="true"
+      dir="rtl"
     >
-      <div className="overlay-card game-dialog-frame">
-        <div className="dialog-rivets" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <OverlayBadgeArt kind="crash" />
-        <h2 className="game-title">دوباره امتحان کن</h2>
-        <p className="game-subtitle">
+      <div className="race-pause-card">
+        <span className="race-dialog-tag">بخش {menuNumber.format(tutorialState.stepIndex + 1)} از {menuNumber.format(tutorialState.totalSteps)}</span>
+        <h2 id="tutorial-failed-title">دوباره امتحان کن</h2>
+        <p className="race-dialog-copy">
           {tutorialState.failReasonFa ?? "همین بخش را یک بار دیگر انجام بده."}
         </p>
 
-        <div className="btn-row">
-          <SkinButton
-            type="button"
-            className="game-action-btn primary"
-            onClick={onRetryStep}
-          >
-            <ActionBtnIconArt kind="replay" />
-            <ControlCopy>تلاش دوباره این بخش</ControlCopy>
-          </SkinButton>
-          <SkinButton
-            type="button"
-            className="game-action-btn secondary"
-            onClick={onSkip}
-          >
-            <ControlCopy>رد کردن آموزش</ControlCopy>
-          </SkinButton>
+        <div className="race-pause-actions">
+          <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onRetryStep} autoFocus>
+            <RaceActionIcon kind="restart" /> تلاش دوباره این بخش
+          </button>
+          <button type="button" className="race-button race-pause-wide" onClick={onSkip}>رد کردن آموزش</button>
         </div>
       </div>
     </div>
@@ -202,44 +188,53 @@ export const TutorialCompletedOverlay: React.FC<{
   onReplayTutorial: () => void;
 }> = ({ onStartRace, onReplayTutorial }) => {
   return (
-    <div className="overlay-backdrop" role="dialog" aria-label="پایان آموزش">
-      <div className="overlay-card game-dialog-frame">
-        <div className="dialog-rivets" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <OverlayBadgeArt kind="victory" stars={3} />
-        <div className="record-badge">آموزش کامل شد!</div>
-        <h2 className="game-title">آمادهٔ کویرسوار هستی</h2>
-        <p className="game-subtitle">
-          گاز، ترمز، تعادل و فرود را با موفقیت تمرین کردی؛ حالا نوبت مسیر اصلی
-          است.
+    <div className="overlay-backdrop race-pause-overlay" role="dialog"
+      aria-labelledby="tutorial-completed-title" aria-modal="true" dir="rtl">
+      <div className="race-pause-card">
+        <span className="race-dialog-tag"><MenuIcon name="check" /> آموزش کامل شد</span>
+        <h2 id="tutorial-completed-title">آمادهٔ کویرسوار هستی</h2>
+        <p className="race-dialog-copy">
+          گاز، ترمز، تعادل و فرود را تمرین کردی. حالا نوبت مسیر اصلی است.
         </p>
 
-        <div className="btn-row">
-          <SkinButton
-            type="button"
-            className="game-action-btn primary"
-            onClick={onStartRace}
-          >
-            <ActionBtnIconArt kind="play" />
-            <ControlCopy>شروع مسابقه</ControlCopy>
-          </SkinButton>
-          <SkinButton
-            type="button"
-            className="game-action-btn secondary"
-            onClick={onReplayTutorial}
-          >
-            <ActionBtnIconArt kind="replay" />
-            <ControlCopy>تکرار آموزش</ControlCopy>
-          </SkinButton>
+        <div className="race-pause-actions">
+          <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onStartRace} autoFocus>
+            <RaceActionIcon kind="play" /> شروع مسابقه
+          </button>
+          <button type="button" className="race-button race-pause-wide" onClick={onReplayTutorial}>
+            <RaceActionIcon kind="restart" /> تکرار آموزش
+          </button>
         </div>
       </div>
     </div>
   );
 };
+
+export const StoryReplayFinishOverlay: React.FC<{
+  place: 1 | 2;
+  elapsedMs: number;
+  onReplay: () => void;
+  onExitToStory: () => void;
+}> = ({ place, elapsedMs, onReplay, onExitToStory }) => (
+  <div className="overlay-backdrop race-pause-overlay" role="dialog"
+    aria-labelledby="story-replay-title" aria-modal="true" dir="rtl">
+    <div className="race-pause-card">
+      <span className="race-dialog-tag">رتبهٔ {menuNumber.format(place)} از ۲</span>
+      <h2 id="story-replay-title">مسابقه تمام شد</h2>
+      <div className="race-pause-time">
+        <TimerStopwatchArt />
+        <span>زمان این دور</span>
+        <strong dir="ltr">{formatTimeEnglish(elapsedMs)}</strong>
+      </div>
+      <div className="race-pause-actions">
+        <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onReplay} autoFocus>
+          <RaceActionIcon kind="restart" /> تکرار مسابقه
+        </button>
+        <button type="button" className="race-button race-pause-wide" onClick={onExitToStory}>بازگشت به داستان</button>
+      </div>
+    </div>
+  </div>
+);
 
 export const FinishOverlay: React.FC<{
   elapsedMs: number;
