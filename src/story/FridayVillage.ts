@@ -20,6 +20,69 @@ const ROADSIDE_FRAMES = {
 type RoadsideProp = keyof typeof ROADSIDE_FRAMES;
 const roadsideTextures = new WeakMap<Texture, Partial<Record<RoadsideProp, Texture>>>();
 
+const BUILDING_FOOTINGS = {
+  villageCaravanserai: [.014, .986, .936],
+  villageWindcatchers: [.024, .986, .927],
+  villageOasis: [.038, .958, .952],
+} as const;
+
+const PROP_FOOTINGS: Record<RoadsideProp, readonly [left: number, right: number, base: number]> = {
+  'date-cart': [.24, .78, .978],
+  'water-jars': [.18, .92, .971],
+  'kilim-rack': [.05, .91, .971],
+  fountain: [.06, .94, .974],
+  'repair-bench': [.12, .94, .963],
+  'tea-stand': [.08, .91, .974],
+  'date-palms': [.11, .90, .978],
+  'prize-podium': [.04, .96, .962],
+};
+
+function groundSpan(groundY: (localX: number) => number, left: number, right: number) {
+  const segments = Math.max(1, Math.ceil((right - left) / 8));
+  return Array.from({ length: segments + 1 }, (_, i) => {
+    const x = left + (right - left) * i / segments;
+    return { x, y: groundY(x) };
+  });
+}
+
+/** Keep the facade and its doors level. The masonry underneath meets the
+ * hillside along its full width, including on the downhill side. */
+function masonryFooting(span: ReturnType<typeof groundSpan>, wallBase: number): Graphics {
+  const view = new Graphics({ label: 'friday:masonry-footing' });
+  const left = span[0].x;
+  const right = span[span.length - 1].x;
+  const top = -3;
+  const bottom = Math.max(...span.map(point => point.y - wallBase));
+  const contour = span.slice().reverse().flatMap(({ x, y }) => [x, Math.max(top, y - wallBase)]);
+  view.poly([left, top, right, top, ...contour])
+    .fill(0xb77b4a);
+  // The foreground terrain masks the lower courses against the exact road edge.
+  const brickWidth = 19;
+  const courseHeight = 8;
+  const colors = [0xc28b56, 0xb98350, 0xc38e5e, 0xb77d4c];
+  for (let row = 0; top + row * courseHeight < bottom; row++) {
+    const y = top + row * courseHeight;
+    for (let x = left - (row % 2) * (brickWidth / 2), i = 0; x < right; x += brickWidth, i++) {
+      const start = Math.max(x, left);
+      const end = Math.min(x + brickWidth - .7, right);
+      if (end > start) view.rect(start, y, end - start, courseHeight - .65).fill(colors[(row + i * 3) % colors.length]);
+    }
+  }
+  view.rect(left, -1, right - left, 2).fill({ color: 0x71452b, alpha: .55 });
+  return view;
+}
+
+// Move each column to the terrain under it while keeping posts and people upright.
+function followGround(view: MeshPlane, groundDelta: (localX: number) => number): Float32Array {
+  const buffer = view.geometry.getAttribute('aPosition').buffer;
+  const positions = buffer.data as Float32Array;
+  for (let i = 0; i < positions.length; i += 2) {
+    positions[i + 1] += groundDelta((positions[i] - view.pivot.x) * view.scale.x) / view.scale.y;
+  }
+  buffer.update();
+  return positions;
+}
+
 function propTexture(atlas: Texture, name: RoadsideProp): Texture {
   let textures = roadsideTextures.get(atlas);
   if (!textures) {
@@ -40,19 +103,20 @@ class CheeringCrowd {
   private readonly clap: Float32Array;
   private readonly wave: Float32Array;
 
-  constructor(texture: Texture, height: number, mirror: boolean) {
+  constructor(texture: Texture, height: number, mirror: boolean, groundDelta: (localX: number) => number) {
     this.view = new MeshPlane({ texture, verticesX: 49, verticesY: 17 });
     this.view.label = 'friday:cheering-crowd';
     const scale = height / texture.height;
     this.view.pivot.set(texture.width / 2, texture.height * .954);
     this.view.scale.set(mirror ? -scale : scale, scale);
-    this.positions = this.view.geometry.getAttribute('aPosition').buffer.data as Float32Array;
+    const unwarped = (this.view.geometry.getAttribute('aPosition').buffer.data as Float32Array).slice();
+    this.positions = followGround(this.view, groundDelta);
     this.rest = this.positions.slice();
     this.clap = new Float32Array(this.positions.length / 2);
     this.wave = new Float32Array(this.clap.length);
     for (let i = 0; i < this.clap.length; i++) {
-      const x = this.rest[i * 2] / texture.width;
-      const y = this.rest[i * 2 + 1] / texture.height;
+      const x = unwarped[i * 2] / texture.width;
+      const y = unwarped[i * 2 + 1] / texture.height;
       const falloff = (cx: number, cy: number) => Math.max(0, 1 - Math.hypot((x - cx) / .036, (y - cy) / .105));
       for (const [left, right, cy] of CLAPS) {
         this.clap[i] += 21 * (falloff(right, cy) - falloff(left, cy));
@@ -87,29 +151,36 @@ export class FridayVillage {
       parent.addChild(view);
       this.props.push({ view, x: x * ppm, reach, animate });
     };
-    const place = (view: Container, x: number, heightOffset: number, reach: number, animate?: (time: number) => void) => {
-      add(this.root, view, x, roadsideY(x) - heightOffset, reach, animate);
+    const terrainUnder = (yAt: (x: number) => number, x: number) => (localX: number) => yAt(x + localX / ppm);
+    const groundDelta = (yAt: (x: number) => number, x: number) => {
+      const center = yAt(x);
+      const nearby = terrainUnder(yAt, x);
+      return (localX: number) => nearby(localX) - center;
     };
-    const building = (key: 'villageCaravanserai' | 'villageWindcatchers' | 'villageOasis', x: number, width: number, base: number) => {
+    const building = (key: keyof typeof BUILDING_FOOTINGS, x: number, width: number) => {
+      const [left, right, base] = BUILDING_FOOTINGS[key];
       const view = new Sprite(art[key]);
-      view.label = `friday:${key}`;
       view.anchor.set(.5, base);
       view.width = width;
       view.height = view.texture.height * width / view.texture.width;
-      place(view, x, 14, width / 2);
+      const span = groundSpan(terrainUnder(roadsideY, x), (left - .5) * width, (right - .5) * width);
+      const wallBase = Math.min(...span.map(point => point.y)) + 2;
+      const group = new Container({ label: `friday:${key}` });
+      group.addChild(masonryFooting(span, wallBase), view);
+      add(this.root, group, x, wallBase, width / 2);
     };
-    building('villageOasis', 3, 303, .96);
-    building('villageCaravanserai', 13.6, 426, .94);
-    building('villageWindcatchers', 25, 300, .93);
-    building('villageCaravanserai', 38, 394, .94);
-    building('villageOasis', 50.4, 362, .96);
-    building('villageWindcatchers', 61.5, 362, .93);
-    building('villageOasis', 84, 332, .96);
-    building('villageWindcatchers', 158, 299, .93);
-    building('villageCaravanserai', 175, 450, .94);
+    building('villageOasis', 3, 303);
+    building('villageCaravanserai', 13.6, 426);
+    building('villageWindcatchers', 25, 300);
+    building('villageCaravanserai', 38, 394);
+    building('villageOasis', 50.4, 362);
+    building('villageWindcatchers', 61.5, 362);
+    building('villageOasis', 84, 332);
+    building('villageWindcatchers', 158, 299);
+    building('villageCaravanserai', 175, 450);
 
     for (const [x, width, seed] of [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [166, 255, 4], [177, 208, 5]]) {
-      place(pennants(width, seed), x, 0, width / 2);
+      add(this.root, pennants(width, seed, groundDelta(roadsideY, x)), x, roadsideY(x), width / 2);
     }
     const roadsideProps = [
       ['repair-bench', 1.3, 97],
@@ -125,25 +196,30 @@ export class FridayVillage {
       ['prize-podium', 186.2, 119],
     ] as const;
     for (const [name, x, width] of roadsideProps) {
+      const [left, right, base] = PROP_FOOTINGS[name];
       const sprite = new Sprite(propTexture(art.fridayRoadsideAtlas, name));
       sprite.label = `friday:prop-${name}`;
-      sprite.anchor.set(.5, .978);
+      sprite.anchor.set(.5, base);
       sprite.width = width;
       sprite.height = width * sprite.texture.height / sprite.texture.width;
-      place(sprite, x, 2, width / 2);
+      const span = groundSpan(terrainUnder(roadsideY, x), (left - .5) * width, (right - .5) * width);
+      const baseY = Math.max(...span.map(point => point.y));
+      add(this.root, sprite, x, baseY, width / 2);
     }
     for (const [x, height, phase] of [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [168.5, 73, 6], [176.1, 63, 5]]) {
-      const crowd = new CheeringCrowd(art.fridayCrowd, height, phase % 2 > 0);
-      place(crowd.view, x, 0, height * 1.1, time => crowd.animate(time + phase));
+      const ground = groundDelta(roadsideY, x);
+      const crowd = new CheeringCrowd(art.fridayCrowd, height, phase % 2 > 0, ground);
+      add(this.root, crowd.view, x, roadsideY(x), height * 1.1, time => crowd.animate(time + phase));
       const width = height * 2.17;
-      place(spectatorFence(art.fridayFence, width, height * .56, 'far'), x, -4, width / 2);
+      add(this.root, spectatorFence(art.fridayFence, width, height * .56, 'far', ground), x, roadsideY(x) + 4, width / 2);
     }
     for (const [x, width] of [[2.4, 135], [15.6, 120], [166, 132], [175.3, 124], [187, 135]]) {
-      add(this.roadsideForeground, spectatorFence(art.fridayFence, width, 32, 'near'),
+      add(this.roadsideForeground, spectatorFence(art.fridayFence, width, 32, 'near', groundDelta(roadY, x)),
         x, roadY(x) + ROAD_NEAR_EDGE + 35, width / 2);
     }
     const finish = track.finishX;
-    place(finishArch(art.fridayFinishArch), finish, 1, 126);
+    const archGround = terrainUnder(roadsideY, finish);
+    add(this.root, finishArch(art.fridayFinishArch), finish, Math.max(archGround(-87), archGround(87)), 126);
     add(this.roadsideForeground, finishStripe(), finish, roadY(finish), 36);
   }
 
@@ -155,12 +231,12 @@ export class FridayVillage {
   }
 }
 
-function spectatorFence(texture: Texture, width: number, height: number, side: 'far' | 'near'): Sprite {
-  const view = new Sprite(texture);
+function spectatorFence(texture: Texture, width: number, height: number, side: 'far' | 'near', groundDelta: (localX: number) => number): MeshPlane {
+  const view = new MeshPlane({ texture, verticesX: Math.ceil(width / 8) + 1, verticesY: 2 });
   view.label = `friday:fence-${side}`;
-  view.anchor.set(.5, .94);
-  view.width = width;
-  view.height = height;
+  view.pivot.set(texture.width * .5, texture.height * .94);
+  view.scale.set(width / texture.width, height / texture.height);
+  followGround(view, groundDelta);
   return view;
 }
 
@@ -199,16 +275,18 @@ function finishStripe(): Graphics {
   return view;
 }
 
-function pennants(width: number, seed: number): Graphics {
+function pennants(width: number, seed: number, groundDelta: (localX: number) => number): Graphics {
   const view = new Graphics();
   const left = -width / 2, right = width / 2;
-  for (const x of [left, right]) view.rect(x - 1.5, -91, 3, 91).fill(0x835535);
-  view.moveTo(left, -90).quadraticCurveTo(0, -61, right, -90).stroke({ color: 0x684a37, width: 1.3 });
+  const leftY = groundDelta(left), rightY = groundDelta(right);
+  view.rect(left - 1.5, leftY - 91, 3, 91).rect(right - 1.5, rightY - 91, 3, 91).fill(0x835535);
+  view.moveTo(left, leftY - 90).quadraticCurveTo(0, (leftY + rightY) / 2 - 61, right, rightY - 90)
+    .stroke({ color: 0x684a37, width: 1.3 });
   const count = Math.max(5, Math.round(width / 27));
   for (let i = 0; i < count; i++) {
     const t = (i + .5) / count;
     const x = left + width * t;
-    const y = -90 + 58 * t * (1 - t);
+    const y = leftY + (rightY - leftY) * t - 90 + 58 * t * (1 - t);
     view.poly([x - 8, y - 1, x + 9, y + 1, x + 3, y + 15])
       .fill(FLAG_COLORS[(i + seed) % FLAG_COLORS.length]);
   }
