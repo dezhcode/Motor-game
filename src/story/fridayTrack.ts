@@ -7,7 +7,7 @@ const beforeCrest = [
 ];
 const afterCrest = [
   { x: 134, y: 3.5 }, { x: 139, y: 2.9 }, { x: 159, y: .8 },
-  { x: 193, y: .8 }, { x: 201, y: 6 },
+  { x: 225, y: .8 },
 ];
 function smoothRoute(nodes: typeof beforeCrest) {
   return nodes.slice(0, -1).flatMap((node, index) => smoothSegment(node, nodes[index + 1]));
@@ -20,7 +20,8 @@ export const FRIDAY_TRACK: TrackDefinition = {
     ...smoothRoute(afterCrest),
     afterCrest[afterCrest.length - 1],
   ],
-  startX: 4, startY: .72, finishX: 182, minX: -12, maxX: 201,
+  startX: 4, startY: .72, finishX: 182, minX: -12, maxX: afterCrest[afterCrest.length - 1].x,
+  paintedFinish: true,
   checkpointPoleXs: [-1.8, 65],
   fuelStops: [90.1],
   airborneCoins: [

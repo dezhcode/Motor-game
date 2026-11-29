@@ -53,6 +53,7 @@ export interface TrackDefinition {
   checkpointPoleXs?: ReadonlyArray<number>;
   airborneCoins?: readonly { x: number; height: number }[];
   fuelStops?: readonly number[];
+  paintedFinish?: boolean;
 }
 
 export function isWoodenRoad(track: TrackDefinition, x: number): boolean {

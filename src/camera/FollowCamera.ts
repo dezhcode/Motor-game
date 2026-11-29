@@ -19,6 +19,7 @@ export class FollowCamera {
   private viewportHeight = 720;
   private landingPulse = 0;
   private landingPulseX = 0;
+  private finishX?: number;
 
   public setViewport(width: number, height: number): void {
     this.viewportWidth = Math.max(320, width);
@@ -26,6 +27,7 @@ export class FollowCamera {
   }
 
   public reset(targetX: number, targetY: number): void {
+    this.finishX = undefined;
     this.lookAheadX = Math.min(4.8, this.viewportWidth * .225 / (44 * Math.max(.45, Math.min(this.viewportHeight / 720, this.viewportWidth / 1120)) * 2.15));
     this.smoothVx = 0;
     this.smoothVy = 0;
@@ -34,6 +36,11 @@ export class FollowCamera {
     this.camY = targetY + 0.7;
     this.landingPulse = 0;
     this.landingPulseX = 0;
+  }
+
+  public lockAtFinish(x: number): void {
+    this.finishX = x;
+    this.camY -= this.landingPulse;
   }
 
   public triggerLandingFeedback(strength: number): void {
@@ -48,8 +55,15 @@ export class FollowCamera {
     vx: number,
     dt: number,
     vy = 0,
-    grounded = true
+    grounded = true,
+    maxCenterX = Infinity
   ): CameraTransform {
+    if (this.finishX !== undefined) {
+      return {
+        worldX: this.finishX, worldY: this.camY, scale: this.scale(),
+        viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
+      };
+    }
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
 
     // Filter tiny suspension/tire jitter at standstill so camera stays rock-steady when stopped
@@ -64,8 +78,7 @@ export class FollowCamera {
     const targetZoom = 1 - Math.min(0.09, speedFactor * 0.06 + descentFactor * 0.03);
     this.dynamicZoom += (targetZoom - this.dynamicZoom) * (1 - Math.exp(-2.6 * safeDt));
 
-    const refScale = Math.min(this.viewportHeight / 720, this.viewportWidth / 1120);
-    const scale = Math.max(0.45, refScale) * 2.15 * this.dynamicZoom * (PHYSICS_CONFIG.world.pixelsPerMeter / 44);
+    const scale = this.scale();
 
     // Keep rider comfortably in the left-center of any landscape screen while maximizing forward sightline
     const maxLookAhead = (this.viewportWidth * 0.245) / (PHYSICS_CONFIG.world.pixelsPerMeter * scale);
@@ -81,7 +94,7 @@ export class FollowCamera {
       ? Math.max(-0.95, Math.min(0.35, this.smoothVy * 0.075))
       : Math.max(-0.35, Math.min(0.35, this.smoothVy * 0.04));
 
-    const desiredX = targetX + this.lookAheadX;
+    const desiredX = Math.min(targetX + this.lookAheadX, maxCenterX);
     const desiredY = targetY + 0.75 + verticalLook;
 
     const alphaX = 1 - Math.exp(-8.5 * safeDt);
@@ -106,5 +119,10 @@ export class FollowCamera {
       viewportWidth: this.viewportWidth,
       viewportHeight: this.viewportHeight,
     };
+  }
+
+  private scale(): number {
+    const refScale = Math.min(this.viewportHeight / 720, this.viewportWidth / 1120);
+    return Math.max(.45, refScale) * 2.15 * this.dynamicZoom * (PHYSICS_CONFIG.world.pixelsPerMeter / 44);
   }
 }

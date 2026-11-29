@@ -48,6 +48,7 @@ jobs:
           npm run build:apk
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
           for art in home/arash-17-jump.webp loading/arash-raha-race.webp \
+            friday-route/grounded-village.webp \
             rider-v6/arash-bike-17-body.webp rider-v6/arash-head.webp rider-v6/wheel.png; do
             cmp "public/assets/art/$art" "dist/assets/art/$art"
           done
@@ -118,7 +119,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.4-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.4.1-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -160,6 +161,7 @@ jobs:
           cat > /tmp/kavirsavar-development-notes.md <<EOF
           Arash rides his teal number 17 motorcycle in the game and on the main menu. The loading screen shows Arash and Raha racing through the village.
           This build includes the compact garage panel, two-row race HUD, updated finish screen, breakable props, and replayable Dusty Fridays race.
+          Dusty Fridays now has a painted village hillside, a finish mark on the road surface, and a fixed finish-line camera as both racers ride out of frame.
 
           The APK includes the offline menu soundtrack, gameplay sound effects, and all nine Persian story tracks.
 
@@ -173,4 +175,4 @@ jobs:
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.4 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.4.1 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false

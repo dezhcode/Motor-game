@@ -8,6 +8,7 @@ export const PAINTED_ART = {
   fridayRoadsideAtlas: 'friday-route/roadside-atlas.webp',
   fridayFence: 'friday-route/spectator-fence.webp',
   fridayFinishArch: 'friday-route/finish-arch.webp',
+  fridayGroundedVillage: 'friday-route/grounded-village.webp',
   villageCaravanserai: 'v3/caravanserai-flat.webp',
   villageWindcatchers: 'v3/windcatchers-flat.webp',
   villageOasis: 'v3/oasis-flat.webp',

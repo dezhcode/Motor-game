@@ -1,5 +1,5 @@
-import { Container, Graphics, Sprite } from 'pixi.js';
-import { passingVillageX } from '../artwork/SceneryPlan';
+import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { DESERT_PALETTE } from '../config/palette';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
@@ -19,6 +19,7 @@ export class TrackRenderer {
   readonly backgroundContainer = new Container();
   readonly worldContainer = new Container();
   private readonly sky: Sprite;
+  private readonly villageHillside?: { village: Sprite; sand: Sprite };
   private readonly layers: Array<{ sprite: Sprite; factor: number; height: number; bottom: number }> = [];
   private readonly scenery = new Container();
   private readonly markers = new Graphics();
@@ -37,8 +38,19 @@ export class TrackRenderer {
     for (const [key, factor, height, bottom] of [
       ['mesas', .035, 1.05, .88], ['dunes', .075, 1.3, .96], ['village', .15, .43, .67],
     ] as const) {
+      if (key === 'village' && track === FRIDAY_TRACK) continue;
       const sprite = new Sprite(art[key]);sprite.anchor.set(.5, 1);
       this.layers.push({sprite, factor, height, bottom});this.backgroundContainer.addChild(sprite);
+    }
+    if (track === FRIDAY_TRACK) {
+      const texture = art.fridayGroundedVillage;
+      const village = new Sprite({ texture, label: 'friday:grounded-village' });
+      village.anchor.y = 1;
+      const sand = new Sprite(new Texture({
+        source: texture.source, frame: new Rectangle(0, texture.height - 2, texture.width, 2),
+      }));
+      this.villageHillside = { village, sand };
+      this.backgroundContainer.addChild(sand, village);
     }
     this.terrain = createPaintedTerrain(track, art);
     if (track === FRIDAY_TRACK) {
@@ -219,6 +231,18 @@ export class TrackRenderer {
         ? passingVillageX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, s.width)
         : cam.viewportWidth / 2 + Math.max(-span, Math.min(span, span * .3 - drift));
       s.y = cam.viewportHeight * layer.bottom + cam.worldY * 44 * cam.scale * layer.factor * .3;
+    }
+    if (this.villageHillside) {
+      const { village, sand } = this.villageHillside;
+      village.height = .66 * cam.viewportHeight;
+      village.width = Math.max(cam.viewportWidth * 1.28, village.height * village.texture.width / village.texture.height);
+      village.x = finitePanoramaX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);
+      village.y = cam.viewportHeight * .87 + cam.worldY * 44 * cam.scale * .04;
+      // Continue the painted foreground sand outside the slice when the camera
+      // rises above the road during a jump.
+      sand.position.set(village.x, village.y - .75);
+      sand.width = village.width;
+      sand.height = Math.max(1, cam.viewportHeight - sand.y + 1);
     }
   }
 

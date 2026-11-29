@@ -520,7 +520,7 @@ export class PhysicsWorld {
     }
   }
 
-  public step(frameDt: number, controls: ControlState, allowControl: boolean): PhysicsSnapshot {
+  public step(frameDt: number, controls: ControlState, allowControl: boolean, allowRunoff = false): PhysicsSnapshot {
     const clampedDt = Math.min(Math.max(0, frameDt), this.cfg.world.maxFrameDt);
     this.accumulator += clampedDt;
     const fixedDt = this.cfg.world.fixedDt;
@@ -535,7 +535,7 @@ export class PhysicsWorld {
         p.prevPose = { ...p.currPose };
       }
 
-      this.applyControls(controls, allowControl, fixedDt);
+      this.applyControls(controls, allowControl, fixedDt, allowRunoff);
       this.applySuspensionBumpStops();
       this.world.step(fixedDt, this.cfg.world.velocityIterations, this.cfg.world.positionIterations);
       for (const [body, hit] of this.propBreaks) {
@@ -682,18 +682,19 @@ export class PhysicsWorld {
     return (.6 * velocity.x + rise * velocity.y) / Math.hypot(.6, rise);
   }
 
-  private applyControls(controls: ControlState, allowControl: boolean, dt: number): void {
+  private applyControls(controls: ControlState, allowControl: boolean, dt: number, allowRunoff: boolean): void {
     const drive = this.cfg.drive;
     const balance = this.cfg.balance;
     const vel = this.chassis.getLinearVelocity();
     const grounded = this.rearGroundContacts > 0 || this.frontGroundContacts > 0;
-    const driving = allowControl && !this.crashedReason && !this.finished && controls.throttle && !controls.brake;
+    const canDrive = allowControl && !this.crashedReason && (!this.finished || allowRunoff);
+    const driving = canDrive && controls.throttle && !controls.brake;
     this.sandBreakaway = driving
       ? Math.max(0, 1 - this.throttleSeconds / .58) * Math.max(0, 1 - Math.abs(vel.x) / 5)
       : 0;
     this.throttleSeconds = driving ? Math.min(.58, this.throttleSeconds + dt) : 0;
 
-    if (!allowControl || this.crashedReason || this.finished) {
+    if (!canDrive) {
       this.rearJoint.enableMotor(true);
       this.rearJoint.setMotorSpeed(0);
       this.rearJoint.setMaxMotorTorque(drive.brakeTorque * 0.4);

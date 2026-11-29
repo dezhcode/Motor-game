@@ -2,7 +2,7 @@ import { Container, Graphics, MeshPlane, Rectangle, Sprite, Text, Texture } from
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
-import { ROAD_FAR_EDGE, ROAD_NEAR_EDGE } from '../track/roadDepth';
+import { ROAD_NEAR_EDGE } from '../track/roadDepth';
 
 const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
 const FLAG_COLORS = [0xd45f49, 0x3da49b, 0xebac45, 0x815172];
@@ -220,7 +220,6 @@ export class FridayVillage {
     const finish = track.finishX;
     const archGround = terrainUnder(roadsideY, finish);
     add(this.root, finishArch(art.fridayFinishArch), finish, Math.max(archGround(-87), archGround(87)), 126);
-    add(this.roadsideForeground, finishStripe(), finish, roadY(finish), 36);
   }
 
   update(left: number, right: number, time: number): void {
@@ -255,24 +254,6 @@ function finishArch(texture: Texture): Container {
   label.y = -arch.height * (.982 - .226);
   root.addChild(arch, label);
   return root;
-}
-
-function finishStripe(): Graphics {
-  const view = new Graphics();
-  view.label = 'friday:finish-stripe';
-  const rows = 8;
-  const point = (row: number, column: number) => {
-    const y = -ROAD_FAR_EDGE + 5 + row * (ROAD_FAR_EDGE + ROAD_NEAR_EDGE - 9) / rows;
-    return [(column - 1) * (5 + row * .5) - y * .56, y];
-  };
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < 2; column++) {
-      view.poly([...point(row, column), ...point(row, column + 1),
-        ...point(row + 1, column + 1), ...point(row + 1, column)])
-        .fill({ color: (row + column) % 2 === 0 ? 0xffeccb : 0x38281d, alpha: .84 });
-    }
-  }
-  return view;
 }
 
 function pennants(width: number, seed: number, groundDelta: (localX: number) => number): Graphics {

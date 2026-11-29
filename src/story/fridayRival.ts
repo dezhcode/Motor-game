@@ -7,6 +7,8 @@ const coast: ControlState = {
   throttle: false, brake: false, leanLeft: false, leanRight: false, anyActive: false,
 };
 
+export const fridayRunoffControls: ControlState = { ...coast, throttle: true, anyActive: true };
+
 export class FridayRival {
   private readonly world = new PhysicsWorld(FRIDAY_TRACK, vehiclePhysics('sport'));
   private heldAtCrest = false;
@@ -21,10 +23,10 @@ export class FridayRival {
   }
 
   step(dt: number, started: boolean): void {
-    if (this.pose.finished || this.pose.crashedReason) return;
+    if (this.pose.crashedReason || this.pose.chassis.x >= FRIDAY_TRACK.maxX - 2) return;
     this.elapsed += started ? dt : 0;
-    this.controls = started ? this.raceControls(this.pose) : coast;
-    this.pose = this.world.step(dt, this.controls, true);
+    this.controls = this.pose.finished ? fridayRunoffControls : started ? this.raceControls(this.pose) : coast;
+    this.pose = this.world.step(dt, this.controls, true, this.pose.finished);
   }
 
   private raceControls(snap: PhysicsSnapshot): ControlState {

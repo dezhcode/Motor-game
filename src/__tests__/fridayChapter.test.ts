@@ -4,11 +4,12 @@ import {
   garageLevels, loadGarage,
 } from '../storage/garageStorage';
 import { FRIDAY_COMPLETE, FRIDAY_GARAGE, FRIDAY_RECAP, FRIDAY_START_LINE } from '../story/dustyFridays';
-import { FridayRival } from '../story/fridayRival';
+import { FridayRival, fridayRunoffControls } from '../story/fridayRival';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { RideCollectibles } from '../track/RideCollectibles';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { vehiclePhysics } from '../vehicles/vehicleCatalog';
+import { FollowCamera } from '../camera/FollowCamera';
 
 beforeEach(() => {
   const data = new Map<string, string>();
@@ -73,5 +74,19 @@ describe('Dusty Fridays', () => {
     expect(pickups.pickups.filter(pickup => pickup.id.startsWith('airborne-coin:') && pickup.collected)).toHaveLength(4);
     expect(snap.finished).toBe(true);
     expect(rival.pose.finished).toBe(true);
+    const camera = new FollowCamera();
+    camera.setViewport(1280, 576);
+    camera.reset(snap.chassis.x, snap.chassis.y);
+    camera.lockAtFinish(FRIDAY_TRACK.finishX);
+    const locked = camera.update(snap.chassis.x, snap.chassis.y, snap.chassisVelX, 1 / 60);
+    const edge = locked.worldX + locked.viewportWidth / (2 * 44 * locked.scale);
+    for (let frame = 0; frame < 240 && snap.rearWheel.x <= edge + 2; frame++) {
+      snap = player.step(1 / 60, fridayRunoffControls, true, true);
+      rival.step(1 / 60, true);
+      expect(camera.update(snap.chassis.x, snap.chassis.y, snap.chassisVelX, 1 / 60)).toEqual(locked);
+    }
+    expect(locked.worldX).toBe(FRIDAY_TRACK.finishX);
+    expect(snap.rearWheel.x).toBeGreaterThan(edge + 1.1);
+    expect(rival.pose.rearWheel.x).toBeGreaterThan(edge + 1.1);
   });
 });

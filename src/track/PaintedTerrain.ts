@@ -126,6 +126,33 @@ function makeBandSprite(canvas: HTMLCanvasElement, left: number, top: number, re
   return sprite;
 }
 
+function paintFinishMark(ctx: CanvasRenderingContext2D, finishX: number, heightAt: (x: number) => number) {
+  const rows = 7;
+  const point = (row: number, column: number): Point => {
+    const t = row / rows;
+    const halfWidth = 3.4 + t * 2;
+    const x = finishX + (column - 1) * halfWidth + 8 - t * 15;
+    const far = farShoulderOffset(x) + 2.5;
+    // Stop inside the painted shoulder, before the red soil and cutaway.
+    return { x, y: heightAt(x) + far + t * (16 - far) };
+  };
+  ctx.save();
+  // Keep the sand grain under the paint, and clip to the alpha of the baked road.
+  ctx.globalCompositeOperation = 'source-atop';
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < 2; col++) {
+      const corners = [point(row, col), point(row, col + 1), point(row + 1, col + 1), point(row + 1, col)];
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (const { x, y } of corners.slice(1)) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.fillStyle = (row + col) % 2 === 0 ? 'rgba(255,234,192,.78)' : 'rgba(62,40,27,.74)';
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 /** Bake a curved road and its cutaway only near the camera. The shared track
  * profile runs through the middle of the road, aligned with the contacts. */
 export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
@@ -197,6 +224,10 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
       if (bridge.left < right + 1 && bridge.right > left - 1) {
         paintBand(surfaceCtx, path, deck, -ROAD_FAR_EDGE, bridge.left, bridge.right);
       }
+    }
+    const finishX = track.finishX * ppm;
+    if (track.paintedFinish && finishX + 16 >= left && finishX - 16 <= right) {
+      paintFinishMark(surfaceCtx, finishX, heightAt);
     }
 
     const container = new Container({ label: 'terrain:chunk' });

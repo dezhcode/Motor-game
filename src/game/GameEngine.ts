@@ -30,7 +30,7 @@ import { TrackRenderer } from '../track/TrackBuilder';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
 import { TutorialController, type TutorialSnapshot } from '../tutorial/TutorialController';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
-import { FridayRival } from '../story/fridayRival';
+import { FridayRival, fridayRunoffControls } from '../story/fridayRival';
 import { FRIDAY_COMPLETE, FRIDAY_START_LINE } from '../story/dustyFridays';
 
 export type GameMode = 'race' | 'tutorial' | 'story';
@@ -39,6 +39,7 @@ export type GamePhase =
   | 'playing'
   | 'paused'
   | 'crashed'
+  | 'finishing'
   | 'finished'
   | 'tutorial_failed'
   | 'tutorial_completed';
@@ -94,6 +95,7 @@ export class GameEngine {
   private storyRival: { rider: FridayRival; rig: BikeRig; name: Text } | null = null;
   private storyReplay = false;
   private storyFinishPlace?: 1 | 2;
+  private storyRunoff: { pose: PhysicsSnapshot; seconds: number } | null = null;
   private renderedVehicle: VehicleId = loadGarage().selected;
   private renderedConfig = vehiclePhysics(this.renderedVehicle,garageLevels(loadGarage(),this.renderedVehicle));
   private trackRenderer: TrackRenderer | null = null;
@@ -374,6 +376,7 @@ export class GameEngine {
   }
 
   public restartRun(): void {
+    if (this.phase === 'finishing') return;
     if (this.mode === 'story' && this.phase === 'finished' && !this.storyReplay) return;
     if (this.mode === 'tutorial') {
       this.retryTutorialStep();
@@ -472,6 +475,7 @@ export class GameEngine {
   ): void {
     this.clearStoryRival();
     this.storyFinishPlace = undefined;
+    this.storyRunoff = null;
     this.configureRunVehicle();
     if (this.mode === 'story' && this.artwork && this.bikeRig) {
       const rig = new BikeRig(this.artwork, 'sport', 'raha');
@@ -536,6 +540,10 @@ export class GameEngine {
     const rawDt = Math.max(0, (now - this.lastTimestamp) / 1000);
     this.lastTimestamp = now;
     const clampedDt = Math.min(rawDt, PHYSICS_CONFIG.world.maxFrameDt);
+    if (this.phase === 'finishing' && this.storyRunoff) {
+      this.advanceStoryRunoff(clampedDt, this.storyRunoff);
+      return;
+    }
     // One owned render loop. Menus/paused runs need no physics, audio automation or GPU redraw.
     if(this.phase!=='playing') {
       this.pickupEffects.setVisible(false);
@@ -710,20 +718,23 @@ export class GameEngine {
         this.haptics.onCrash();
         this.pushHud(true);
       } else if (snap.finished) {
-        this.phase = 'finished';
         this.progressRatio = 1;
         this.input.setLocked(true);
         this.input.clearAll();
-        this.audio.updateEngine(false, false, 0, false, clampedDt);
         this.haptics.stopAll();
         this.haptics.onFinish();
         if (this.mode === 'story') {
+          this.phase = 'finishing';
+          this.storyRunoff = { pose: snap, seconds: 0 };
+          this.camera.lockAtFinish(this.activeTrack.finishX);
           const aheadAtFinish = rival?.pose.finished && rival.pose.chassis.x > snap.chassis.x;
           const place = rivalAlreadyFinished || aheadAtFinish ? 2 : 1;
           this.storyFinishPlace = place;
           this.audio.playFinishChime(place === 1);
           if (!this.storyReplay) this.onGarageSync?.(finishFirstFridayRace(place));
         } else {
+          this.phase = 'finished';
+          this.audio.updateEngine(false, false, 0, false, clampedDt);
           this.audio.playFinishChime();
           const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle);
           this.bestTimeMs = result.bestTimeMs;
@@ -742,7 +753,38 @@ export class GameEngine {
     this.pickupEffects.setVisible(this.phase === 'playing');
   };
 
-  private renderSnapshot(snap: PhysicsSnapshot, controls: ControlState, dt: number): void {
+  private advanceStoryRunoff(dt: number, runoff: NonNullable<GameEngine['storyRunoff']>): void {
+    const rival = this.storyRival?.rider;
+    runoff.seconds += dt;
+    this.animSec += dt;
+    if (runoff.pose.chassis.x < this.activeTrack.maxX - 2) {
+      runoff.pose = this.physics.step(dt, fridayRunoffControls, true, true);
+    }
+    rival?.step(dt, true);
+    const pose = runoff.pose;
+    this.dust.update(dt);
+    const camera = this.renderSnapshot(pose, fridayRunoffControls, dt);
+    this.app?.renderer.render(this.app.stage);
+    this.needsStaticRedraw = false;
+
+    const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+    const screenEdge = camera
+      ? camera.worldX + camera.viewportWidth / (2 * camera.scale * ppm)
+      : this.activeTrack.finishX;
+    // The rear wheel and rear mudguard both clear the frame before the recap.
+    const offscreen = (rider: PhysicsSnapshot) => Math.min(rider.rearWheel.x, rider.chassis.x) > screenEdge + 1.1;
+    const playerLeft = offscreen(pose);
+    this.audio.updateEngine(true, false, pose.chassisVelX, !playerLeft, dt, pose.rearGrounded, pose.frontGrounded, pose.chassisVelY);
+    const rivalLeft = !rival || rival.pose.crashedReason !== null || offscreen(rival.pose);
+    if ((playerLeft && rivalLeft && runoff.seconds >= .8) || runoff.seconds >= 12) {
+      this.phase = 'finished';
+      this.storyRunoff = null;
+      this.audio.updateEngine(false, false, 0, false, dt);
+      this.pushHud(true);
+    }
+  }
+
+  private renderSnapshot(snap: PhysicsSnapshot, controls: ControlState, dt: number) {
     if (!this.bikeRig || !this.trackRenderer) return;
     const { throttleActive, brakeActive, leanDir } = resolveEffectiveControls(controls);
 
@@ -758,7 +800,8 @@ export class GameEngine {
       snap.chassisVelX,
       dt,
       snap.chassisVelY,
-      snap.rearGrounded || snap.frontGrounded
+      snap.rearGrounded || snap.frontGrounded,
+      this.mode === 'story' ? this.activeTrack.finishX : Infinity
     );
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const rival = this.storyRival;
@@ -777,6 +820,7 @@ export class GameEngine {
 
     this.trackRenderer.syncObstacles(snap.dynamicProps, this.animSec);
     this.trackRenderer.updateParallax(cam, this.animSec);
+    return cam;
   }
 
   private resolveHint(chassisX: number): string | null {
@@ -825,7 +869,8 @@ export class GameEngine {
       hapticsEnabled: this.haptics.isEnabled(),
       speedKmh: this.speedKmh,
       distanceM: Math.max(0, this.chassisX - this.activeTrack.startX),
-      distanceToFinishM: this.phase === 'finished' ? 0 : Math.max(0, this.activeTrack.finishX - this.chassisX),
+      distanceToFinishM: this.phase === 'finished' || this.phase === 'finishing'
+        ? 0 : Math.max(0, this.activeTrack.finishX - this.chassisX),
       coins: this.collectibles.coins - this.pickupEffects.queue.pending('coin'),
       fuelRatio: Math.max(0, this.collectibles.fuel - this.pickupEffects.queue.pending('fuel')),
       coinPulse: this.coinPulse, fuelPulse: this.fuelPulse,
