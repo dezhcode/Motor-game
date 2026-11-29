@@ -156,9 +156,11 @@ export class TrackRenderer {
     for (const saw of this.sawSprites) {
       saw.graphic.rotation = elapsedSec * saw.spinSpeed;
     }
+    for (const graphic of this.propSprites.values()) graphic.renderable = false;
     for (const prop of dynamicProps) {
       const g = this.propSprites.get(prop.id);
       if (g) {
+        g.renderable = true;
         g.position.set(prop.x * ppm, -prop.y * ppm);
         g.rotation = -prop.angle;
       }

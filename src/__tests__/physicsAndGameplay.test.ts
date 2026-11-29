@@ -425,13 +425,10 @@ describe('DesertAudio - 4-speed gearbox, soaring throttle peak, brake skid & org
 });
 
 describe('Track Obstacles & HapticController', () => {
-  it('scatters dynamic props cleanly along the handcrafted track and triggers hazard_impact inside gap saws', () => {
+  it('shatters both stacked crates once and restores the props on retry', () => {
     const world = new PhysicsWorld(DESERT_TRACK, PHYSICS_CONFIG);
-    let sawPropMotion = false;
-    let sawPropImpact = false;
     const initialSnap = world.step(0, IDLE, false);
-    expect(initialSnap.dynamicProps.length).toBeGreaterThanOrEqual(8);
-    const firstCrateX = initialSnap.dynamicProps[1].x;
+    const brokenIds: string[] = [];
 
     for (let i = 0; i < 60 * 5; i++) {
       const prev = world.step(0, IDLE, false);
@@ -443,14 +440,45 @@ describe('Track Obstacles & HapticController', () => {
         anyActive: true,
       };
       const snap = world.step(1 / 60, controls, true);
-      if (snap.justHitObstacleStrength > 0) sawPropImpact = true;
-      if (Math.abs(snap.dynamicProps[1].x - firstCrateX) > 0.4) sawPropMotion = true;
+      for (const hit of snap.brokenProps) {
+        expect(snap.dynamicProps.some(prop => prop.id === hit.id)).toBe(false);
+        expect(snap.justHitObstacleStrength).toBeGreaterThanOrEqual(hit.strength);
+        brokenIds.push(hit.id);
+      }
       if (snap.crashedReason) break;
     }
-    expect(sawPropImpact).toBe(true);
-    expect(sawPropMotion).toBe(true);
+    expect(brokenIds).toEqual(expect.arrayContaining(['cone-start', 'crate-1a', 'crate-1b']));
+    expect(new Set(brokenIds).size).toBe(brokenIds.length);
+    world.reset();
+    const retry = world.step(0, IDLE, false);
+    expect(retry.dynamicProps).toEqual(initialSnap.dynamicProps);
+    expect(retry.brokenProps).toEqual([]);
+  });
 
-    // Direct contact with a gap hazard saw triggers hazard_impact
+  it('breaks a barrel and a crate without slowing or steering the vehicle', () => {
+    const clear = new PhysicsWorld(FLAT_TEST_TRACK);
+    const obstructed = new PhysicsWorld({
+      ...FLAT_TEST_TRACK,
+      dynamicObstacles: [
+        { id: 'crate', kind: 'crate', x: 5.38, width: .62, height: .62, yOffset: .32, density: .22 },
+        { id: 'barrel', kind: 'barrel', x: 9, width: .52, height: .74, yOffset: .38, density: .24 },
+      ],
+    });
+    for (const world of [clear, obstructed]) world.reset({ startX: 4, startVx: .65 });
+    const hits = [];
+    for (let i = 0; i < 150; i++) {
+      const controls = i < 35 ? IDLE : THROTTLE;
+      const baseline = clear.step(1 / 60, controls, true);
+      const actual = obstructed.step(1 / 60, controls, true);
+      hits.push(...actual.brokenProps);
+      expect(actual.chassisVelX).toBeCloseTo(baseline.chassisVelX, 3);
+      expect(actual.chassis.angle).toBeCloseTo(baseline.chassis.angle, 3);
+    }
+    expect(hits.map(hit => hit.kind)).toEqual(['crate', 'barrel']);
+    expect(hits[0].strength).toBe(.25);
+  });
+
+  it('still triggers hazard_impact on contact with a gap saw', () => {
     const saw = DESERT_TRACK.hazardSaws?.[0];
     expect(saw).toBeDefined();
     if (saw) {
@@ -591,6 +619,18 @@ describe('Stage 1 - Rider Kinematics, Contact Shadow & Camera Sightlines', () =>
     for (const child of visibleChildren) {
       expect(child.position.x).toBeLessThan(25 * 44);
     }
+  });
+
+  it('emits bounded wood fragments at the broken crate and clears them after the burst', () => {
+    const dust = new DustSystem(32);
+    const hit = { id: 'crate', kind: 'crate', x: 21, y: 1, angle: 0, width: .62, height: .62, strength: .7, direction: 1 } as const;
+    dust.emitObstacleBreak(hit);
+    dust.update(1 / 60);
+    const fragments = dust.container.children.filter(child => child.visible && child.label === 'debris:crate');
+    expect(fragments).toHaveLength(9);
+    expect(fragments.every(child => Math.abs(child.position.x / 44 - hit.x) < .4)).toBe(true);
+    for (let i = 0; i < 45; i++) dust.update(1 / 60);
+    expect(dust.container.children.some(child => child.visible)).toBe(false);
   });
 });
 

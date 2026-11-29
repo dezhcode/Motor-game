@@ -29,25 +29,27 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
   }, [engine]);
   return <>
   <div ref={countersRef} className="painted-counters" dir="ltr">
-    <div className="painted-counter" aria-label={`سکه ${hud.coins}`}>
-      <span className="pickup-hud-icon" data-pickup-target="coin"><img key={hud.coinPulse} className={hud.coinPulse ? 'pickup-arrival coin' : ''} src={paintedUrl('coin')} alt=""/></span>
-      <strong>{hud.coins}</strong>
-    </div>
-    <div className={`painted-counter painted-fuel-counter${lowFuel ? ' is-low' : ''}`} aria-label={`بنزین ${Math.round(hud.fuelRatio*100)} درصد`}>
-      <span className="pickup-hud-icon" data-pickup-target="fuel"><img key={hud.fuelPulse} className={hud.fuelPulse ? 'pickup-arrival fuel' : ''} src={paintedUrl('fuel')} alt=""/></span>
-      <strong>{Math.round(hud.fuelRatio*100)}%</strong>
-    </div>
-    {hud.mode !== 'tutorial' ? (
-      <div className="painted-counter" aria-label={`${remainingMeters} متر تا خط پایان`}>
-        <BitmapIcon kind="flag" />
-        <strong className="finish-distance-value">{remainingMeters} m</strong>
+    <div className="painted-counter-panel">
+      <div className="painted-counter painted-coin-counter" aria-label={`سکه ${hud.coins}`}>
+        <span className="pickup-hud-icon" data-pickup-target="coin"><img key={hud.coinPulse} className={hud.coinPulse ? 'pickup-arrival coin' : ''} src={paintedUrl('coin')} alt=""/></span>
+        <strong>{hud.coins}</strong>
       </div>
-    ) : (
-      <div className="painted-counter" aria-label={`مسافت ${Math.floor(hud.distanceM)} متر`}>
-        <BitmapIcon kind="distance" />
-        <strong>{Math.floor(hud.distanceM)} m</strong>
+      <div className={`painted-counter painted-fuel-counter${lowFuel ? ' is-low' : ''}`} aria-label={`بنزین ${Math.round(hud.fuelRatio*100)} درصد`}>
+        <span className="pickup-hud-icon" data-pickup-target="fuel"><img key={hud.fuelPulse} className={hud.fuelPulse ? 'pickup-arrival fuel' : ''} src={paintedUrl('fuel')} alt=""/></span>
+        <strong>{Math.round(hud.fuelRatio*100)}%</strong>
       </div>
-    )}
+      {hud.mode !== 'tutorial' ? (
+        <div className="painted-counter painted-distance-counter" aria-label={`${remainingMeters} متر تا خط پایان`}>
+          <BitmapIcon kind="flag" />
+          <strong className="finish-distance-value">{remainingMeters} m</strong>
+        </div>
+      ) : (
+        <div className="painted-counter painted-distance-counter" aria-label={`مسافت ${Math.floor(hud.distanceM)} متر`}>
+          <BitmapIcon kind="distance" />
+          <strong>{Math.floor(hud.distanceM)} m</strong>
+        </div>
+      )}
+    </div>
     {hud.racePlace !== undefined && (
       <div className="painted-counter friday-position" dir="rtl">
         {hud.racePlace === 1 ? 'رتبهٔ ۱ از ۲' : 'رتبهٔ ۲ از ۲'}

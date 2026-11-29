@@ -20,40 +20,55 @@
   box-shadow: inset 0 1px #ecf8d32a, 0 2px #091719, 0 4px 8px #12211a3d;
 }
 .painted-counters {
-  --counter-inset: max(12px, env(safe-area-inset-left));
-  --counter-width: 140px;
-  --counter-padding: 9px;
+  --counter-inset: max(17px, calc(env(safe-area-inset-left) + 7px));
+  --counter-fade: linear-gradient(to right, #10292ee8, #16383cce 46%, #16383c65 72%, #16383c00);
+  --counter-icon-size: 28px;
+  gap: 3px;
+}
+.painted-counter-panel {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  align-items: center;
+  column-gap: 9px;
+  padding: 3px 31px 4px var(--counter-inset);
+  background: var(--counter-fade);
 }
 .painted-hud .painted-counter {
-  --counter-start: #10292ef2;
-  min-width: calc(var(--counter-width) + var(--counter-inset));
-  padding-left: calc(var(--counter-padding) + var(--counter-inset));
-  padding-right: 9px;
-  gap: 8px;
-  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  min-height: 31px;
+  padding: 0;
+  gap: 6px;
   border: 0;
   border-image: none;
-  background: linear-gradient(to right, var(--counter-start), transparent 72px);
+  background: none;
   color: var(--race-ui-cream);
   font-size: 19px;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px #071d20;
 }
-.painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) {
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
+.game-shell .painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) {
+  flex: 0 0 var(--counter-icon-size);
+  width: var(--counter-icon-size);
+  height: var(--counter-icon-size);
 }
 .painted-counter .pickup-hud-icon img { width: 100%; height: 100%; }
 .painted-hud .painted-counter strong { font-weight: 800; }
+.painted-hud .painted-coin-counter { min-width: 56px; }
+.painted-hud .painted-distance-counter {
+  grid-column: 1 / -1;
+  font-size: 24px;
+}
 .painted-hud .painted-counter.friday-position {
   justify-content: flex-end;
-  background: linear-gradient(to right, #10292e, #183a3ff5 62%, transparent);
+  min-height: 23px;
+  padding-left: var(--counter-inset);
+  background: var(--counter-fade);
   color: #ffdda3;
   font-size: clamp(12px, 2.1vw, 17px);
 }
 .painted-hud .painted-fuel-counter.is-low {
-  --counter-start: #793d28f5;
+  color: #ffc483;
 }
 .painted-hud .painted-timer {
   min-width: 108px;
@@ -93,12 +108,16 @@
 .tutorial-guide p { margin: 0; font-size: 14px; font-weight: 750; }
 .tutorial-guide.is-feedback { border-color: #83c0a9; }
 .tutorial-guide.is-feedback p { color: #b8e8ce; }
-@media (max-width: 540px) {
+@media (max-width: 700px) {
   .tutorial-guide {
-    width: calc(100% - 140px);
+    width: min(400px, calc(100% - 194px));
     margin-left: auto;
     margin-right: max(12px, env(safe-area-inset-right));
   }
+}
+@media (max-width: 475px) {
+  .painted-hud--tutorial .hud-top { padding-top: 34px; }
+  .painted-hud .painted-timer { left: max(50%, 230px); }
 }
 
 .race-button {
@@ -201,8 +220,11 @@
   .game-dialog-frame .game-action-btn .btn-icon-svg { width: 26px; height: 26px; }
 }
 @media (max-height: 440px) {
-  .painted-counters { --counter-width: 115px; --counter-padding: 7px; }
-  .painted-hud .painted-counter { font-size: 16px; }
-  .painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) { flex-basis: 24px; width: 24px; height: 24px; }
+  .painted-counters { --counter-inset: max(11px, calc(env(safe-area-inset-left) + 6px)); --counter-icon-size: 23px; }
+  .painted-counter-panel { padding-right: 25px; column-gap: 7px; }
+  .painted-hud .painted-counter { min-height: 25px; gap: 5px; font-size: 16px; }
+  .painted-hud .painted-coin-counter { min-width: 48px; }
+  .painted-hud .painted-distance-counter { font-size: 20px; }
+  .painted-hud .painted-counter.friday-position { min-height: 21px; }
 }
 @media (prefers-reduced-motion: reduce) { .race-button { transition: none; } }

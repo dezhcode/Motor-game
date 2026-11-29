@@ -43,11 +43,17 @@ export interface DynamicPropSnapshot {
   height: number;
 }
 
+export interface ObstacleBreak extends DynamicPropSnapshot {
+  strength: number;
+  direction: -1 | 1;
+}
+
 export interface PhysicsSnapshot {
   chassis: BodyPose;
   rearWheel: BodyPose;
   frontWheel: BodyPose;
   dynamicProps: DynamicPropSnapshot[];
+  brokenProps: ObstacleBreak[];
   chassisVelX: number;
   chassisVelY: number;
   chassisAngularVelocity: number;
@@ -104,17 +110,15 @@ export class PhysicsWorld {
   private wasAirborne = false;
   private preLandingVy = 0;
   private pendingLandingStrength = 0;
-  private pendingObstacleStrength = 0;
-  private pendingObstacleKind?: DynamicObstacleDef['kind'];
   private throttleSeconds = 0;
   private sandBreakaway = 0;
 
-  private propBodies: Array<{
+  private readonly propBodies = new Map<Body, {
     def: DynamicObstacleDef;
-    body: Body;
     prevPose: BodyPose;
     currPose: BodyPose;
-  }> = [];
+  }>();
+  private readonly propBreaks = new Map<Body, ObstacleBreak>();
 
   private upsideDownTimer = 0;
   private crashedReason: CrashReason | null = null;
@@ -142,11 +146,10 @@ export class PhysicsWorld {
     this.wasAirborne = false;
     this.preLandingVy = 0;
     this.pendingLandingStrength = 0;
-    this.pendingObstacleStrength = 0;
-    this.pendingObstacleKind = undefined;
     this.throttleSeconds = 0;
     this.sandBreakaway = 0;
-    this.propBodies = [];
+    this.propBodies.clear();
+    this.propBreaks.clear();
     this.upsideDownTimer = 0;
     this.crashedReason = null;
     this.finished = false;
@@ -214,9 +217,8 @@ export class PhysicsWorld {
         userData: 'dynamic-prop',
       });
       const pose = { x: body.getPosition().x, y: body.getPosition().y, angle: body.getAngle() };
-      this.propBodies.push({
+      this.propBodies.set(body, {
         def: prop,
-        body,
         prevPose: { ...pose },
         currPose: { ...pose },
       });
@@ -402,6 +404,31 @@ export class PhysicsWorld {
     const roadGrip = Math.sqrt(ROAD_FRICTION * this.cfg.wheels.friction);
     this.world.on('pre-solve', (contact) => {
       const { ta, tb } = classifyPair(contact);
+      if (ta === 'dynamic-prop' || tb === 'dynamic-prop') {
+        const a = contact.getFixtureA().getBody();
+        const b = contact.getFixtureB().getBody();
+        const prop = ta === 'dynamic-prop' ? a : b;
+        const vehicle = ta === 'dynamic-prop' ? b : a;
+        if (vehicle === this.chassis || vehicle === this.rearWheel || vehicle === this.frontWheel) {
+          // Suppress the impulse before the solver can wedge the prop against the tire.
+          contact.setEnabled(false);
+          if (!this.propBreaks.has(prop)) {
+            const def = this.propBodies.get(prop)!.def;
+            const position = prop.getPosition();
+            const propVelocity = prop.getLinearVelocity();
+            const vehicleVelocity = vehicle.getLinearVelocity();
+            const dx = vehicleVelocity.x - propVelocity.x;
+            const dy = vehicleVelocity.y - propVelocity.y;
+            const direction = (dx || position.x - this.chassis.getPosition().x) < 0 ? -1 : 1;
+            this.propBreaks.set(prop, {
+              id: def.id, kind: def.kind, width: def.width, height: def.height,
+              x: position.x, y: position.y, angle: prop.getAngle(),
+              direction, strength: Math.max(.25, Math.min(1, Math.hypot(dx, dy) / 12)),
+            });
+          }
+        }
+        return;
+      }
       const other = ta === 'ground' ? tb : tb === 'ground' ? ta : null;
       if (other !== 'rear-wheel' && other !== 'front-wheel') return;
       const rear = other === 'rear-wheel';
@@ -425,21 +452,6 @@ export class PhysicsWorld {
           (tb === 'hazard-saw' && (ta === 'chassis-body' || ta === 'rear-wheel' || ta === 'front-wheel' || ta === 'rider-head'))) {
         if (!this.crashedReason && !this.finished) {
           this.crashedReason = 'hazard_impact';
-        }
-        return;
-      }
-
-      if ((ta === 'dynamic-prop' && (tb === 'chassis-body' || tb === 'rear-wheel' || tb === 'front-wheel')) ||
-          (tb === 'dynamic-prop' && (ta === 'chassis-body' || ta === 'rear-wheel' || ta === 'front-wheel'))) {
-        const speed = Math.hypot(this.chassis.getLinearVelocity().x, this.chassis.getLinearVelocity().y);
-        if (speed > 2.0) {
-          const strength = Math.min(1, speed / 12);
-          if (strength > this.pendingObstacleStrength) {
-            const fixture = ta === 'dynamic-prop' ? contact.getFixtureA() : contact.getFixtureB();
-            const kind = fixture.getBody().getUserData();
-            this.pendingObstacleKind = kind === 'crate' || kind === 'barrel' || kind === 'cone' ? kind : undefined;
-            this.pendingObstacleStrength = strength;
-          }
         }
         return;
       }
@@ -493,9 +505,9 @@ export class PhysicsWorld {
     this.currChassis = { x: cPos.x, y: cPos.y, angle: this.chassis.getAngle() };
     this.currRear = { x: rPos.x, y: rPos.y, angle: this.rearWheel.getAngle() };
     this.currFront = { x: fPos.x, y: fPos.y, angle: this.frontWheel.getAngle() };
-    for (const p of this.propBodies) {
-      const bp = p.body.getPosition();
-      p.currPose = { x: bp.x, y: bp.y, angle: p.body.getAngle() };
+    for (const [body, p] of this.propBodies) {
+      const bp = body.getPosition();
+      p.currPose = { x: bp.x, y: bp.y, angle: body.getAngle() };
       if (syncPrev) {
         p.prevPose = { ...p.currPose };
       }
@@ -512,18 +524,27 @@ export class PhysicsWorld {
     const clampedDt = Math.min(Math.max(0, frameDt), this.cfg.world.maxFrameDt);
     this.accumulator += clampedDt;
     const fixedDt = this.cfg.world.fixedDt;
+    const brokenProps: ObstacleBreak[] = [];
+    let strongestBreak: ObstacleBreak | undefined;
 
     while (this.accumulator >= fixedDt) {
       this.prevChassis = { ...this.currChassis };
       this.prevRear = { ...this.currRear };
       this.prevFront = { ...this.currFront };
-      for (const p of this.propBodies) {
+      for (const p of this.propBodies.values()) {
         p.prevPose = { ...p.currPose };
       }
 
       this.applyControls(controls, allowControl, fixedDt);
       this.applySuspensionBumpStops();
       this.world.step(fixedDt, this.cfg.world.velocityIterations, this.cfg.world.positionIterations);
+      for (const [body, hit] of this.propBreaks) {
+        this.world.destroyBody(body);
+        this.propBodies.delete(body);
+        brokenProps.push(hit);
+        if (!strongestBreak || hit.strength > strongestBreak.strength) strongestBreak = hit;
+      }
+      this.propBreaks.clear();
       this.evaluateState(fixedDt);
       this.capturePoses(false);
       this.accumulator -= fixedDt;
@@ -534,7 +555,7 @@ export class PhysicsWorld {
     const rearPose = lerpPose(this.prevRear, this.currRear, alpha);
     const frontPose = lerpPose(this.prevFront, this.currFront, alpha);
 
-    const dynamicProps: DynamicPropSnapshot[] = this.propBodies.map((p) => {
+    const dynamicProps = Array.from(this.propBodies.values(), p => {
       const pose = lerpPose(p.prevPose, p.currPose, alpha);
       return {
         id: p.def.id,
@@ -550,10 +571,6 @@ export class PhysicsWorld {
     const vel = this.chassis.getLinearVelocity();
     const landing = this.pendingLandingStrength;
     this.pendingLandingStrength = 0;
-    const obstacleHit = this.pendingObstacleStrength;
-    const obstacleKind = this.pendingObstacleKind;
-    this.pendingObstacleStrength = 0;
-    this.pendingObstacleKind = undefined;
 
     const rearCompression = this.rearJoint instanceof WheelJoint ? this.rearJoint.getJointTranslation() : 0;
     const frontCompression = this.frontJoint.getJointTranslation();
@@ -572,6 +589,7 @@ export class PhysicsWorld {
       rearWheel: rearPose,
       frontWheel: frontPose,
       dynamicProps,
+      brokenProps,
       chassisVelX: vel.x,
       chassisVelY: vel.y,
       chassisAngularVelocity: this.chassis.getAngularVelocity(),
@@ -580,8 +598,8 @@ export class PhysicsWorld {
       rearSlipMps,
       chassisGrounded: this.chassisGroundContacts > 0,
       justLandedStrength: landing,
-      justHitObstacleStrength: obstacleHit,
-      justHitObstacleKind: obstacleKind,
+      justHitObstacleStrength: strongestBreak?.strength ?? 0,
+      justHitObstacleKind: strongestBreak?.kind,
       crashedReason: this.crashedReason,
       finished: this.finished,
       progressRatio,

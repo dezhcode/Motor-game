@@ -617,13 +617,8 @@ export class GameEngine {
       if (snap.justHitObstacleStrength > 0) {
         this.haptics.onObstacleHit(snap.justHitObstacleStrength);
         this.audio.playObstacleCollision(snap.justHitObstacleStrength, snap.justHitObstacleKind);
-        this.dust.emitObstacleBurst(
-          snap.frontWheel.x + 0.35,
-          frontContactY,
-          snap.chassisVelX,
-          snap.justHitObstacleStrength
-        );
       }
+      for (const hit of snap.brokenProps) this.dust.emitObstacleBreak(hit);
 
       const { throttleActive, brakeActive, leanDir } = resolveEffectiveControls(controls);
       const carvingOnSand = ((rearOnSand || frontOnSand) && leanDir !== 0)
