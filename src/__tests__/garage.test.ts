@@ -2,6 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import {
   buyVehicle,
   creditRideCoins,
+  finishBridgeRace,
   GARAGE_KEY,
   loadGarage,
   selectVehicle,
@@ -97,6 +98,21 @@ describe("Garage economy", () => {
     expect(selectVehicle("jeep").selected).toBe("jeep");
     expect(creditRideCoins(-20).coins).toBe(20);
     expect(creditRideCoins(1.5).coins).toBe(20);
+  });
+  it("pays each bridge objective once and retains claims across subsequent races", () => {
+    creditRideCoins(10);
+    const first = finishBridgeRace(2, 73_000, true);
+    expect(first.goals.map(goal => goal.earned)).toEqual([0, 25, 30]);
+    expect(first.progress.coins).toBe(65);
+    expect(loadGarage().bridgeGoals).toEqual(["landing", "time"]);
+
+    const second = finishBridgeRace(1, 75_000, false);
+    expect(second.goals.map(goal => goal.earned)).toEqual([35, 0, 0]);
+    expect(second.goals.map(goal => goal.achieved)).toEqual([true, false, false]);
+    expect(second.progress.coins).toBe(100);
+    expect(finishBridgeRace(1, 70_000, true).goals.every(goal =>
+      goal.previouslyClaimed && goal.earned === 0)).toBe(true);
+    expect(loadGarage().coins).toBe(100);
   });
   it("keeps motorcycle and jeep time records independent and preserves the legacy bike record", () => {
     saveBestTimeIfFaster(25000);

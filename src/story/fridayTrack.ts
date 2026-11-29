@@ -24,6 +24,7 @@ export const FRIDAY_TRACK: TrackDefinition = {
   paintedFinish: true,
   checkpointPoleXs: [-1.8, 65],
   fuelRangeM: 100,
+  softSandRanges: [[39, 71], [96, 117], [146, 158]],
   airborneCoins: [
     { x: 135.6, height: 2.1 }, { x: 136.8, height: 2.35 },
     { x: 138, height: 2.32 }, { x: 139.2, height: 2.12 },

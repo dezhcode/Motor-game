@@ -1,8 +1,9 @@
 import type { ControlState } from '../input/InputManager';
 import { PhysicsWorld, type PhysicsSnapshot } from '../physics/PhysicsWorld';
 import { vehiclePhysics } from '../vehicles/vehicleCatalog';
-import type { TrackDefinition } from '../track/desertTrackData';
+import { sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
 import { FRIDAY_TRACK } from './fridayTrack';
+import { BRIDGE_JUMP } from './bridgeTrack';
 
 const coast: ControlState = {
   throttle: false, brake: false, leanLeft: false, leanRight: false, anyActive: false,
@@ -20,7 +21,7 @@ export class FridayRival {
 
   constructor(private readonly track: TrackDefinition = FRIDAY_TRACK) {
     const sport = vehiclePhysics('sport');
-    const pace = track.bridgeRavine ? 1.055 : 1;
+    const pace = track.bridgeRavine ? 1.04 : 1;
     this.world = new PhysicsWorld(track, {
       ...sport,
       drive: {
@@ -48,6 +49,22 @@ export class FridayRival {
     if (!this.heldAtCrest && snap.chassis.x >= (bridge ? bridge.startX - 6 : 128)) {
       this.heldAtCrest = true;
       this.releaseUntil = this.elapsed + (bridge ? .84 : .62);
+    }
+    if (bridge && this.elapsed > .42) {
+      const x = snap.chassis.x;
+      const slope = Math.atan2(sampleTrackHeight(this.track, x + .9) - sampleTrackHeight(this.track, x - .9), 1.8);
+      const pitchError = snap.chassis.angle - slope;
+      if (air) {
+        const throttle = pitchError < -.09;
+        const brake = pitchError > .11;
+        return { ...coast, throttle, brake, anyActive: throttle || brake };
+      }
+      const target = x >= bridge.startX - 9 && x < bridge.startX ? 9.6
+        : x >= BRIDGE_JUMP.takeoffX - 21 && x < BRIDGE_JUMP.takeoffX ? 8.6
+        : Infinity;
+      const brake = snap.chassisVelX > target + .65;
+      const throttle = this.elapsed >= this.releaseUntil && snap.chassisVelX < target;
+      return { ...coast, throttle, brake, anyActive: throttle || brake };
     }
     const throttle = this.elapsed > .42 && this.elapsed >= this.releaseUntil && (!air || snap.chassis.angle < .04);
     const brake = air && snap.chassis.angle > .18;

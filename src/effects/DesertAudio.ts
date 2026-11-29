@@ -200,6 +200,7 @@ export class DesertAudio {
   private skidding = false;
   private nearCrash = false;
   private lastSkidCue = -10;
+  private lastWoodRoll = -10;
   private lastRideVoice = -10;
   private lowFuelAlert = false;
   private nextFuelTick = 0;
@@ -528,7 +529,7 @@ export class DesertAudio {
     this.pause();
     this.readiedEngine = false;
     this.brakingOnSand = this.skidding = this.nearCrash = false;
-    this.lastSkidCue = this.lastRideVoice = -10;
+    this.lastSkidCue = this.lastRideVoice = this.lastWoodRoll = -10;
     this.lowFuelAlert = false;
     this.nextFuelTick = 0;
     this.engineState = createInitialEngineAudioState();
@@ -594,7 +595,7 @@ export class DesertAudio {
     frontGrounded = true,
     verticalVelY = 0,
     carvingOnSand = false,
-    surface?: { onSand: boolean; rearSlip: number; tilted: boolean }
+    surface?: { onSand: boolean; looseSand?: boolean; onWood?: boolean; rearSlip: number; tilted: boolean }
   ): EngineUpdateFeedback {
     const wasThrottling = this.engineState.wasThrottling;
     const mix = stepEngineAudioMix(
@@ -631,6 +632,9 @@ export class DesertAudio {
       this.samples?.stop('ignition');
     }
     const speed = Math.abs(speedMetersPerSec);
+    if (surface?.onWood && speed > 2 && now - this.lastWoodRoll > Math.max(.19, 1.65 / speed)) {
+      if (this.samples?.play('wood', .14)) this.lastWoodRoll = now;
+    }
     const braking = brake && speedMetersPerSec > 1.6 && !!surface?.onSand;
     const skid = !!surface?.onSand && speed > 2 && Math.abs(surface.rearSlip) > (brake ? .85 : 1.15);
     if (braking && !this.brakingOnSand) this.samples?.play('brake', .49);
@@ -673,7 +677,7 @@ export class DesertAudio {
     }
 
     const sandGain = this.useMotorcycleSamples && !braking && !skid ? 0 : mix.sandGain;
-    this.sandGain?.gain.setTargetAtTime(sandGain, now, 0.04);
+    this.sandGain?.gain.setTargetAtTime(sandGain * (surface?.onWood ? 0 : surface?.looseSand ? 1.15 : .68), now, 0.04);
     this.sandFilter?.frequency.setTargetAtTime(mix.sandFilterHz, now, 0.05);
 
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.06);

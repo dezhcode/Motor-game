@@ -1,3 +1,4 @@
+import { BRIDGE_GOALS, BRIDGE_TIME_TARGET_MS, type BridgeGoalId, type BridgeGoalResult } from '../story/bridgeGoals';
 import {
   normalizeUpgradeLevels,
   MAX_UPGRADE_LEVEL,
@@ -26,6 +27,7 @@ export interface GarageProgress {
   selected: VehicleId;
   upgrades?: Partial<Record<VehicleId, UpgradeLevels>>;
   friday?: { scene: number; place?: FridayPlace };
+  bridgeGoals?: BridgeGoalId[];
 }
 export const GARAGE_KEY = "kavirsavar_garage_v1";
 const fresh = (): GarageProgress => ({
@@ -52,6 +54,8 @@ export function validateGarage(value: unknown): GarageProgress {
   const scene = place
     ? Math.max(FRIDAY_RECAP, Math.min(FRIDAY_COMPLETE, savedScene))
     : Math.max(0, Math.min(FRIDAY_START_LINE, savedScene));
+  const bridgeGoals = BRIDGE_GOALS.filter(goal => Array.isArray(raw.bridgeGoals) && raw.bridgeGoals.includes(goal.id))
+    .map(goal => goal.id);
   return {
     version: 1,
     coins:
@@ -59,6 +63,7 @@ export function validateGarage(value: unknown): GarageProgress {
         ? Math.min(raw.coins!, 1_000_000_000)
         : 0,
     owned,
+    ...(bridgeGoals.length ? { bridgeGoals } : {}),
     ...(scene || place ? { friday: { scene, ...(place ? { place } : {}) } } : {}),
     ...(raw.upgrades && typeof raw.upgrades === "object"
       ? {
@@ -130,6 +135,26 @@ export function finishFirstFridayRace(place: FridayPlace): GarageProgress {
     friday: { scene: FRIDAY_RECAP, place },
   });
 }
+export function finishBridgeRace(place: FridayPlace, elapsedMs: number, cleanLanding: boolean): {
+  progress: GarageProgress; goals: BridgeGoalResult[];
+} {
+  const state = loadGarage();
+  const achieved = { win: place === 1, landing: cleanLanding, time: Number.isFinite(elapsedMs) &&
+    elapsedMs > 0 && elapsedMs <= BRIDGE_TIME_TARGET_MS };
+  const goals = BRIDGE_GOALS.map(goal => {
+    const previouslyClaimed = Boolean(state.bridgeGoals?.includes(goal.id));
+    return { id: goal.id, achieved: achieved[goal.id], previouslyClaimed,
+      earned: achieved[goal.id] && !previouslyClaimed ? goal.coins : 0 };
+  });
+  const newlyEarned = goals.filter(goal => goal.earned > 0);
+  if (!newlyEarned.length) return { progress: state, goals };
+  return { progress: saveGarage({
+    ...state,
+    coins: Math.min(1_000_000_000, state.coins + newlyEarned.reduce((sum, goal) => sum + goal.earned, 0)),
+    bridgeGoals: [...state.bridgeGoals ?? [], ...newlyEarned.map(goal => goal.id)],
+  }), goals };
+}
+
 export function buyVehicle(id: VehicleId): {
   progress: GarageProgress;
   purchased: boolean;
@@ -159,6 +184,7 @@ function cloneGarage(state: GarageProgress): GarageProgress {
     ...state,
     owned: [...state.owned],
     ...(state.friday ? { friday: { ...state.friday } } : {}),
+    ...(state.bridgeGoals ? { bridgeGoals: [...state.bridgeGoals] } : {}),
     ...(state.upgrades
       ? {
           upgrades: Object.fromEntries(

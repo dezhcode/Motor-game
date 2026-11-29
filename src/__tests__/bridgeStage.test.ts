@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { loadBestTimeMs, saveBestTimeIfFaster } from '../storage/bestTimeStorage';
 import { BRIDGE_DIALOGUE, BRIDGE_PANELS } from '../story/bridgeDialogue';
-import { BRIDGE_TRACK } from '../story/bridgeTrack';
+import { BRIDGE_TIME_TARGET_MS } from '../story/bridgeGoals';
+import { BRIDGE_JUMP, BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FridayRival } from '../story/fridayRival';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { isWoodenRoad, sampleTrackHeight } from '../track/desertTrackData';
@@ -56,6 +57,52 @@ describe('wooden bridge stage', () => {
     expect(pickups.pickups.filter(pickup => pickup.kind === 'fuel').every(pickup => pickup.collected)).toBe(true);
     expect(playerFinish - rahaFinish).toBeGreaterThan(.8);
     expect(playerFinish - rahaFinish).toBeLessThan(6);
+  });
+
+  it('rewards a controlled landing after the mountain and lets the upgraded starter beat Raha', () => {
+    const run = (engine: number, adjustPitch: boolean) => {
+      const player = new PhysicsWorld(BRIDGE_TRACK, vehiclePhysics('motorcycle', {
+        engine, suspension: 1, tires: 1, fuel: 1,
+      }));
+      const pickups = new RideCollectibles(BRIDGE_TRACK);
+      const rival = new FridayRival(BRIDGE_TRACK);
+      const gas = { throttle: true, brake: false, leanLeft: false, leanRight: false, anyActive: true };
+      let snap = player.step(0, gas, false);
+      let landing;
+      let landingSpeed = 0;
+      for (let frame = 1; frame <= 60 * 100; frame++) {
+        const x = snap.chassis.x;
+        const ridingJump = adjustPitch && x >= BRIDGE_JUMP.takeoffX - 19 && x < BRIDGE_JUMP.landingEndX + 2;
+        const grounded = snap.frontGrounded || snap.rearGrounded;
+        const projectedPitch = snap.chassis.angle + snap.chassisAngularVelocity * .30;
+        const brake = ridingJump && (grounded
+          ? x < BRIDGE_JUMP.takeoffX - 2 && snap.chassisVelX > 11.6
+          : projectedPitch > -.12);
+        const throttle = pickups.fuel > 0 && (!ridingJump || (grounded
+          ? snap.chassisVelX < 11 : projectedPitch < -.24));
+        snap = player.step(1 / 60, { ...gas, throttle, brake, anyActive: throttle || brake }, true);
+        pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, throttle, true);
+        const contact = snap.motorcycleLanding;
+        if (contact && contact.x >= BRIDGE_JUMP.landingStartX && contact.x <= BRIDGE_JUMP.landingEndX) {
+          landing = contact.quality;
+          landingSpeed = snap.chassisVelX;
+        }
+        rival.step(1 / 60, true);
+        if (snap.finished || snap.crashedReason) {
+          return { landing, landingSpeed, time: frame * 1000 / 60,
+            finished: snap.finished, ahead: !rival.pose.finished };
+        }
+      }
+      throw new Error('Bridge course timed out');
+    };
+
+    const fullThrottle = run(1, false);
+    expect(fullThrottle).toMatchObject({ finished: true, landing: 'rough' });
+    const controlled = run(1, true);
+    expect(controlled).toMatchObject({ finished: true, landing: 'clean' });
+    expect(controlled.landingSpeed).toBeGreaterThan(fullThrottle.landingSpeed + 1);
+    expect(controlled.time).toBeLessThan(BRIDGE_TIME_TARGET_MS);
+    expect(run(2, true)).toMatchObject({ finished: true, landing: 'clean', ahead: true });
   });
 
   it('rotates roadside rocks with the incline and embeds both edges in the shoulder', () => {

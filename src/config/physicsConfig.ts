@@ -53,6 +53,7 @@ export interface PhysicsConfig {
     brakeTorque: number;
     coastDragTorque: number;
     speedGovernorMps?: number;
+    progressivePedals?: boolean;
   };
   balance: {
     groundLeanTorque: number;
@@ -150,5 +151,5 @@ export const FIRST_STAGE_PHYSICS_CONFIG: PhysicsConfig = {
     maxCompression: 0.22,
     maxExtension: 0.15,
   },
-  drive: { ...PHYSICS_CONFIG.drive, maxMotorTorque: 92, targetWheelOmega: 31, speedGovernorMps: 11.5 },
+  drive: { ...PHYSICS_CONFIG.drive, maxMotorTorque: 92, targetWheelOmega: 31, speedGovernorMps: 11.5, progressivePedals: true },
 };

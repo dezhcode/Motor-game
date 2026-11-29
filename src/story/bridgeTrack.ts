@@ -1,7 +1,8 @@
-import { smoothSegment, type TrackDefinition, type TrackPoint } from '../track/desertTrackData';
+import { kickerSegment, smoothSegment, type TrackDefinition, type TrackPoint } from '../track/desertTrackData';
 
 const bridge = { startX: 92, endX: 120, bedY: -2.4 };
 const finishX = 784;
+export const BRIDGE_JUMP = { takeoffX: 464, landingStartX: 466, landingEndX: 478 } as const;
 const nodes: TrackPoint[] = [
   // Village exit and the dip Raha pointed out.
   { x: -12, y: 5 }, { x: -4, y: 0 }, { x: 18, y: 0 },
@@ -17,8 +18,9 @@ const nodes: TrackPoint[] = [
   { x: 315, y: 10.1 }, { x: 327, y: 10.9 }, { x: 341, y: 10.4 },
   { x: 365, y: 17.3 }, { x: 377, y: 18.2 }, { x: 389, y: 18.2 },
   // Descend from the ridge into the gravel basin.
-  { x: 411, y: 12.1 }, { x: 423, y: 12.7 }, { x: 446, y: 6.2 },
-  { x: 459, y: 6.7 }, { x: 475, y: 3.7 }, { x: 485, y: 3.7 },
+  { x: 411, y: 12.1 }, { x: 423, y: 12.7 }, { x: 446, y: 5.4 },
+  { x: 453, y: 4.7 }, { x: BRIDGE_JUMP.takeoffX, y: 6.5 },
+  { x: 469, y: 5.05 }, { x: 478, y: 3.7 }, { x: 485, y: 3.7 },
   { x: 504, y: 1.05 }, { x: 517, y: 2.1 }, { x: 531, y: .4 },
   { x: 546, y: 2.7 }, { x: 560, y: 1.3 }, { x: 580, y: 1.3 },
   // A chain of wind-shaped hills, then a straight approach to the finish village.
@@ -30,8 +32,12 @@ const nodes: TrackPoint[] = [
 
 export const BRIDGE_TRACK: TrackDefinition = {
   points: [
-    ...nodes.slice(0, -1).flatMap((node, index) =>
-      smoothSegment(node, nodes[index + 1], node.x === bridge.startX ? 3.5 : 1.15)),
+    ...nodes.slice(0, -1).flatMap((node, index) => {
+      const next = nodes[index + 1];
+      return next.x === BRIDGE_JUMP.takeoffX
+        ? kickerSegment(node.x, node.y, next.x, next.y, .65)
+        : smoothSegment(node, next, node.x === bridge.startX ? 3.5 : 1.15);
+    }),
     nodes[nodes.length - 1],
   ],
   startX: 4, startY: .72, finishX, minX: -12, maxX: 829,
@@ -39,6 +45,7 @@ export const BRIDGE_TRACK: TrackDefinition = {
   paintedFinish: true,
   checkpointPoleXs: [-1.8, 74, 300, 475, 650, 760],
   fuelRangeM: 100,
+  softSandRanges: [[153, 223], [501, 559], [646, 684]],
   // Last coin to first coin of the next group is at least 150 m.
   coinGroupStarts: [29, 195, 353, 522, 688],
   roadFeatures: [
@@ -48,6 +55,8 @@ export const BRIDGE_TRACK: TrackDefinition = {
     { kind: 'sign', startX: 183, endX: 183, signKind: 'bumps' },
     { kind: 'sign', startX: 298, endX: 298, signKind: 'slope' },
     { kind: 'sign', startX: 390, endX: 390, signKind: 'slope' },
+    { kind: 'sign', startX: 445, endX: 445, signKind: 'jump' },
+    { kind: 'sign', startX: 501, endX: 501, signKind: 'bumps' },
     { kind: 'sign', startX: 586, endX: 586, signKind: 'bumps' },
     { kind: 'sign', startX: 749, endX: 749, signKind: 'finish' },
   ],
@@ -55,8 +64,13 @@ export const BRIDGE_TRACK: TrackDefinition = {
     { id: 'throttle', startX: 3, endX: 16, labelFa: 'رها کنارته، از جادهٔ آبادی بزن بیرون' },
     { id: 'balance', startX: 76, endX: 92, labelFa: 'ورودی پل افت داره، گاز رو کمی رها کن' },
     { id: 'jump1', startX: 92, endX: 120, labelFa: 'روی پل قوطی بنزین رو بردار' },
-    { id: 'balance', startX: 304, endX: 322, labelFa: 'سربالایی دامنه شروع شد' },
+    { id: 'balance', startX: 151, endX: 180, labelFa: 'شن نرمه، گاز رو آروم نگه دار' },
+    { id: 'balance', startX: 284, endX: 312, labelFa: 'برای سربالایی شتابت رو حفظ کن' },
     { id: 'jump2', startX: 389, endX: 411, labelFa: 'قبل از سرازیری گاز رو کم کن' },
+    { id: 'jump1', startX: 441, endX: 461, labelFa: 'با ترمز کوتاه سرعت رو برای پرش تنظیم کن' },
+    { id: 'jump2', startX: 461, endX: 475, labelFa: 'ترمز نوک موتور رو پایین میاره، گاز بالا' },
+    { id: 'balance', startX: 499, endX: 525, labelFa: 'چرخ عقب روی شن نرم می‌لغزه' },
     { id: 'balance', startX: 595, endX: 619, labelFa: 'روی تپه‌ها سرعت رو کنترل کن' },
+    { id: 'throttle', startX: 710, endX: 736, labelFa: 'خاک سفت شد؛ برای سبقت شتاب بگیر' },
   ],
 };

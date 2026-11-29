@@ -1,3 +1,4 @@
+import { BRIDGE_GOALS, type BridgeGoalResult } from '../story/bridgeGoals';
 import { SkinButton } from "./BitmapSurface";
 import { ControlCopy } from "./ControlContents";
 import React from "react";
@@ -241,9 +242,10 @@ export const FinishOverlay: React.FC<{
   bestTimeMs: number | null;
   isNewRecord: boolean;
   bridgePlace?: 1 | 2;
+  bridgeGoals?: readonly BridgeGoalResult[];
   onReplay: () => void;
   onExitToMenu?: () => void;
-}> = ({ elapsedMs, bestTimeMs, isNewRecord, bridgePlace, onReplay, onExitToMenu }) => {
+}> = ({ elapsedMs, bestTimeMs, isNewRecord, bridgePlace, bridgeGoals, onReplay, onExitToMenu }) => {
   const stars = elapsedMs <= (bridgePlace ? 78000 : 24000) ? 3 : elapsedMs <= (bridgePlace ? 100000 : 32000) ? 2 : 1;
   return (
     <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-label="پایان مسیر" aria-modal="true" dir="rtl">
@@ -273,6 +275,18 @@ export const FinishOverlay: React.FC<{
             <dd dir="ltr">{formatTimeEnglish(bestTimeMs ?? elapsedMs)}</dd>
           </div>
         </dl>
+        {bridgeGoals && (
+          <ul className="race-bridge-goals" aria-label="نتیجهٔ هدف‌های مرحله">
+            {BRIDGE_GOALS.map(goal => {
+              const result = bridgeGoals.find(entry => entry.id === goal.id);
+              const status = result?.earned ? `+${menuNumber.format(result.earned)} سکه`
+                : result?.achieved ? 'انجام شد' : 'انجام نشد';
+              return <li key={goal.id} className={result?.earned ? 'is-earned' : undefined}>
+                <span>{goal.label}</span><strong>{status}</strong>
+              </li>;
+            })}
+          </ul>
+        )}
         <div className="race-pause-actions race-finish-actions">
           <button type="button" className="race-button race-button-primary" onClick={onReplay} autoFocus>
             <RaceActionIcon kind="restart" /> دوباره بازی کن

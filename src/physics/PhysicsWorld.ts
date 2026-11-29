@@ -14,7 +14,7 @@ import {
 import { pedalPitchTorque } from './pedalPitch';
 import { PHYSICS_CONFIG, type PhysicsConfig } from '../config/physicsConfig';
 import type { ControlState } from '../input/InputManager';
-import { isWoodenRoad, sampleTrackHeight, type DynamicObstacleDef, type TrackDefinition } from '../track/desertTrackData';
+import { roadSurfaceAt, sampleTrackHeight, type DynamicObstacleDef, type TrackDefinition } from '../track/desertTrackData';
 import { terrainProfile } from '../track/trackProfile';
 
 const CAT_GROUND = 0x0001;
@@ -27,7 +27,7 @@ const ROAD_FRICTION = 0.95;
 const MOTORCYCLE_TERRAIN_DRIVE = {
   launchSeconds: .84,
   launchFadeSpeed: 6.5,
-  launchGripLoss: .74,
+  launchGripLoss: .77,
   launchSlipMps: 2.15,
   extraGradeGravity: .28,
   maxDescentBoostMps: 2.5,
@@ -56,6 +56,11 @@ export interface ObstacleBreak extends DynamicPropSnapshot {
   direction: -1 | 1;
 }
 
+export interface MotorcycleLanding {
+  x: number;
+  quality: 'clean' | 'rough';
+}
+
 export interface PhysicsSnapshot {
   chassis: BodyPose;
   rearWheel: BodyPose;
@@ -70,6 +75,7 @@ export interface PhysicsSnapshot {
   rearSlipMps: number;
   chassisGrounded: boolean;
   justLandedStrength: number;
+  motorcycleLanding?: MotorcycleLanding;
   justHitObstacleStrength: number;
   justHitObstacleKind?: DynamicObstacleDef['kind'];
   crashedReason: CrashReason | null;
@@ -117,6 +123,11 @@ export class PhysicsWorld {
 
   private wasAirborne = false;
   private preLandingVy = 0;
+  private airTime = 0;
+  private landingRecovery = 0;
+  private landingEvent?: MotorcycleLanding;
+  private throttlePressure = 0;
+  private brakePressure = 0;
   private pendingLandingStrength = 0;
   private throttleSeconds = 0;
   private sandBreakaway = 0;
@@ -153,6 +164,10 @@ export class PhysicsWorld {
     this.headGroundContacts = 0;
     this.wasAirborne = false;
     this.preLandingVy = 0;
+    this.airTime = 0;
+    this.landingRecovery = 0;
+    this.landingEvent = undefined;
+    this.throttlePressure = this.brakePressure = 0;
     this.pendingLandingStrength = 0;
     this.throttleSeconds = 0;
     this.sandBreakaway = 0;
@@ -409,7 +424,8 @@ export class PhysicsWorld {
     };
 
     // Firm wood retains full grip. Sand gives briefly under the powered rear tire.
-    const launchGripLoss = this.cfg.vehicleShape === 'jeep' ? .66 : MOTORCYCLE_TERRAIN_DRIVE.launchGripLoss;
+    const launchGripLoss = this.cfg.vehicleShape === 'jeep' ? .66
+      : this.cfg.drive.progressivePedals ? MOTORCYCLE_TERRAIN_DRIVE.launchGripLoss : .74;
     const roadGrip = Math.sqrt(ROAD_FRICTION * this.cfg.wheels.friction);
     this.world.on('pre-solve', (contact) => {
       const { ta, tb } = classifyPair(contact);
@@ -442,8 +458,10 @@ export class PhysicsWorld {
       if (other !== 'rear-wheel' && other !== 'front-wheel') return;
       const rear = other === 'rear-wheel';
       const wheel = rear ? this.rearWheel : this.frontWheel;
-      const grip = isWoodenRoad(this.track, wheel.getPosition().x)
-        ? 1 : .88 - (rear ? launchGripLoss * this.sandBreakaway : 0);
+      const surface = roadSurfaceAt(this.track, wheel.getPosition().x);
+      const gain = surface === 'wood' ? 1.04 : surface === 'dirt' ? .97 : .88;
+      const grip = gain - (rear ? launchGripLoss * this.sandBreakaway *
+        (surface === 'sand' ? 1 : surface === 'dirt' ? .42 : 0) : 0);
       contact.setFriction(roadGrip * grip);
     });
 
@@ -580,6 +598,8 @@ export class PhysicsWorld {
     const vel = this.chassis.getLinearVelocity();
     const landing = this.pendingLandingStrength;
     this.pendingLandingStrength = 0;
+    const motorcycleLanding = this.landingEvent;
+    this.landingEvent = undefined;
 
     const rearCompression = this.rearJoint instanceof WheelJoint ? this.rearJoint.getJointTranslation() : 0;
     const frontCompression = this.frontJoint.getJointTranslation();
@@ -607,6 +627,7 @@ export class PhysicsWorld {
       rearSlipMps,
       chassisGrounded: this.chassisGroundContacts > 0,
       justLandedStrength: landing,
+      motorcycleLanding,
       justHitObstacleStrength: strongestBreak?.strength ?? 0,
       justHitObstacleKind: strongestBreak?.kind,
       crashedReason: this.crashedReason,
@@ -703,13 +724,21 @@ export class PhysicsWorld {
     const launchSeconds = motorcycle ? tune.launchSeconds : .58;
     const launchSpeed = motorcycle ? tune.launchFadeSpeed : 5;
     const x = this.chassis.getPosition().x;
-    const slope = Math.atan2(sampleTrackHeight(this.track, x + .6) - sampleTrackHeight(this.track, x - .6), 1.2);
+    const slope = this.roadAngleAt(x);
     const grade = grounded && motorcycle ? Math.sin(slope) : 0;
+    const progressive = motorcycle && drive.progressivePedals;
+    const launchDelay = progressive ? .12 : 0;
     this.sandBreakaway = driving
-      ? Math.max(0, 1 - this.throttleSeconds / launchSeconds) * Math.max(0, 1 - Math.abs(vel.x) / launchSpeed)
+      ? Math.max(0, 1 - Math.max(0, this.throttleSeconds - launchDelay) / (launchSeconds - launchDelay))
+        * Math.max(0, 1 - Math.abs(vel.x) / launchSpeed)
       : 0;
     this.throttleSeconds = driving ? Math.min(launchSeconds, this.throttleSeconds + dt) : 0;
 
+    const braking = canDrive && controls.brake;
+    this.throttlePressure = driving ? Math.min(1, this.throttlePressure + dt / .25) : 0;
+    this.brakePressure = braking ? Math.min(1, this.brakePressure + dt / .29) : 0;
+    const throttlePower = progressive ? .30 + .70 * this.throttlePressure : 1;
+    const brakePower = progressive ? .19 + .81 * this.brakePressure : 1;
     if (!canDrive) {
       this.rearJoint.enableMotor(true);
       this.rearJoint.setMotorSpeed(0);
@@ -738,32 +767,33 @@ export class PhysicsWorld {
         // Active braking while moving forward
         this.rearJoint.enableMotor(true);
         this.rearJoint.setMotorSpeed(0);
-        this.rearJoint.setMaxMotorTorque(drive.brakeTorque);
+        this.rearJoint.setMaxMotorTorque(drive.brakeTorque * brakePower);
         this.frontJoint.enableMotor(true);
         this.frontJoint.setMotorSpeed(0);
-        this.frontJoint.setMaxMotorTorque(drive.brakeTorque * 0.72);
+        this.frontJoint.setMaxMotorTorque(drive.brakeTorque * 0.72 * brakePower);
       } else {
         // Gentle low-speed reverse to recover if needed
         this.rearJoint.enableMotor(true);
         this.rearJoint.setMotorSpeed(drive.targetWheelOmega * 0.25);
-        this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * 0.55);
+        this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * 0.55 * brakePower);
         this.frontJoint.enableMotor(false);
       }
     } else if (controls.throttle) {
       const rearGrounded = this.rearGroundContacts > 0;
-      const looseGround = rearGrounded && !isWoodenRoad(this.track, this.rearWheel.getPosition().x);
+      const surface = roadSurfaceAt(this.track, this.rearWheel.getPosition().x);
+      const looseGround = rearGrounded && surface !== 'wood';
       const rollingSpeed = rearGrounded ? this.rearRollingSpeed() : 0;
       // The rear wheel can overrun the engine on a descent without the motor braking it.
       const overrunning = rearGrounded && descent > .035 &&
         rollingSpeed > drive.targetWheelOmega * this.cfg.wheels.radius + .08;
       this.rearJoint.enableMotor(!overrunning);
-      const launchSlip = motorcycle ? tune.launchSlipMps : 1.05;
+      const launchSlip = (motorcycle ? tune.launchSlipMps : 1.05) * (surface === 'dirt' ? .48 : 1);
       const looseTarget = looseGround
         ? (Math.max(0, rollingSpeed) + .65 + launchSlip * this.sandBreakaway) / this.cfg.wheels.radius
           + this.chassis.getAngularVelocity()
         : drive.targetWheelOmega;
       this.rearJoint.setMotorSpeed(-Math.max(0, Math.min(drive.targetWheelOmega, looseTarget)));
-      this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque);
+      this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * throttlePower);
       this.frontJoint.enableMotor(false);
     } else {
       this.rearJoint.enableMotor(true);
@@ -785,9 +815,14 @@ export class PhysicsWorld {
         this.chassis.applyTorque(-leanStrength, true);
       }
     } else {
-      const torque = pedalPitchTorque(controls.throttle, controls.brake, grounded, this.chassis.getAngle(), slope, omega, this.chassis.getInertia());
+      const torque = pedalPitchTorque(controls.throttle, controls.brake, grounded, this.chassis.getAngle(),
+        slope, omega, this.chassis.getInertia(), controls.brake ? brakePower : throttlePower);
       this.chassis.applyTorque(torque, true);
     }
+  }
+
+  private roadAngleAt(x: number): number {
+    return Math.atan2(sampleTrackHeight(this.track, x + .6) - sampleTrackHeight(this.track, x - .6), 1.2);
   }
 
   private evaluateState(dt: number): void {
@@ -797,6 +832,7 @@ export class PhysicsWorld {
     const anyWheelGrounded = this.rearGroundContacts > 0 || this.frontGroundContacts > 0;
     if (!anyWheelGrounded) {
       this.wasAirborne = true;
+      this.airTime += dt;
       if (vel.y < this.preLandingVy) {
         this.preLandingVy = vel.y;
       }
@@ -805,8 +841,31 @@ export class PhysicsWorld {
       if (impactVy > 2.4) {
         this.pendingLandingStrength = Math.max(this.pendingLandingStrength, impactVy);
       }
+      if (this.cfg.vehicleShape !== 'jeep' && !this.crashedReason && !this.finished &&
+        this.airTime >= .12 && impactVy >= .8 && vel.x > 2.5) {
+        const roadAngle = this.roadAngleAt(pos.x);
+        const error = Math.abs(normalizeAngle(this.chassis.getAngle() - roadAngle));
+        const normalImpact = impactVy * Math.cos(roadAngle) + vel.x * Math.sin(roadAngle);
+        const clean = error <= .28 && normalImpact < 8;
+        this.landingEvent = { x: pos.x, quality: clean ? 'clean' : 'rough' };
+        if (!clean && error < .86 && this.headGroundContacts === 0) {
+          const retained = .92 - Math.min(.12, Math.max(0, error - .28) * .22);
+          for (const body of [this.chassis, this.rearWheel, this.frontWheel]) {
+            const speed = body.getLinearVelocity();
+            body.setLinearVelocity(Vec2(speed.x * retained, speed.y));
+          }
+          this.landingRecovery = .19;
+        }
+      }
       this.wasAirborne = false;
+      this.airTime = 0;
       this.preLandingVy = 0;
+    }
+    if (this.landingRecovery > 0) {
+      this.landingRecovery = Math.max(0, this.landingRecovery - dt);
+      if (anyWheelGrounded) {
+        this.chassis.setAngularVelocity(this.chassis.getAngularVelocity() * Math.exp(-4 * dt));
+      }
     }
 
     if (this.crashedReason || this.finished) return;

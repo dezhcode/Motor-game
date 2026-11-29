@@ -430,6 +430,7 @@ export const App: React.FC = () => {
           bestTimeMs={hud.bestTimeMs}
           isNewRecord={hud.isNewRecord}
           bridgePlace={hud.mode === 'bridge' ? hud.racePlace : undefined}
+          bridgeGoals={hud.mode === 'bridge' ? hud.bridgeGoals : undefined}
           onReplay={handleRestart}
           onExitToMenu={() => { setMenuScreen(hud.mode === 'bridge' ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
         />

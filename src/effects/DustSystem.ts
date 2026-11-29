@@ -46,6 +46,7 @@ export interface RollingDustParams {
   rearOnSand: boolean;
   frontOnSand: boolean;
   rearSlipMps: number;
+  looseSand?: boolean;
   rearX: number;
   rearY: number;
   frontX: number;
@@ -235,6 +236,7 @@ export class DustSystem {
       rearOnSand,
       frontOnSand,
       rearSlipMps,
+      looseSand,
       rearX,
       rearY,
       frontX,
@@ -270,10 +272,10 @@ export class DustSystem {
     const wheelspin = throttle && rearSlipMps > .22;
     if (wheelspin) {
       const slip = Math.min(rearSlipMps, 2);
-      this.emitWheelDust(rearX, rearY, 1, slip > .85 ? 4 : 2, true, 1.25 + slip * .34);
+      this.emitWheelDust(rearX, rearY, 1, slip > .85 ? 4 : 2, true, (looseSand ? 1.40 : 1.04) + slip * .34);
       this.spawnCooldown = .047;
     } else if (Math.abs(speedX) > 1.25) {
-      this.emitWheelDust(rearX, rearY, speedX);
+      this.emitWheelDust(rearX, rearY, speedX, 1, false, looseSand ? 1.28 : .65);
       this.spawnCooldown = .09;
     }
   }

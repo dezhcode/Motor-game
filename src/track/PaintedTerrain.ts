@@ -89,6 +89,24 @@ function makeRoadTile(texture: Texture): Tile {
   return { canvas, height: SURFACE_HEIGHT, resolution };
 }
 
+function tintRoad(road: Tile, color: string, loose: boolean): Tile {
+  const canvas = makeCanvas(road.canvas.width, road.canvas.height);
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(road.canvas, 0, 0);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (loose) {
+    for (let i = 0; i < 198; i++) {
+      const x = (i * 137 + 43) % canvas.width;
+      const y = (ROAD_FAR_EDGE - 14 + (i * 17 % 36)) * road.resolution;
+      ctx.fillStyle = i % 4 ? 'rgba(255,224,155,.45)' : 'rgba(132,83,40,.25)';
+      ctx.fillRect(x, y, 2 + i % 6, 1 + i % 2);
+    }
+  }
+  return { ...road, canvas };
+}
+
 function paintBand(
   ctx: CanvasRenderingContext2D,
   path: Point[],
@@ -159,7 +177,9 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
   const root = new Container({ label: 'terrain:chunks' });
   const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
   const profile = terrainProfile(track);
-  const road = makeRoadTile(art.roadDepth);
+  const paintedRoad = makeRoadTile(art.roadDepth);
+  const sand = track.softSandRanges?.length ? tintRoad(paintedRoad, 'rgba(255,217,142,.40)', true) : null;
+  const road = sand ? tintRoad(paintedRoad, 'rgba(109,69,38,.13)', false) : paintedRoad;
   const deck = mirroredStrip(art.woodenDeck, 392, SURFACE_HEIGHT, SURFACE_RESOLUTION);
   const earth = mirroredStrip(art.earthStrata, 610, DETAIL_DEPTH, 1);
   const earthCtx = earth.canvas.getContext('2d')!;
@@ -225,6 +245,13 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     surfaceCtx.scale(SURFACE_RESOLUTION, SURFACE_RESOLUTION);
     surfaceCtx.translate(1 - left, -surfaceTop);
     paintBand(surfaceCtx, path, road, -ROAD_FAR_EDGE);
+    if (sand) {
+      for (const [start, end] of track.softSandRanges ?? []) {
+        if (start * ppm < right + 1 && end * ppm > left - 1) {
+          paintBand(surfaceCtx, path, sand, -ROAD_FAR_EDGE, start * ppm, end * ppm);
+        }
+      }
+    }
     if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
       surfaceCtx.clearRect(openSpan.left, surfaceTop, openSpan.right - openSpan.left, surfaceBottom - surfaceTop);
     }

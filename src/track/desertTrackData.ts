@@ -54,6 +54,7 @@ export interface TrackDefinition {
   airborneCoins?: readonly { x: number; height: number }[];
   fuelStops?: readonly number[];
   fuelRangeM?: number;
+  softSandRanges?: ReadonlyArray<readonly [number, number]>;
   coinGroupStarts?: readonly number[];
   paintedFinish?: boolean;
   bridgeRavine?: { startX: number; endX: number; bedY: number };
@@ -63,6 +64,14 @@ export function isWoodenRoad(track: TrackDefinition, x: number): boolean {
   return Boolean(track.roadFeatures?.some(feature =>
     feature.kind === 'bridge' && x >= feature.startX && x < feature.endX))
     || Boolean(track.rampVisualRanges?.some(([start, end]) => x >= start && x < end));
+}
+
+export type RoadSurface = 'dirt' | 'sand' | 'wood';
+
+export function roadSurfaceAt(track: TrackDefinition, x: number): RoadSurface {
+  if (isWoodenRoad(track, x)) return 'wood';
+  return !track.softSandRanges || track.softSandRanges.some(([start, end]) => x >= start && x < end)
+    ? 'sand' : 'dirt';
 }
 
 export interface ControlNode {
@@ -199,6 +208,7 @@ function buildHandcraftedDesertTrack(): TrackDefinition {
 
   return {
     points,
+    softSandRanges: [[35, 68], [105, 143], [192, 223], [278, 306]],
     startX: 4,
     startY: 0.72, // Start with both tires at the surface, instead of visibly hovering before gas.
     finishX: 336,

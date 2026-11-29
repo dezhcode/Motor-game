@@ -1,3 +1,4 @@
+import { BRIDGE_GOALS } from '../story/bridgeGoals';
 import { useState } from 'react';
 import { FRIDAY_COMPLETE, FRIDAY_RECAP, FRIDAY_TITLE, fridayArt } from '../story/dustyFridays';
 import { BRIDGE_TITLE, bridgeArt } from '../story/bridgeDialogue';
@@ -126,6 +127,17 @@ export function StageMenu({ progress, onBack, onGarage, onStory, onReplay, onBri
           <div className="front-stage-data">
             {locked ? <span>{lockLabel}</span> : <><span>{menuNumber.format(selectedTrack.finishX - selectedTrack.startX)} متر</span><span>موتور کویری</span>{selected === 1 && bridgeBest !== null && <span dir="ltr">{formatTimeEnglish(bridgeBest)}</span>}</>}
           </div>
+          {selected === 1 && !locked && (
+            <ul className="front-bridge-goals" aria-label="هدف‌های مرحله">
+              {BRIDGE_GOALS.map(goal => {
+                const claimed = progress.bridgeGoals?.includes(goal.id);
+                return <li key={goal.id}>
+                  <span>{goal.label}</span>
+                  <strong>{claimed ? 'گرفته شد' : `${menuNumber.format(goal.coins)} سکه`}</strong>
+                </li>;
+              })}
+            </ul>
+          )}
         </article>
       </div>
       <footer className="front-footer">

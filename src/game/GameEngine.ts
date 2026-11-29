@@ -22,14 +22,15 @@ import {
   type TutorialProgress,
 } from '../storage/settingsStorage';
 import { ContactShadowSprite, sampleTrackSlopeRad } from '../track/contactShadow';
-import { DESERT_TRACK, isWoodenRoad, type TrackDefinition } from '../track/desertTrackData';
+import { DESERT_TRACK, roadSurfaceAt, type TrackDefinition } from '../track/desertTrackData';
 import { LOW_FUEL_THRESHOLD, RideCollectibles } from '../track/RideCollectibles';
-import { creditRideCoins, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
+import { creditRideCoins, finishBridgeRace, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 import { TrackRenderer } from '../track/TrackBuilder';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
 import { TutorialController, type TutorialSnapshot } from '../tutorial/TutorialController';
-import { BRIDGE_TRACK } from '../story/bridgeTrack';
+import type { BridgeGoalResult } from '../story/bridgeGoals';
+import { BRIDGE_JUMP, BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayRival, fridayRunoffControls } from '../story/fridayRival';
 import { FRIDAY_COMPLETE, FRIDAY_START_LINE } from '../story/dustyFridays';
@@ -70,6 +71,7 @@ export interface HudSnapshot {
   fuelPulse: number;
   racePlace?: 1 | 2;
   storyReplay?: boolean;
+  bridgeGoals?: readonly BridgeGoalResult[];
 }
 
 export class GameEngine {
@@ -96,6 +98,9 @@ export class GameEngine {
   private storyRival: { rider: FridayRival; rig: BikeRig; name: Text } | null = null;
   private storyReplay = false;
   private storyFinishPlace?: 1 | 2;
+  private bridgeGoals?: BridgeGoalResult[];
+  private bridgeCleanLanding = false;
+  private landingHint?: { text: string; until: number };
   private storyRunoff: { pose: PhysicsSnapshot; seconds: number } | null = null;
   private renderedVehicle: VehicleId = loadGarage().selected;
   private renderedConfig = vehiclePhysics(this.renderedVehicle,garageLevels(loadGarage(),this.renderedVehicle));
@@ -486,6 +491,9 @@ export class GameEngine {
   ): void {
     this.clearStoryRival();
     this.storyFinishPlace = undefined;
+    this.bridgeGoals = undefined;
+    this.bridgeCleanLanding = false;
+    this.landingHint = undefined;
     this.storyRunoff = null;
     this.configureRunVehicle();
     if ((this.mode === 'story' || this.mode === 'bridge') && this.artwork && this.bikeRig) {
@@ -618,8 +626,24 @@ export class GameEngine {
       const rearContactY = snap.rearWheel.y - Math.cos(rearSlope) * rWheel;
       const frontContactX = snap.frontWheel.x + Math.sin(frontSlope) * rWheel;
       const frontContactY = snap.frontWheel.y - Math.cos(frontSlope) * rWheel;
-      const rearOnSand = snap.rearGrounded && !isWoodenRoad(this.activeTrack, rearContactX);
-      const frontOnSand = snap.frontGrounded && !isWoodenRoad(this.activeTrack, frontContactX);
+      const rearSurface = snap.rearGrounded ? roadSurfaceAt(this.activeTrack, rearContactX) : undefined;
+      const frontSurface = snap.frontGrounded ? roadSurfaceAt(this.activeTrack, frontContactX) : undefined;
+      const rearOnSand = rearSurface === 'sand' || rearSurface === 'dirt';
+      const frontOnSand = frontSurface === 'sand' || frontSurface === 'dirt';
+      const looseSand = rearSurface === 'sand' || frontSurface === 'sand';
+
+      const landing = snap.motorcycleLanding;
+      if (landing && this.mode !== 'tutorial') {
+        const challenge = this.mode === 'bridge' &&
+          landing.x >= BRIDGE_JUMP.landingStartX && landing.x <= BRIDGE_JUMP.landingEndX;
+        if (challenge && landing.quality === 'clean') this.bridgeCleanLanding = true;
+        if (challenge || snap.justLandedStrength >= 3.5) {
+          this.landingHint = {
+            text: landing.quality === 'clean' ? 'فرود تمیز!' : 'فرود سنگین',
+            until: this.animSec + 1.3,
+          };
+        }
+      }
 
       if (snap.justLandedStrength > 0) {
         this.camera.triggerLandingFeedback(snap.justLandedStrength);
@@ -652,6 +676,7 @@ export class GameEngine {
         rearOnSand,
         frontOnSand,
         rearSlipMps: snap.rearSlipMps,
+        looseSand,
         rearX: rearContactX,
         rearY: rearContactY,
         frontX: frontContactX,
@@ -674,6 +699,8 @@ export class GameEngine {
         carvingOnSand,
         {
           onSand: rearOnSand || frontOnSand,
+          looseSand,
+          onWood: rearSurface === 'wood' || frontSurface === 'wood',
           rearSlip: snap.rearSlipMps,
           tilted: this.speedKmh > 8 && !snap.crashedReason && Math.cos(snap.chassis.angle) < .5,
         }
@@ -746,7 +773,13 @@ export class GameEngine {
           const place = rivalAlreadyFinished || aheadAtFinish ? 2 : 1;
           this.storyFinishPlace = place;
           this.audio.playFinishChime(place === 1);
-          if (this.mode === 'story' && !this.storyReplay) this.onGarageSync?.(finishFirstFridayRace(place));
+          if (this.mode === 'bridge') {
+            const result = finishBridgeRace(place, this.elapsedMs, this.bridgeCleanLanding);
+            this.bridgeGoals = result.goals;
+            this.onGarageSync?.(result.progress);
+          } else if (!this.storyReplay) {
+            this.onGarageSync?.(finishFirstFridayRace(place));
+          }
         } else {
           this.phase = 'finished';
           this.audio.updateEngine(false, false, 0, false, clampedDt);
@@ -845,6 +878,7 @@ export class GameEngine {
 
   private resolveHint(chassisX: number): string | null {
     if (this.collectibles.fuel <= 0) return 'بنزین تمام شد؛ به قوطی بعدی برس یا دوباره شروع کن';
+    if (this.landingHint && this.animSec < this.landingHint.until) return this.landingHint.text;
     for (const hint of this.activeTrack.hints) {
       if (chassisX >= hint.startX && chassisX <= hint.endX) {
         return hint.labelFa;
@@ -897,6 +931,7 @@ export class GameEngine {
         : Math.max(0, this.collectibles.fuel - this.pickupEffects.queue.pending('fuel')),
       coinPulse: this.coinPulse, fuelPulse: this.fuelPulse,
       storyReplay: this.mode === 'story' && this.storyReplay,
+      bridgeGoals: this.bridgeGoals,
       racePlace: this.storyFinishPlace ?? (this.storyRival
         ? (this.storyRival.rider.pose.finished || this.storyRival.rider.pose.chassis.x > this.chassisX ? 2 : 1)
         : undefined),

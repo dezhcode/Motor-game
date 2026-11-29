@@ -260,3 +260,22 @@
   .race-finish-stats, .race-finish-actions { margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .race-button { transition: none; } }
+
+.race-bridge-goals {
+  list-style: none;
+  padding: 0;
+  margin: 9px 0 0;
+  display: grid;
+  gap: 4px;
+}
+.race-bridge-goals li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 6px;
+  background: #102829b0;
+  padding: 2px 8px;
+  font-size: clamp(11px, 2.15vw, 15px);
+  color: #e0ead9;
+}
+.race-bridge-goals li.is-earned strong { color: #ffdc93; }
