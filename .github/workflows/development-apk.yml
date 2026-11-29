@@ -47,6 +47,10 @@ jobs:
         run: |
           npm run build:apk
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
+          for art in home/arash-17-jump.webp loading/arash-raha-race.webp \
+            rider-v6/arash-bike-17-body.webp rider-v6/arash-head.webp rider-v6/wheel.png; do
+            cmp "public/assets/art/$art" "dist/assets/art/$art"
+          done
           for frame in {01..09}; do
             for clip in public/assets/audio/friday/"$frame"-*.mp3; do
               cmp "$clip" "dist/${clip#public/}"
@@ -154,11 +158,10 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          KavirSavar 1.4 includes the updated menus, garage, settings, race HUD, and the playable Dusty Fridays chapter.
-          Mobile buttons, icons and text are larger, with roomier garage upgrade rows and clearer prices and levels.
-          The coin, fuel, and distance backgrounds now fade to transparent over a short distance from the left edge.
+          Arash rides his teal number 17 motorcycle in the game and on the main menu. The loading screen shows Arash and Raha racing through the village.
+          This build includes the compact garage panel, two-row race HUD, updated finish screen, breakable props, and replayable Dusty Fridays race.
 
-          The APK includes the offline menu soundtrack and all nine Persian story tracks, with narration and dialogue by Arash and Khale Nahid.
+          The APK includes the offline menu soundtrack, gameplay sound effects, and all nine Persian story tracks.
 
           Source branch: codex/development
           Source commit: ${GITHUB_SHA}
