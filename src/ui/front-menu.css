@@ -346,23 +346,21 @@
   .front-screen-garage .front-title { top: 127px; }
   .front-menu .front-footer .front-button { min-height: 96px; font-size: 34px; }
   .front-screen-garage .front-footer { bottom: 22px; }
-  .front-garage-work { inset-block: 190px 142px; grid-template-columns: minmax(550px, .88fr) minmax(0, 1.12fr); gap: 18px; }
+  .front-garage-work { inset-block: 190px 142px; gap: 24px; }
   .front-service { gap: 8px; padding: 12px; }
   .front-service h2 { font-size: 32px; }
   .front-service header .front-icon { width: 31px; height: 31px; }
-  .front-part { min-height: 91px; grid-template-columns: 65px minmax(0, 1fr) 145px; gap: 10px; }
+  .front-part { min-height: 91px; grid-template-columns: 60px minmax(0, 1fr) 128px; gap: 9px; }
   .front-part > img { width: 60px; height: 60px; }
   .front-part strong { font-size: 29px; }
-  .front-part-level i { width: 13px; height: 6px; }
+  .front-part-level { gap: 3px; }
+  .front-part-level i { width: 12px; height: 6px; }
   .front-part-level span { font-size: 25px; }
   .front-menu .front-part .front-button { min-height: 75px; font-size: 32px; }
   .front-part .front-coin { width: 30px; height: 30px; }
-  .front-vehicle-display > .vehicle-preview { width: calc(100% - 184px); top: 24px; height: 350px; }
-  .front-vehicle-display::before { top: 350px; }
-  .front-vehicle-name { top: 385px; font-size: 39px; }
-  .front-menu .front-vehicle-arrow { width: 88px; min-height: 88px; top: 173px; }
-  .front-vehicle-prev { left: 0; }
-  .front-vehicle-next { right: 0; }
+  .front-vehicle-display > .vehicle-preview { width: calc(100% - 184px); }
+  .front-vehicle-name { font-size: 39px; }
+  .front-menu .front-vehicle-arrow { width: 88px; min-height: 88px; top: 180px; }
   .front-notice { bottom: 135px; }
   .front-purchase .front-button { min-height: 49px; font-size: 20px; }
 }
