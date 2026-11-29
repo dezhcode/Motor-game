@@ -309,4 +309,61 @@
 .front-purchase p { margin: 12px 0 18px; }
 .front-purchase > div { display: flex; justify-content: center; gap: 10px; }
 .front-purchase .front-button { min-height: 45px; min-width: 0; padding-inline: 16px; font-size: 18px; }
+@media (max-height: 540px) {
+  /* These dimensions are scaled with the 810px-tall menu canvas. */
+  .front-menu { --front-pad: 44px; }
+  .front-menu .front-button { min-height: 96px; font-size: 34px; }
+  .front-menu .front-button .front-icon { width: 38px; height: 38px; }
+  .front-topbar { height: 112px; }
+  .front-settings { min-width: 98px; }
+  .front-wallet { height: 70px; font-size: 30px; }
+  .front-wallet .front-coin { width: 38px; height: 38px; }
+  .front-title { top: 137px; }
+  .front-home-content { top: 120px; width: 43%; max-width: 610px; gap: 14px; }
+  .front-home-content h1 img { height: 174px; }
+  .front-home-actions, .front-home-tools, .front-resume { width: min(100%, 570px); }
+  .front-menu .front-home-actions .front-amber { min-height: 106px; font-size: 42px; }
+  .front-resume { min-height: 105px; grid-template-columns: 124px minmax(0, 1fr) 38px; }
+  .front-resume strong { font-size: 33px; }
+  .front-resume small { font-size: 24px; }
+  .front-resume .front-icon { width: 36px; height: 36px; }
+  .front-home-tools button { flex: 1; min-height: 86px; font-size: 29px; }
+  .front-footer { bottom: 24px; }
+  .front-footer-note { font-size: 27px; }
+  .front-gallery, .front-stage-layout { bottom: 146px; }
+  .front-picture h2 { font-size: 41px; }
+  .front-picture p { font-size: 27px; }
+  .front-ribbon { font-size: 26px; }
+  .front-stage-layout { grid-template-columns: minmax(370px, .9fr) minmax(0, 1.42fr); }
+  .front-stage-row { min-height: 129px; grid-template-columns: 57px minmax(0, 1fr) 37px; }
+  .front-stage-index { height: 63px; font-size: 34px; }
+  .front-stage-row strong { font-size: 33px; }
+  .front-stage-row small { font-size: 25px; }
+  .front-stage-row > .front-icon { width: 35px; height: 35px; }
+  .front-stage-sheet p { font-size: 28px; }
+  .front-stage-data span { font-size: 26px; }
+
+  .front-screen-garage .front-title { top: 127px; }
+  .front-menu .front-footer .front-button { min-height: 96px; font-size: 34px; }
+  .front-screen-garage .front-footer { bottom: 22px; }
+  .front-garage-work { inset-block: 190px 142px; grid-template-columns: minmax(550px, .88fr) minmax(0, 1.12fr); gap: 18px; }
+  .front-service { gap: 8px; padding: 12px; }
+  .front-service h2 { font-size: 32px; }
+  .front-service header .front-icon { width: 31px; height: 31px; }
+  .front-part { min-height: 91px; grid-template-columns: 65px minmax(0, 1fr) 145px; gap: 10px; }
+  .front-part > img { width: 60px; height: 60px; }
+  .front-part strong { font-size: 29px; }
+  .front-part-level i { width: 13px; height: 6px; }
+  .front-part-level span { font-size: 25px; }
+  .front-menu .front-part .front-button { min-height: 75px; font-size: 32px; }
+  .front-part .front-coin { width: 30px; height: 30px; }
+  .front-vehicle-display > .vehicle-preview { width: calc(100% - 184px); top: 24px; height: 350px; }
+  .front-vehicle-display::before { top: 350px; }
+  .front-vehicle-name { top: 385px; font-size: 39px; }
+  .front-menu .front-vehicle-arrow { width: 88px; min-height: 88px; top: 173px; }
+  .front-vehicle-prev { left: 0; }
+  .front-vehicle-next { right: 0; }
+  .front-notice { bottom: 135px; }
+  .front-purchase .front-button { min-height: 49px; font-size: 20px; }
+}
 @media (prefers-reduced-motion: reduce) { .front-button { transition: none; } }

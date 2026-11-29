@@ -145,9 +145,21 @@
 }
 .tutorial-confirm-box p { margin: 0 0 6px; font-size: 12px; }
 
+@media (max-height: 540px) {
+  .settings-dialog .front-button { min-height: 42px; font-size: 15px; }
+  .settings-dialog .settings-close-icon { width: 44px; min-height: 44px; }
+  .settings-close-icon .front-icon, .setting-toggle-card .race-action-icon { width: 23px; height: 23px; }
+  .settings-dialog .setting-toggle-card { min-height: 48px; }
+  .setting-toggle-text > span, .setting-val-pill { font-size: 13px; }
+  .setting-slider-head { font-size: 14px; }
+  .game-range { height: 25px; }
+}
 @media (max-height: 340px) {
-  .settings-body { padding-block-end: 3px; }
-  .layout-preview-stage { min-height: 72px; max-height: 82px; }
+  .settings-header { padding-bottom: 4px; }
+  .settings-body { padding-block: 6px 3px; }
+  .settings-controls-col, .settings-preview-col { gap: 5px; }
+  .setting-slider-card { padding-block: 2px; }
+  .layout-preview-stage { min-height: 72px; max-height: 74px; }
   .preview-clamp-note { padding-block: 4px; }
 }
 @media (max-width: 510px) {

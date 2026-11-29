@@ -111,6 +111,11 @@
   overflow: hidden;
 }
 .friday-portrait img { display: block; width: 100%; transform: scale(1.45); transform-origin: center top; }
+@media (max-height: 540px) {
+  .friday-chapter .friday-action { min-height: 43px; font-size: clamp(14px, 2vw, 18px); }
+  .friday-chapter .friday-voice { width: 44px; }
+  .friday-voice .race-action-icon { width: 21px; height: 21px; }
+}
 @media (max-width: 620px) {
   .friday-portrait { display: none; }
   .friday-caption { gap: 6px; }

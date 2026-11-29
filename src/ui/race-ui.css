@@ -151,8 +151,15 @@
 .race-pause-actions .race-action-icon { width: 17px; height: 17px; }
 .race-pause-wide { grid-column: 1 / -1; }
 
-@media (max-height: 500px) {
-  .race-toolbar-button { width: 40px; height: 40px; }
+@media (max-height: 540px) {
+  .race-toolbar-button { width: 46px; height: 46px; }
+  .race-toolbar-button .race-action-icon { width: 25px; height: 25px; }
+  .race-skip-button { min-height: 44px; }
+  .race-pause-actions .race-button { min-height: 44px; font-size: 17px; }
+  .race-pause-actions .race-button-primary { min-height: 48px; font-size: 20px; }
+  .race-pause-actions .race-action-icon { width: 21px; height: 21px; }
+  .game-shell .game-dialog-frame .game-action-btn { min-height: 58px; font-size: 20px; }
+  .game-dialog-frame .game-action-btn .btn-icon-svg { width: 26px; height: 26px; }
 }
 @media (max-height: 440px) {
   .painted-counters { --counter-width: 115px; --counter-padding: 7px; }
