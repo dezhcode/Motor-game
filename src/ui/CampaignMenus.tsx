@@ -15,7 +15,7 @@ interface CampaignActions {
 
 const stages = [
   { title: 'مسابقهٔ آبادی', art: fridayArt('06-start-line'), description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
-  { title: BRIDGE_TITLE, art: bridgeArt('04'), description: 'با رها از لبهٔ افت‌دار پل بگذر و در تپه‌های آن سوی رود خشک تمرین کن.' },
+  { title: BRIDGE_TITLE, art: bridgeArt('04'), description: 'از پل چوبی رد شو، از دامنهٔ کوه بالا برو و با رها تا آبادی بعدی مسابقه بده.' },
   { title: 'پیچ بادگیرها', art: fridayArt('02-spectator'), description: 'مسیر خاکی میان بادگیرهای آبادی.' },
 ];
 

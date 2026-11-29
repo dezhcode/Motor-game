@@ -15,6 +15,7 @@ import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayVillage } from '../story/FridayVillage';
 
 const INK = 0x141e26;
+const ESCARPMENT = { startX: 257, widthM: 70, parallax: .52, lastX: 404 };
 
 export class TrackRenderer {
   readonly backgroundContainer = new Container();
@@ -34,17 +35,19 @@ export class TrackRenderer {
   private readonly terrain: ReturnType<typeof createPaintedTerrain>;
   private readonly fridayVillage?: FridayVillage;
   private readonly woodenBridge?: Container;
+  private readonly escarpment?: Sprite;
 
   constructor(private readonly track: TrackDefinition, private readonly art: GameArtwork) {
     this.sky = new Sprite(art.sky);this.backgroundContainer.addChild(this.sky);
+    const storyVillage = track === FRIDAY_TRACK || Boolean(track.bridgeRavine);
     for (const [key, factor, height, bottom] of [
       ['mesas', .035, 1.05, .88], ['dunes', .075, 1.3, .96], ['village', .15, .43, .67],
     ] as const) {
-      if (key === 'village' && track === FRIDAY_TRACK) continue;
+      if (key === 'village' && storyVillage) continue;
       const sprite = new Sprite(art[key]);sprite.anchor.set(.5, 1);
       this.layers.push({sprite, factor, height, bottom});this.backgroundContainer.addChild(sprite);
     }
-    if (track === FRIDAY_TRACK) {
+    if (storyVillage) {
       const texture = art.fridayGroundedVillage;
       const village = new Sprite({ texture, label: 'friday:grounded-village' });
       village.anchor.y = 1;
@@ -55,18 +58,33 @@ export class TrackRenderer {
       this.backgroundContainer.addChild(sand, village);
     }
     this.terrain = createPaintedTerrain(track, art);
-    if (track === FRIDAY_TRACK) {
+    if (storyVillage) {
       this.fridayVillage = new FridayVillage(art, track, x => this.roadsideBaseY(x));
       this.worldContainer.addChild(this.fridayVillage.root);
     }
     if (track.bridgeRavine) {
       this.woodenBridge = createWoodenBridge(track, track.bridgeRavine, art);
       this.worldContainer.addChild(this.woodenBridge);
+      this.escarpment = this.placeEscarpment();
+      this.scenery.addChild(this.escarpment);
     }
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     this.worldContainer.addChild(this.obstacleLayer, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
+  }
+
+  private placeEscarpment(): Sprite {
+    const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+    const sprite = new Sprite({ texture: this.art.bridgeEscarpment, label: 'bridge-route:sandstone-escarpment' });
+    sprite.anchor.set(0, 1);
+    sprite.width = ESCARPMENT.widthM * ppm;
+    sprite.height = sprite.width * sprite.texture.height / sprite.texture.width;
+    const lowestGroundY = Math.max(...this.track.points
+      .filter(point => point.x >= ESCARPMENT.startX && point.x <= ESCARPMENT.lastX)
+      .map(point => -point.y * ppm));
+    sprite.position.set(ESCARPMENT.startX * ppm, lowestGroundY + 35);
+    return sprite;
   }
 
   private buildScenery(): void {
@@ -83,10 +101,18 @@ export class TrackRenderer {
       this.scenery.addChild(sprite);
       this.decorations.push(sprite);
     };
-    for (let x = this.track.startX+5, i=0; x<this.track.finishX-2; x+=5.3,i++) {
+    const step = this.track.bridgeRavine ? 8.8 : 5.3;
+    for (let x = this.track.startX + 5, i = 0; x < this.track.finishX - 2; x += step, i++) {
       put(bushes[i%3], x, 23+(i*13%24));
       put(rocks[i%4], x+1.6, 22+(i*17%32));
-      if (!this.fridayVillage && !this.track.bridgeRavine && i % 5 === 2) put('warningSign', x + 3.5, 42);
+      if (!this.fridayVillage && i % 5 === 2) put('warningSign', x + 3.5, 42);
+    }
+    if (this.escarpment) {
+      for (const [x, width] of [[271, 88], [281, 62], [309, 109], [326, 87], [350, 100], [371, 74],
+        [403, 85], [432, 106], [455, 89], [509, 76], [539, 90], [563, 65]] as const) {
+        put(x > 480 ? 'sandstone' : 'layeredRock', x, width);
+        put('dryGrass', x + 1.45, 33);
+      }
     }
   }
 
@@ -222,6 +248,12 @@ export class TrackRenderer {
     const left = cam.worldX * 44 - halfView - 160, right = cam.worldX * 44 + halfView + 160;
     this.fridayVillage?.update(left, right, time);
     this.terrain.updateView(left,right);
+    const escarpment = this.escarpment;
+    if (escarpment) {
+      const { startX, lastX, parallax } = ESCARPMENT;
+      escarpment.x = (startX + Math.max(0, cam.worldX - startX) * parallax) * PHYSICS_CONFIG.world.pixelsPerMeter;
+      escarpment.visible = cam.worldX <= lastX && escarpment.x + escarpment.width >= left && escarpment.x <= right;
+    }
     const ravine = this.track.bridgeRavine;
     if (ravine && this.woodenBridge) {
       const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
@@ -246,6 +278,12 @@ export class TrackRenderer {
     }
     if (this.villageHillside) {
       const { village, sand } = this.villageHillside;
+      if (this.track.bridgeRavine) {
+        const departure = Math.max(0, Math.min(1, (159 - cam.worldX) / 42));
+        const arrival = Math.max(0, Math.min(1, (cam.worldX - (this.track.finishX - 75)) / 42));
+        sand.alpha = village.alpha = Math.max(departure, arrival);
+        sand.visible = village.visible = village.alpha > 0;
+      }
       village.height = .66 * cam.viewportHeight;
       village.width = Math.max(cam.viewportWidth * 1.28, village.height * village.texture.width / village.texture.height);
       village.x = finitePanoramaX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);

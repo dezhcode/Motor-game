@@ -734,7 +734,7 @@ export class GameEngine {
         this.input.clearAll();
         this.haptics.stopAll();
         this.haptics.onFinish();
-        if (this.mode === 'story') {
+        if (this.mode === 'story' || this.mode === 'bridge') {
           this.phase = 'finishing';
           this.storyRunoff = { pose: snap, seconds: 0 };
           this.camera.lockAtFinish(this.activeTrack.finishX);
@@ -742,13 +742,13 @@ export class GameEngine {
           const place = rivalAlreadyFinished || aheadAtFinish ? 2 : 1;
           this.storyFinishPlace = place;
           this.audio.playFinishChime(place === 1);
-          if (!this.storyReplay) this.onGarageSync?.(finishFirstFridayRace(place));
+          if (this.mode === 'story' && !this.storyReplay) this.onGarageSync?.(finishFirstFridayRace(place));
         } else {
           this.phase = 'finished';
           this.audio.updateEngine(false, false, 0, false, clampedDt);
           this.audio.playFinishChime();
-          if (this.mode === 'bridge') this.storyFinishPlace =
-            rivalAlreadyFinished || (rival?.pose.finished && rival.pose.chassis.x > snap.chassis.x) ? 2 : 1;
+        }
+        if (this.mode !== 'story') {
           const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle,
             this.mode === 'bridge' ? 'wooden-bridge' : 'desert');
           this.bestTimeMs = result.bestTimeMs;
@@ -815,7 +815,7 @@ export class GameEngine {
       dt,
       snap.chassisVelY,
       snap.rearGrounded || snap.frontGrounded,
-      this.mode === 'story' ? this.activeTrack.finishX : Infinity
+      this.mode === 'story' || this.mode === 'bridge' ? this.activeTrack.finishX : Infinity
     );
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const rival = this.storyRival;
@@ -886,7 +886,9 @@ export class GameEngine {
       distanceToFinishM: this.phase === 'finished' || this.phase === 'finishing'
         ? 0 : Math.max(0, this.activeTrack.finishX - this.chassisX),
       coins: this.collectibles.coins - this.pickupEffects.queue.pending('coin'),
-      fuelRatio: Math.max(0, this.collectibles.fuel - this.pickupEffects.queue.pending('fuel')),
+      fuelRatio: this.activeTrack.fuelRangeM
+        ? this.collectibles.fuel
+        : Math.max(0, this.collectibles.fuel - this.pickupEffects.queue.pending('fuel')),
       coinPulse: this.coinPulse, fuelPulse: this.fuelPulse,
       storyReplay: this.mode === 'story' && this.storyReplay,
       racePlace: this.storyFinishPlace ?? (this.storyRival

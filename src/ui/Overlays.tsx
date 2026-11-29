@@ -244,7 +244,7 @@ export const FinishOverlay: React.FC<{
   onReplay: () => void;
   onExitToMenu?: () => void;
 }> = ({ elapsedMs, bestTimeMs, isNewRecord, bridgePlace, onReplay, onExitToMenu }) => {
-  const stars = elapsedMs <= (bridgePlace ? 32000 : 24000) ? 3 : elapsedMs <= (bridgePlace ? 44000 : 32000) ? 2 : 1;
+  const stars = elapsedMs <= (bridgePlace ? 78000 : 24000) ? 3 : elapsedMs <= (bridgePlace ? 100000 : 32000) ? 2 : 1;
   return (
     <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-label="پایان مسیر" aria-modal="true" dir="rtl">
       <div className="race-pause-card race-finish-card">

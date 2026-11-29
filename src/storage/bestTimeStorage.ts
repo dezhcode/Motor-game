@@ -3,7 +3,7 @@ const BEST_TIME_KEY = "kavirsavar_best_time_ms_v1";
 type RecordRoute = "desert" | "wooden-bridge";
 
 function bestTimeKey(vehicle: VehicleId, route: RecordRoute): string {
-  if (route === "wooden-bridge") return `${BEST_TIME_KEY}_bridge_${vehicle}`;
+  if (route === "wooden-bridge") return `${BEST_TIME_KEY}_bridge_long_${vehicle}`;
   return vehicle === "motorcycle" ? BEST_TIME_KEY : `${BEST_TIME_KEY}_${vehicle}`;
 }
 

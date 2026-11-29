@@ -23,7 +23,7 @@ export const FRIDAY_TRACK: TrackDefinition = {
   startX: 4, startY: .72, finishX: 182, minX: -12, maxX: afterCrest[afterCrest.length - 1].x,
   paintedFinish: true,
   checkpointPoleXs: [-1.8, 65],
-  fuelStops: [90.1],
+  fuelRangeM: 100,
   airborneCoins: [
     { x: 135.6, height: 2.1 }, { x: 136.8, height: 2.35 },
     { x: 138, height: 2.32 }, { x: 139.2, height: 2.12 },

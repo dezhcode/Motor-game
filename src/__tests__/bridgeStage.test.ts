@@ -4,8 +4,9 @@ import { loadBestTimeMs, saveBestTimeIfFaster } from '../storage/bestTimeStorage
 import { BRIDGE_DIALOGUE, BRIDGE_PANELS } from '../story/bridgeDialogue';
 import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FridayRival } from '../story/fridayRival';
+import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { isWoodenRoad, sampleTrackHeight } from '../track/desertTrackData';
-import { RideCollectibles } from '../track/RideCollectibles';
+import { RideCollectibles, trackFuelStops } from '../track/RideCollectibles';
 import { vehiclePhysics } from '../vehicles/vehicleCatalog';
 
 describe('wooden bridge stage', () => {
@@ -32,10 +33,11 @@ describe('wooden bridge stage', () => {
     const pickups = new RideCollectibles(BRIDGE_TRACK);
     let snap = player.step(0, gas, false);
     let crossedOnWheels = false;
-    for (let frame = 0; frame < 60 * 55; frame++) {
+    for (let frame = 0; frame < 60 * 120; frame++) {
       if (!snap.finished && !snap.crashedReason) {
-        snap = player.step(1 / 60, gas, true);
-        pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, true, true);
+        const controls = pickups.fuel > 0 ? gas : { ...gas, throttle: false, anyActive: false };
+        snap = player.step(1 / 60, controls, true);
+        pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, controls.throttle, true);
       }
       if (snap.chassis.x > 105 && snap.chassis.x < 109 && snap.rearGrounded && snap.frontGrounded) {
         crossedOnWheels = true;
@@ -44,9 +46,47 @@ describe('wooden bridge stage', () => {
       if (snap.finished && rival.pose.finished) break;
     }
     expect(crossedOnWheels).toBe(true);
-    expect(snap).toMatchObject({ finished: true, crashedReason: null });
-    expect(rival.pose).toMatchObject({ finished: true, crashedReason: null });
+    expect(snap, `player x=${snap.chassis.x}, fuel=${pickups.fuel}`).toMatchObject({ finished: true, crashedReason: null });
+    expect(rival.pose, `Raha x=${rival.pose.chassis.x}`).toMatchObject({ finished: true, crashedReason: null });
     expect(pickups.pickups.filter(pickup => pickup.kind === 'fuel').every(pickup => pickup.collected)).toBe(true);
+  });
+
+  it('runs over 700 m with at least 150 m of clear space between coin groups', () => {
+    const { startX, finishX } = BRIDGE_TRACK;
+    expect(finishX - startX).toBe(780);
+    expect(sampleTrackHeight(BRIDGE_TRACK, 381)).toBeGreaterThan(17);
+    const coins = new RideCollectibles(BRIDGE_TRACK).pickups.filter(pickup => pickup.kind === 'coin');
+    expect(coins).toHaveLength(35);
+    for (let index = 7; index < coins.length; index += 7) {
+      expect(coins[index].x - coins[index - 1].x).toBeGreaterThanOrEqual(150);
+    }
+  });
+
+  it('drains the base story tank by distance and puts a full refill five metres before empty', () => {
+    for (const track of [FRIDAY_TRACK, BRIDGE_TRACK]) {
+      let last = track.startX;
+      for (const x of trackFuelStops(track)) {
+        expect(x - last).toBe(95);
+        last = x;
+      }
+      expect(track.finishX - last).toBeLessThanOrEqual(100);
+      const ride = new RideCollectibles(track);
+      const can = ride.pickups.find(pickup => pickup.kind === 'fuel')!;
+      ride.update(60, track.startX, 50, true, true);
+      expect(ride.fuel).toBe(1);
+      ride.update(0, can.x - 2, 50, false, true);
+      expect(ride.fuel).toBeCloseTo(.07);
+      ride.update(0, can.x - 2, can.y, false, false);
+      const refills = ride.update(.10, can.x, can.y, true, true);
+      expect(refills.find(pickup => pickup.kind === 'fuel')?.amount).toBeCloseTo(.95);
+      expect(ride.fuel).toBeCloseTo(1);
+      ride.reset();
+      ride.update(0, track.startX, 50, true, true);
+      ride.update(0, track.startX + 99, 50, true, true);
+      expect(ride.fuel).toBeCloseTo(.01);
+      ride.update(0, track.startX + 100, 50, true, true);
+      expect(ride.fuel).toBeCloseTo(0);
+    }
   });
 
   it('keeps the new race time separate from the existing vehicle record', () => {

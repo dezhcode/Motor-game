@@ -53,6 +53,8 @@ export interface TrackDefinition {
   checkpointPoleXs?: ReadonlyArray<number>;
   airborneCoins?: readonly { x: number; height: number }[];
   fuelStops?: readonly number[];
+  fuelRangeM?: number;
+  coinGroupStarts?: readonly number[];
   paintedFinish?: boolean;
   bridgeRavine?: { startX: number; endX: number; bedY: number };
 }

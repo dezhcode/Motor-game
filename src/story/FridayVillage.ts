@@ -146,6 +146,7 @@ export class FridayVillage {
     this.root.label = 'friday:village';
     this.roadsideForeground.label = 'friday:road-surface-decor';
     const roadY = (x: number) => -sampleTrackHeight(track, x) * ppm;
+    const finish = track.finishX;
     const add = (parent: Container, view: Container, x: number, y: number, reach: number, animate?: (time: number) => void) => {
       view.position.set(x * ppm, y);
       parent.addChild(view);
@@ -175,11 +176,11 @@ export class FridayVillage {
     building('villageCaravanserai', 38, 394);
     building('villageOasis', 50.4, 362);
     building('villageWindcatchers', 61.5, 362);
-    building('villageOasis', 84, 332);
-    building('villageWindcatchers', 158, 299);
-    building('villageCaravanserai', 175, 450);
+    if (!track.bridgeRavine) building('villageOasis', 84, 332);
+    building('villageWindcatchers', finish - 24, 299);
+    building('villageCaravanserai', finish - 7, 450);
 
-    for (const [x, width, seed] of [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [166, 255, 4], [177, 208, 5]]) {
+    for (const [x, width, seed] of [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [finish - 16, 255, 4], [finish - 5, 208, 5]]) {
       add(this.root, pennants(width, seed, groundDelta(roadsideY, x)), x, roadsideY(x), width / 2);
     }
     const roadsideProps = [
@@ -191,11 +192,13 @@ export class FridayVillage {
       ['date-palms', 75, 138],
       ['fountain', 92.8, 77],
       ['date-cart', 106.7, 91],
-      ['repair-bench', 147, 82],
-      ['water-jars', 164.5, 58],
-      ['prize-podium', 186.2, 119],
+      ['repair-bench', finish - 35, 82],
+      ['water-jars', finish - 17.5, 58],
+      ['prize-podium', finish + 4.2, 119],
     ] as const;
     for (const [name, x, width] of roadsideProps) {
+      const ravine = track.bridgeRavine;
+      if (ravine && x >= ravine.startX && x <= ravine.endX) continue;
       const [left, right, base] = PROP_FOOTINGS[name];
       const sprite = new Sprite(propTexture(art.fridayRoadsideAtlas, name));
       sprite.label = `friday:prop-${name}`;
@@ -206,18 +209,17 @@ export class FridayVillage {
       const baseY = Math.max(...span.map(point => point.y));
       add(this.root, sprite, x, baseY, width / 2);
     }
-    for (const [x, height, phase] of [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [168.5, 73, 6], [176.1, 63, 5]]) {
+    for (const [x, height, phase] of [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [finish - 13.5, 73, 6], [finish - 5.9, 63, 5]]) {
       const ground = groundDelta(roadsideY, x);
       const crowd = new CheeringCrowd(art.fridayCrowd, height, phase % 2 > 0, ground);
       add(this.root, crowd.view, x, roadsideY(x), height * 1.1, time => crowd.animate(time + phase));
       const width = height * 2.17;
       add(this.root, spectatorFence(art.fridayFence, width, height * .56, 'far', ground), x, roadsideY(x) + 4, width / 2);
     }
-    for (const [x, width] of [[2.4, 135], [15.6, 120], [166, 132], [175.3, 124], [187, 135]]) {
+    for (const [x, width] of [[2.4, 135], [15.6, 120], [finish - 16, 132], [finish - 6.7, 124], [finish + 5, 135]]) {
       add(this.roadsideForeground, spectatorFence(art.fridayFence, width, 32, 'near', groundDelta(roadY, x)),
         x, roadY(x) + ROAD_NEAR_EDGE + 35, width / 2);
     }
-    const finish = track.finishX;
     const archGround = terrainUnder(roadsideY, finish);
     add(this.root, finishArch(art.fridayFinishArch), finish, Math.max(archGround(-87), archGround(87)), 126);
   }
