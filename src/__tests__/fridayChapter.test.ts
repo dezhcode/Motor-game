@@ -67,6 +67,9 @@ describe('Dusty Fridays', () => {
       if (snap.finished && rival.pose.finished) break;
     }
     expect(jumped).toBe(true);
+    const fuel = pickups.pickups.filter(pickup => pickup.kind === 'fuel');
+    expect(fuel).toHaveLength(1);
+    expect(fuel[0]).toMatchObject({ x: 90.1, collected: true });
     expect(pickups.pickups.filter(pickup => pickup.id.startsWith('airborne-coin:') && pickup.collected)).toHaveLength(4);
     expect(snap.finished).toBe(true);
     expect(rival.pose.finished).toBe(true);

@@ -6,7 +6,7 @@ import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { DynamicPropSnapshot } from '../physics/PhysicsWorld';
 import { sampleTrackHeight, type TrackDefinition } from './desertTrackData';
 import type { CameraTransform } from '../camera/FollowCamera';
-import { createDynamicPropGraphic, createSawWheelGraphic } from './ObstacleGraphics';
+import { createDynamicPropGraphic, createSawWheelGraphic, drawRoadSign } from './ObstacleGraphics';
 import { createPaintedTerrain } from './PaintedTerrain';
 import { farShoulderOffset, ROAD_FAR_EDGE } from './roadDepth';
 import type { Pickup } from './RideCollectibles';
@@ -24,7 +24,7 @@ export class TrackRenderer {
   private readonly markers = new Graphics();
   private readonly obstacleLayer = new Container();
   private readonly pickupLayer = new Container();
-  private readonly decorations: Sprite[] = [];
+  private readonly decorations: Container[] = [];
   private readonly sawSprites: Array<{ graphic: Graphics; spinSpeed: number }> = [];
   private readonly propSprites = new Map<string, Sprite | Graphics>();
   private readonly pickupSprites = new Map<string, Sprite>();
@@ -42,10 +42,12 @@ export class TrackRenderer {
     }
     this.terrain = createPaintedTerrain(track, art);
     if (track === FRIDAY_TRACK) {
-      this.fridayVillage = new FridayVillage(art, x => this.roadsideBaseY(x));
+      this.fridayVillage = new FridayVillage(art, track, x => this.roadsideBaseY(x));
       this.worldContainer.addChild(this.fridayVillage.root);
     }
-    this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root, this.obstacleLayer, this.pickupLayer);
+    this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
+    if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
+    this.worldContainer.addChild(this.obstacleLayer, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
   }
 
@@ -65,7 +67,7 @@ export class TrackRenderer {
     for (let x = this.track.startX+5, i=0; x<this.track.finishX-2; x+=5.3,i++) {
       put(bushes[i%3], x, 23+(i*13%24));
       put(rocks[i%4], x+1.6, 22+(i*17%32));
-      if(i%5===2)put('warningSign', x+3.5, 42);
+      if (!this.fridayVillage && i % 5 === 2) put('warningSign', x + 3.5, 42);
     }
   }
 
@@ -73,6 +75,15 @@ export class TrackRenderer {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     for (const f of this.track.roadFeatures ?? []) {
       if (f.kind === 'sign') {
+        if (this.fridayVillage && f.signKind) {
+          const sign = new Graphics();
+          sign.label = `friday:sign-${f.signKind}`;
+          sign.position.set(f.startX * ppm, this.roadsideBaseY(f.startX));
+          drawRoadSign(sign, 0, 0, f.signKind);
+          this.scenery.addChild(sign);
+          this.decorations.push(sign);
+          continue;
+        }
         const s = new Sprite(this.art.sign);s.anchor.set(.5, 1);s.height = 70;s.width = 70 * this.art.sign.width / this.art.sign.height;
         const worldX = f.startX * ppm;
         s.position.set(worldX, this.roadsideBaseY(f.startX));
@@ -115,7 +126,9 @@ export class TrackRenderer {
       this.markers.circle(px, py - 120, 4.2).fill(0x32404a).stroke({ width: 0.9, color: INK });
     }
 
-    // Finish line checkered arch
+    if (this.fridayVillage) return;
+
+    // Finish line checkered arch for the standard tracks.
     const fx = this.track.finishX * ppm;
     const fy = this.roadsideBaseY(this.track.finishX);
     this.markers.rect(fx - 5, fy - 148, 9, 148).fill(DESERT_PALETTE.finishPole).stroke({ width: 1.5, color: INK });

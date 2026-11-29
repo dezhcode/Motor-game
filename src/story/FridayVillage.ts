@@ -1,9 +1,33 @@
-import { Container, Graphics, MeshPlane, Sprite, type Texture } from 'pixi.js';
+import { Container, Graphics, MeshPlane, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
+import { sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
+import { ROAD_FAR_EDGE, ROAD_NEAR_EDGE } from '../track/roadDepth';
 
 const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
 const FLAG_COLORS = [0xd45f49, 0x3da49b, 0xebac45, 0x815172];
+
+const ROADSIDE_FRAMES = {
+  'date-cart': [16, 96, 368, 368],
+  'water-jars': [407, 104, 346, 339],
+  'kilim-rack': [773, 99, 376, 352],
+  fountain: [1180, 75, 328, 389],
+  'repair-bench': [5, 671, 377, 266],
+  'tea-stand': [402, 568, 354, 384],
+  'date-palms': [771, 542, 369, 414],
+  'prize-podium': [1162, 658, 364, 259],
+} as const;
+type RoadsideProp = keyof typeof ROADSIDE_FRAMES;
+const roadsideTextures = new WeakMap<Texture, Partial<Record<RoadsideProp, Texture>>>();
+
+function propTexture(atlas: Texture, name: RoadsideProp): Texture {
+  let textures = roadsideTextures.get(atlas);
+  if (!textures) {
+    textures = {};
+    roadsideTextures.set(atlas, textures);
+  }
+  return textures[name] ??= new Texture({ source: atlas.source, frame: new Rectangle(...ROADSIDE_FRAMES[name]) });
+}
 
 // Mark the hands in normalized coordinates on the painted audience strip.
 const CLAPS = [[.100, .118, .315], [.219, .243, .292], [.711, .735, .301]];
@@ -51,14 +75,20 @@ class CheeringCrowd {
 /** All decorations sit beyond the far shoulder and have no physics fixtures. */
 export class FridayVillage {
   readonly root = new Container();
+  readonly roadsideForeground = new Container();
   private readonly props: { view: Container; x: number; reach: number; animate?: (time: number) => void }[] = [];
 
-  constructor(art: GameArtwork, roadsideY: (x: number) => number) {
+  constructor(art: GameArtwork, track: TrackDefinition, roadsideY: (x: number) => number) {
     this.root.label = 'friday:village';
-    const place = (view: Container, x: number, heightOffset: number, reach: number, animate?: (time: number) => void) => {
-      view.position.set(x * ppm, roadsideY(x) - heightOffset);
-      this.root.addChild(view);
+    this.roadsideForeground.label = 'friday:road-surface-decor';
+    const roadY = (x: number) => -sampleTrackHeight(track, x) * ppm;
+    const add = (parent: Container, view: Container, x: number, y: number, reach: number, animate?: (time: number) => void) => {
+      view.position.set(x * ppm, y);
+      parent.addChild(view);
       this.props.push({ view, x: x * ppm, reach, animate });
+    };
+    const place = (view: Container, x: number, heightOffset: number, reach: number, animate?: (time: number) => void) => {
+      add(this.root, view, x, roadsideY(x) - heightOffset, reach, animate);
     };
     const building = (key: 'villageCaravanserai' | 'villageWindcatchers' | 'villageOasis', x: number, width: number, base: number) => {
       const view = new Sprite(art[key]);
@@ -81,14 +111,40 @@ export class FridayVillage {
     for (const [x, width, seed] of [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [166, 255, 4], [177, 208, 5]]) {
       place(pennants(width, seed), x, 0, width / 2);
     }
-    for (const [x, color] of [[31, 0xba573d], [44.3, 0x47877f], [52.8, 0xa65874], [57.5, 0xc38648]]) {
-      place(marketStall(color), x, 2, 49);
+    const roadsideProps = [
+      ['repair-bench', 1.3, 97],
+      ['date-cart', 29.1, 98],
+      ['water-jars', 40.5, 64],
+      ['kilim-rack', 48.3, 102],
+      ['tea-stand', 57.3, 96],
+      ['date-palms', 75, 138],
+      ['fountain', 92.8, 77],
+      ['date-cart', 106.7, 91],
+      ['repair-bench', 147, 82],
+      ['water-jars', 164.5, 58],
+      ['prize-podium', 186.2, 119],
+    ] as const;
+    for (const [name, x, width] of roadsideProps) {
+      const sprite = new Sprite(propTexture(art.fridayRoadsideAtlas, name));
+      sprite.label = `friday:prop-${name}`;
+      sprite.anchor.set(.5, .978);
+      sprite.width = width;
+      sprite.height = width * sprite.texture.height / sprite.texture.width;
+      place(sprite, x, 2, width / 2);
     }
     for (const [x, height, phase] of [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [168.5, 73, 6], [176.1, 63, 5]]) {
       const crowd = new CheeringCrowd(art.fridayCrowd, height, phase % 2 > 0);
       place(crowd.view, x, 0, height * 1.1, time => crowd.animate(time + phase));
-      place(ropeBarrier(height * 2.14), x, -2, height * 1.1);
+      const width = height * 2.17;
+      place(spectatorFence(art.fridayFence, width, height * .56, 'far'), x, -4, width / 2);
     }
+    for (const [x, width] of [[2.4, 135], [15.6, 120], [166, 132], [175.3, 124], [187, 135]]) {
+      add(this.roadsideForeground, spectatorFence(art.fridayFence, width, 32, 'near'),
+        x, roadY(x) + ROAD_NEAR_EDGE + 35, width / 2);
+    }
+    const finish = track.finishX;
+    place(finishArch(art.fridayFinishArch), finish, 1, 126);
+    add(this.roadsideForeground, finishStripe(), finish, roadY(finish), 36);
   }
 
   update(left: number, right: number, time: number): void {
@@ -99,17 +155,46 @@ export class FridayVillage {
   }
 }
 
-function ropeBarrier(width: number): Graphics {
+function spectatorFence(texture: Texture, width: number, height: number, side: 'far' | 'near'): Sprite {
+  const view = new Sprite(texture);
+  view.label = `friday:fence-${side}`;
+  view.anchor.set(.5, .94);
+  view.width = width;
+  view.height = height;
+  return view;
+}
+
+function finishArch(texture: Texture): Container {
+  const root = new Container();
+  root.label = 'friday:finish-arch';
+  const arch = new Sprite(texture);
+  arch.anchor.set(.5, .982);
+  arch.width = 246;
+  arch.height = arch.width * texture.height / texture.width;
+  const label = new Text({
+    text: 'پایان',
+    style: { fontFamily: 'Ray, sans-serif', fontSize: 23, fontWeight: '800', fill: 0xffeac5 },
+  });
+  label.anchor.set(.5);
+  label.y = -arch.height * (.982 - .226);
+  root.addChild(arch, label);
+  return root;
+}
+
+function finishStripe(): Graphics {
   const view = new Graphics();
-  const left = -width / 2, right = width / 2;
-  for (const x of [left, 0, right]) {
-    view.roundRect(x - 1.5, -26, 3, 26, 1).fill(0x7b4b2c);
-  }
-  for (const x of [left, 0]) {
-    view.moveTo(x, -22).quadraticCurveTo(x + width / 4, -15, x + width / 2, -22)
-      .stroke({ color: 0xb65340, width: 2.5 });
-    view.moveTo(x, -23).quadraticCurveTo(x + width / 4, -16, x + width / 2, -23)
-      .stroke({ color: 0xffdfaf, width: 1 });
+  view.label = 'friday:finish-stripe';
+  const rows = 8;
+  const point = (row: number, column: number) => {
+    const y = -ROAD_FAR_EDGE + 5 + row * (ROAD_FAR_EDGE + ROAD_NEAR_EDGE - 9) / rows;
+    return [(column - 1) * (5 + row * .5) - y * .56, y];
+  };
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < 2; column++) {
+      view.poly([...point(row, column), ...point(row, column + 1),
+        ...point(row + 1, column + 1), ...point(row + 1, column)])
+        .fill({ color: (row + column) % 2 === 0 ? 0xffeccb : 0x38281d, alpha: .84 });
+    }
   }
   return view;
 }
@@ -126,26 +211,6 @@ function pennants(width: number, seed: number): Graphics {
     const y = -90 + 58 * t * (1 - t);
     view.poly([x - 8, y - 1, x + 9, y + 1, x + 3, y + 15])
       .fill(FLAG_COLORS[(i + seed) % FLAG_COLORS.length]);
-  }
-  return view;
-}
-
-function marketStall(color: number): Graphics {
-  const view = new Graphics();
-  view.rect(-35, -57, 4, 56).rect(31, -57, 4, 56).fill(0x7f4b30);
-  view.roundRect(-34, -33, 68, 32, 2).fill({ color: 0x704932, alpha: .85 });
-  view.rect(-39, -29, 78, 5).fill(0xd6a267);
-  for (let i = 0; i < 6; i++) {
-    const x = -44 + i * 15;
-    view.poly([x + 4, -62, x + 18, -62, x + 16, -49, x, -49]).fill(i % 2 ? 0xffdc9b : color);
-    view.roundRect(x, -51, 15, 5, 2).fill(i % 2 ? 0xeabf83 : color);
-  }
-  view.rect(-31, -23, 38, 20).fill(color);
-  for (const x of [-22, -3]) view.poly([x, -20, x + 6, -14, x, -8, x - 6, -14]).fill(0xffd384);
-  for (const [x, h] of [[19, 9], [32, 12], [-48, 16]]) {
-    const y = x < 0 ? -1 : -29;
-    view.ellipse(x, y - h * .52, h * .4, h * .53).fill(0xb4643c).stroke({ color: 0x6f412c, width: 1 });
-    view.roundRect(x - h * .24, y - h * 1.12, h * .48, 3, 1).fill(0xd99c65);
   }
   return view;
 }

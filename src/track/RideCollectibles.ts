@@ -19,7 +19,7 @@ export class RideCollectibles {
         const y = sampleTrackHeight(track, x);
         const slopeRise = sampleTrackHeight(track,x+.5) - sampleTrackHeight(track,x-.5);
         if (y < -2 || Math.abs(slopeRise) > .8) continue;
-        const kind = group % 4 === 2 && j === 6 ? 'fuel' : 'coin';
+        const kind = !track.fuelStops && group % 4 === 2 && j === 6 ? 'fuel' : 'coin';
         this.pickups.push({id:`pickup:${index}`,kind,x,y:y+(kind === 'fuel' ? .62 : .55),collected:false});
       }
     }
@@ -30,8 +30,11 @@ export class RideCollectibles {
           y: sampleTrackHeight(track, x) + height, collected: false,
         });
       }
-      this.pickups.sort((a, b) => a.x - b.x);
     }
+    for (const x of track.fuelStops ?? []) {
+      this.pickups.push({ id: `fuel-stop:${x}`, kind: 'fuel', x, y: sampleTrackHeight(track, x) + .62, collected: false });
+    }
+    if (track.airborneCoins?.length || track.fuelStops?.length) this.pickups.sort((a, b) => a.x - b.x);
   }
   reset(): void {this.coins=0;this.fuel=1;this.previous=null;this.pickups.forEach(p=>p.collected=false);}
   update(dt: number, x: number, y: number, throttle: boolean, consume: boolean): CollectedPickup[] {

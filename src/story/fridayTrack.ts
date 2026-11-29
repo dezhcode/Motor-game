@@ -21,7 +21,8 @@ export const FRIDAY_TRACK: TrackDefinition = {
     afterCrest[afterCrest.length - 1],
   ],
   startX: 4, startY: .72, finishX: 182, minX: -12, maxX: 201,
-  checkpointPoleXs: [1.1, 65, 154],
+  checkpointPoleXs: [-1.8, 65],
+  fuelStops: [90.1],
   airborneCoins: [
     { x: 135.6, height: 2.1 }, { x: 136.8, height: 2.35 },
     { x: 138, height: 2.32 }, { x: 139.2, height: 2.12 },
@@ -33,6 +34,6 @@ export const FRIDAY_TRACK: TrackDefinition = {
   roadFeatures: [
     { kind: 'sign', startX: 25, endX: 25, signKind: 'bumps' },
     { kind: 'sign', startX: 118, endX: 118, signKind: 'jump' },
-    { kind: 'sign', startX: 172, endX: 172, signKind: 'finish' },
+    { kind: 'sign', startX: 157, endX: 157, signKind: 'finish' },
   ],
 };
