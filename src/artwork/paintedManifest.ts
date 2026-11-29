@@ -12,7 +12,7 @@ export const PAINTED_ART = {
   bridgeAbutment: 'bridge-route/abutment.webp',
   bridgePier: 'bridge-route/pier.webp',
   bridgeRailing: 'bridge-route/railing.webp',
-  bridgeEscarpment: 'bridge-route/escarpment.webp',
+  bridgeEscarpment: 'bridge-route/escarpment-hd.webp',
   fridayGroundedVillage: 'friday-route/grounded-village.webp',
   villageCaravanserai: 'v3/caravanserai-flat.webp',
   villageWindcatchers: 'v3/windcatchers-flat.webp',
