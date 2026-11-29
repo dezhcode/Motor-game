@@ -28,12 +28,13 @@ import {
 } from './ui/Overlays';
 import { SettingsModal } from './ui/SettingsModal';
 import { StartOverlay, type MenuScreen } from './ui/StartOverlay';
-import { advanceFridayScene, buyFridaySuspension, loadGarage, type GarageProgress } from './storage/garageStorage';
+import { advanceFridayScene, buyFridaySuspension, canEnterWindcatcher, loadGarage, type GarageProgress } from './storage/garageStorage';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { useBitmapGeometry } from './ui/useBitmapGeometry';
 import { BackgroundMusic } from './effects/BackgroundMusic';
 import { FridayChapter } from './ui/FridayChapter';
 import { BridgeChapter } from './ui/BridgeChapter';
+import { WindcatcherChapter } from './ui/WindcatcherChapter';
 import { FRIDAY_COMPLETE } from './story/dustyFridays';
 
 export const App: React.FC = () => {
@@ -112,7 +113,13 @@ export const App: React.FC = () => {
   const storyVisibleRef = useRef(storyVisible);
   storyVisibleRef.current = storyVisible;
 
+  const chapterVisible = menuScreen === 'bridge-story' || menuScreen === 'windcatcher-story';
+  const windcatcherFinished = hud.mode === 'windcatcher' && hud.phase === 'finished';
   const handleExitBridgeStory = useCallback(() => setMenuScreen('stages'), []);
+  const handleExitWindcatcherResult = useCallback(() => {
+    setMenuScreen('stages');
+    engineRef.current?.exitToStartMenu();
+  }, []);
 
   const handleOpenBridgeStory = () => {
     if (garage.friday?.scene !== FRIDAY_COMPLETE) return;
@@ -127,6 +134,19 @@ export const App: React.FC = () => {
     void requestLandscapeAndFullscreenIfSupported();
   };
 
+  const handleOpenWindcatcherStory = () => {
+    if (!canEnterWindcatcher(garage)) return;
+    const engine = engineRef.current;
+    if (engine && !engine.isAtStartMenu()) engine.exitToStartMenu();
+    setMenuScreen('windcatcher-story');
+  };
+
+  const handleWindcatcherRace = () => {
+    if (!engineRef.current?.startWindcatcherRace()) return;
+    setMenuScreen('stages');
+    void requestLandscapeAndFullscreenIfSupported();
+  };
+
   const handleExitStory = useCallback(() => {
     setMenuScreen('home');
     const engine = engineRef.current;
@@ -134,16 +154,17 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if ((!storyVisible && menuScreen !== 'bridge-story') || settingsOpen || showLoading) return;
+    if ((!storyVisible && !chapterVisible && !windcatcherFinished) || settingsOpen || showLoading) return;
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (menuScreen === 'bridge-story') handleExitBridgeStory();
+        if (windcatcherFinished) handleExitWindcatcherResult();
+        else if (chapterVisible) handleExitBridgeStory();
         else handleExitStory();
       }
     };
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
-  }, [storyVisible, menuScreen, settingsOpen, showLoading, handleExitStory, handleExitBridgeStory]);
+  }, [storyVisible, chapterVisible, windcatcherFinished, settingsOpen, showLoading, handleExitStory, handleExitBridgeStory, handleExitWindcatcherResult]);
 
   useEffect(() => {
     let active = true;
@@ -200,8 +221,12 @@ export const App: React.FC = () => {
           setSettingsOpen(false);
           return;
         }
-        if (menuScreenRef.current === 'bridge-story') {
+        if (menuScreenRef.current === 'bridge-story' || menuScreenRef.current === 'windcatcher-story') {
           handleExitBridgeStory();
+          return;
+        }
+        if (engine.isWindcatcherFinished()) {
+          handleExitWindcatcherResult();
           return;
         }
         if (storyVisibleRef.current) {
@@ -230,7 +255,7 @@ export const App: React.FC = () => {
       inputManager.destroy();
       engineRef.current = null;
     };
-  }, [inputManager, handleExitStory, handleExitBridgeStory, goBackFromMenu]);
+  }, [inputManager, handleExitStory, handleExitBridgeStory, handleExitWindcatcherResult, goBackFromMenu]);
 
   const handleStart = () => {
     void requestLandscapeAndFullscreenIfSupported();
@@ -291,7 +316,7 @@ export const App: React.FC = () => {
 
   const handleReplayTutorial = () => {
     setSettingsOpen(false);
-    if (menuScreen === 'story' || menuScreen === 'bridge-story') setMenuScreen('home');
+    if (menuScreen === 'story' || chapterVisible) setMenuScreen('home');
     void requestLandscapeAndFullscreenIfSupported();
     engineRef.current?.startTutorial();
   };
@@ -316,7 +341,7 @@ export const App: React.FC = () => {
     <main className="game-shell" ref={shellRef} onClickCapture={handleMenuClick}>
       {import.meta.env.MODE === 'android' && isNativeAndroid() && (
         <BackgroundMusic
-          enabled={appActive && !showLoading && !isPortrait && !storyVisible && menuScreen !== 'bridge-story' && hud.phase === 'start' && settings.soundEnabled}
+          enabled={appActive && !showLoading && !isPortrait && !storyVisible && !chapterVisible && hud.phase === 'start' && settings.soundEnabled}
         />
       )}
       <div className="game-stage" inert={showLoading} aria-hidden={showLoading}>
@@ -364,13 +389,19 @@ export const App: React.FC = () => {
         />
       )}
 
-      {hud.phase === 'start' && menuScreen !== 'story' && menuScreen !== 'bridge-story' && !settingsOpen && (
+      {hud.phase === 'start' && menuScreen === 'windcatcher-story' && !settingsOpen && (
+        <WindcatcherChapter active={appActive && !showLoading && !isPortrait} muted={hud.muted}
+          onToggleMute={handleToggleMute} onExit={handleExitBridgeStory} onRace={handleWindcatcherRace} />
+      )}
+
+      {hud.phase === 'start' && menuScreen !== 'story' && !chapterVisible && !settingsOpen && (
         <StartOverlay
           bestTimeMs={hud.bestTimeMs}
           tutorialDone={hud.tutorialDone}
           onStart={handleStart}
           onReplayStory={() => handleFridayRace(true)}
           onBridgeStory={handleOpenBridgeStory}
+          onWindcatcherStory={handleOpenWindcatcherStory}
           onTestVehicle={() => { void requestLandscapeAndFullscreenIfSupported(); engineRef.current?.startMainRace(); }}
           onOpenSettings={handleOpenSettings}
           onTutorial={handleReplayTutorial}
@@ -392,7 +423,7 @@ export const App: React.FC = () => {
           onRestart={handleRestart}
           onOpenSettings={handleOpenSettings}
           onSkipTutorial={handleSkipTutorial}
-          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : hud.mode === 'bridge' ? 'stages' : 'home'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'stages' : 'home'); engineRef.current?.exitToStartMenu(); }}
         />
       )}
 
@@ -400,9 +431,9 @@ export const App: React.FC = () => {
         <CrashOverlay
           reason={hud.crashReason}
           progressRatio={hud.progressRatio}
-          exitLabel={hud.mode === 'story' ? 'بازگشت به داستان' : hud.mode === 'bridge' ? 'بازگشت به مرحله‌ها' : undefined}
+          exitLabel={hud.mode === 'story' ? 'بازگشت به داستان' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : undefined}
           onRetry={handleRestart}
-          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : hud.mode === 'bridge' ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
         />
       )}
 
@@ -433,15 +464,22 @@ export const App: React.FC = () => {
         />
       )}
 
-      {hud.phase === 'finished' && hud.mode !== 'story' && !settingsOpen && (
+      {windcatcherFinished && !settingsOpen && (
+        <WindcatcherChapter active={appActive && !showLoading && !isPortrait} muted={hud.muted}
+          onToggleMute={handleToggleMute} onExit={handleExitWindcatcherResult} onRace={handleRestart}
+          result={{ elapsedMs: hud.elapsedMs, bestTimeMs: hud.bestTimeMs, isNewRecord: hud.isNewRecord }} />
+      )}
+
+      {hud.phase === 'finished' && hud.mode !== 'story' && !windcatcherFinished && !settingsOpen && (
         <FinishOverlay
           elapsedMs={hud.elapsedMs}
           bestTimeMs={hud.bestTimeMs}
           isNewRecord={hud.isNewRecord}
           bridgePlace={hud.mode === 'bridge' ? hud.racePlace : undefined}
           bridgeGoals={hud.mode === 'bridge' ? hud.bridgeGoals : undefined}
+          onNextStage={hud.mode === 'bridge' ? handleOpenWindcatcherStory : undefined}
           onReplay={handleRestart}
-          onExitToMenu={() => { setMenuScreen(hud.mode === 'bridge' ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={() => { setMenuScreen((hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
         />
       )}
 

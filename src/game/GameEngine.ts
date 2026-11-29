@@ -24,7 +24,7 @@ import {
 import { ContactShadowSprite, sampleTrackSlopeRad } from '../track/contactShadow';
 import { DESERT_TRACK, roadSurfaceAt, type TrackDefinition } from '../track/desertTrackData';
 import { LOW_FUEL_THRESHOLD, RideCollectibles } from '../track/RideCollectibles';
-import { creditRideCoins, finishBridgeRace, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
+import { canEnterWindcatcher, creditRideCoins, finishBridgeRace, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 import { TrackRenderer } from '../track/TrackBuilder';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
@@ -32,10 +32,13 @@ import { TutorialController, type TutorialSnapshot } from '../tutorial/TutorialC
 import type { BridgeGoalResult } from '../story/bridgeGoals';
 import { BRIDGE_JUMP, BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
+import { QANAT, WINDCATCHER_CUES, WINDCATCHER_TRACK, qualifiedForCityRace } from '../story/windcatcherTrack';
+import { WINDCATCHER_RIDE_LINES, type WindcatcherRideLine } from '../story/windcatcherDialogue';
+import type { StoryboardCue } from '../story/storyboard';
 import { FridayRival, fridayRunoffControls } from '../story/fridayRival';
 import { FRIDAY_COMPLETE, FRIDAY_START_LINE } from '../story/dustyFridays';
 
-export type GameMode = 'race' | 'tutorial' | 'story' | 'bridge';
+export type GameMode = 'race' | 'tutorial' | 'story' | 'bridge' | 'windcatcher';
 export type GamePhase =
   | 'start'
   | 'playing'
@@ -72,6 +75,7 @@ export interface HudSnapshot {
   racePlace?: 1 | 2;
   storyReplay?: boolean;
   bridgeGoals?: readonly BridgeGoalResult[];
+  routeDialogue?: StoryboardCue;
 }
 
 export class GameEngine {
@@ -100,6 +104,9 @@ export class GameEngine {
   private storyFinishPlace?: 1 | 2;
   private bridgeGoals?: BridgeGoalResult[];
   private bridgeCleanLanding = false;
+  private windcatcherCueIndex = 0;
+  private windcatcherRouteSpoken = false;
+  private windcatcherSpeech?: { cue: WindcatcherRideLine; start: number };
   private landingHint?: { text: string; until: number };
   private storyRunoff: { pose: PhysicsSnapshot; seconds: number } | null = null;
   private renderedVehicle: VehicleId = loadGarage().selected;
@@ -320,7 +327,26 @@ export class GameEngine {
     this.renderedConfig = vehiclePhysics(id,levels);
     this.collectibles.setFuelCapacity(levels ? fuelCapacityMultiplier(levels) : 1);
     this.physics = new PhysicsWorld(this.activeTrack, this.renderedConfig);
-    this.bestTimeMs = loadBestTimeMs(id, this.mode === 'bridge' ? 'wooden-bridge' : 'desert');
+    this.bestTimeMs = loadBestTimeMs(id, this.recordRoute());
+  }
+
+  private recordRoute() {
+    if (this.mode === 'windcatcher') return 'windcatcher-bend';
+    return this.mode === 'bridge' ? 'wooden-bridge' : 'desert';
+  }
+
+  public isWindcatcherFinished(): boolean {
+    return this.mode === 'windcatcher' && this.phase === 'finished';
+  }
+
+  public startWindcatcherRace(): boolean {
+    if (!this.app || this.phase !== 'start' || !canEnterWindcatcher(loadGarage())) return false;
+    this.audio.unlock();
+    this.haptics.tapButton('ui');
+    this.mode = 'windcatcher';
+    this.switchActiveTrack(WINDCATCHER_TRACK);
+    this.resetInternal('playing');
+    return true;
   }
 
   public startMainRace(): void {
@@ -497,10 +523,13 @@ export class GameEngine {
     this.storyFinishPlace = undefined;
     this.bridgeGoals = undefined;
     this.bridgeCleanLanding = false;
+    this.windcatcherCueIndex = 0;
+    this.windcatcherRouteSpoken = false;
+    this.windcatcherSpeech = undefined;
     this.landingHint = undefined;
     this.storyRunoff = null;
     this.configureRunVehicle();
-    if ((this.mode === 'story' || this.mode === 'bridge') && this.artwork && this.bikeRig) {
+    if ((this.mode === 'story' || this.mode === 'bridge' || this.mode === 'windcatcher') && this.artwork && this.bikeRig) {
       const rig = new BikeRig(this.artwork, 'sport', 'raha');
       const name = new Text({
         text: 'رها',
@@ -525,7 +554,7 @@ export class GameEngine {
     this.dust.reset();
     this.audio.resetEngineState();
     if (nextPhase === 'playing') {
-      this.audio.startRide(this.renderedVehicle === 'motorcycle' || this.renderedVehicle === 'sport', retry);
+      this.audio.startRide(this.renderedVehicle === 'motorcycle' || this.renderedVehicle === 'sport', retry, this.mode === 'windcatcher');
     } else {
       this.audio.pause();
     }
@@ -635,6 +664,7 @@ export class GameEngine {
       const frontOnSand = frontSurface === 'sand' || frontSurface === 'dirt';
       const looseSand = rearSurface === 'sand' || frontSurface === 'sand';
 
+      if (this.mode === 'windcatcher' && this.timerStarted) this.updateWindcatcherDialogue(snap);
       const landing = snap.motorcycleLanding;
       if (landing && this.mode !== 'tutorial') {
         const challenge = this.mode === 'bridge' &&
@@ -769,19 +799,23 @@ export class GameEngine {
         this.input.clearAll();
         this.haptics.stopAll();
         this.haptics.onFinish();
-        if (this.mode === 'story' || this.mode === 'bridge') {
+        if (this.mode === 'story' || this.mode === 'bridge' || this.mode === 'windcatcher') {
           this.phase = 'finishing';
           this.storyRunoff = { pose: snap, seconds: 0 };
           this.camera.lockAtFinish(this.activeTrack.finishX);
           const aheadAtFinish = rival?.pose.finished && rival.pose.chassis.x > snap.chassis.x;
           const place = rivalAlreadyFinished || aheadAtFinish ? 2 : 1;
           this.storyFinishPlace = place;
-          this.audio.playFinishChime(place === 1);
+          if (this.mode === 'windcatcher') {
+            this.audio.playFinishChime(qualifiedForCityRace(this.elapsedMs), false);
+          } else {
+            this.audio.playFinishChime(place === 1);
+          }
           if (this.mode === 'bridge') {
             const result = finishBridgeRace(place, this.elapsedMs, this.bridgeCleanLanding);
             this.bridgeGoals = result.goals;
             this.onGarageSync?.(result.progress);
-          } else if (!this.storyReplay) {
+          } else if (this.mode === 'story' && !this.storyReplay) {
             this.onGarageSync?.(finishFirstFridayRace(place));
           }
         } else {
@@ -792,7 +826,7 @@ export class GameEngine {
         }
         if (this.mode !== 'story') {
           const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle,
-            this.mode === 'bridge' ? 'wooden-bridge' : 'desert');
+            this.recordRoute());
           this.bestTimeMs = result.bestTimeMs;
           this.isNewRecord = result.isNewRecord;
         }
@@ -808,6 +842,35 @@ export class GameEngine {
     this.needsStaticRedraw=false;
     this.pickupEffects.setVisible(this.phase === 'playing');
   };
+
+  private updateWindcatcherDialogue(snap: PhysicsSnapshot): void {
+    const play = (cue: WindcatcherRideLine) => {
+      this.windcatcherSpeech = { cue, start: this.animSec };
+      this.audio.playWindcatcherLine(cue);
+    };
+    const x = snap.chassis.x;
+    const next = WINDCATCHER_CUES[this.windcatcherCueIndex];
+    if (next && x >= next[0]) {
+      this.windcatcherCueIndex++;
+      play(next[1]);
+    }
+    if (this.windcatcherRouteSpoken) return;
+    if (x >= QANAT.floorStartX && x <= QANAT.floorEndX && (snap.rearGrounded || snap.frontGrounded)) {
+      this.windcatcherRouteSpoken = true;
+      play('windLow');
+    } else if (snap.motorcycleLanding?.quality === 'clean' &&
+      x >= QANAT.landingStartX && x <= QANAT.landingEndX) {
+      this.windcatcherRouteSpoken = true;
+      play('windClean');
+    }
+  }
+
+  private currentWindcatcherDialogue(): StoryboardCue | undefined {
+    if (!this.windcatcherSpeech || this.phase !== 'playing') return;
+    const { cue, start } = this.windcatcherSpeech;
+    const time = this.animSec - start;
+    return WINDCATCHER_RIDE_LINES[cue].dialogue.find(line => time >= line.start && time <= line.end);
+  }
 
   private updateRaceAmbience(pose: PhysicsSnapshot, lowFuel: boolean): void {
     const x = pose.chassis.x;
@@ -870,7 +933,7 @@ export class GameEngine {
       dt,
       snap.chassisVelY,
       snap.rearGrounded || snap.frontGrounded,
-      this.mode === 'story' || this.mode === 'bridge' ? this.activeTrack.finishX : Infinity
+      this.mode === 'story' || this.mode === 'bridge' || this.mode === 'windcatcher' ? this.activeTrack.finishX : Infinity
     );
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const rival = this.storyRival;
@@ -948,7 +1011,8 @@ export class GameEngine {
       coinPulse: this.coinPulse, fuelPulse: this.fuelPulse,
       storyReplay: this.mode === 'story' && this.storyReplay,
       bridgeGoals: this.bridgeGoals,
-      racePlace: this.storyFinishPlace ?? (this.storyRival
+      routeDialogue: this.currentWindcatcherDialogue(),
+      racePlace: this.mode === 'windcatcher' ? undefined : this.storyFinishPlace ?? (this.storyRival
         ? (this.storyRival.rider.pose.finished || this.storyRival.rider.pose.chassis.x > this.chassisX ? 2 : 1)
         : undefined),
     });

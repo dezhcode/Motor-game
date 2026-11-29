@@ -13,6 +13,8 @@ import { farShoulderOffset, groundedRockPlacement, ROAD_FAR_EDGE } from './roadD
 import type { Pickup } from './RideCollectibles';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayVillage } from '../story/FridayVillage';
+import { WindcatcherScenery } from '../story/WindcatcherScenery';
+import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
 
 const INK = 0x141e26;
 const ESCARPMENT = { startX: 257, widthM: 55, parallax: .62, lastX: 404 };
@@ -34,6 +36,7 @@ export class TrackRenderer {
   private pickupStates:readonly Pickup[]=[];
   private readonly terrain: ReturnType<typeof createPaintedTerrain>;
   private readonly fridayVillage?: FridayVillage;
+  private readonly windcatcherScenery?: WindcatcherScenery;
   private readonly woodenBridge?: Container;
   private readonly escarpment?: Sprite;
 
@@ -43,7 +46,7 @@ export class TrackRenderer {
     for (const [key, factor, height, bottom] of [
       ['mesas', .035, 1.05, .88], ['dunes', .075, 1.3, .96], ['village', .15, .43, .67],
     ] as const) {
-      if (key === 'village' && storyVillage) continue;
+      if (key === 'village' && (storyVillage || track === WINDCATCHER_TRACK)) continue;
       const sprite = new Sprite(art[key]);sprite.anchor.set(.5, 1);
       this.layers.push({sprite, factor, height, bottom});this.backgroundContainer.addChild(sprite);
     }
@@ -58,6 +61,10 @@ export class TrackRenderer {
       this.backgroundContainer.addChild(sand, village);
     }
     this.terrain = createPaintedTerrain(track, art);
+    if (track === WINDCATCHER_TRACK) {
+      this.windcatcherScenery = new WindcatcherScenery(art);
+      this.backgroundContainer.addChild(this.windcatcherScenery.background);
+    }
     if (storyVillage) {
       this.fridayVillage = new FridayVillage(art, track, x => this.roadsideBaseY(x));
       this.worldContainer.addChild(this.fridayVillage.root);
@@ -70,6 +77,7 @@ export class TrackRenderer {
     }
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
+    if (this.windcatcherScenery) this.worldContainer.addChild(this.windcatcherScenery.foreground);
     this.worldContainer.addChild(this.obstacleLayer, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
   }
@@ -112,11 +120,11 @@ export class TrackRenderer {
       this.scenery.addChild(sprite);
       this.decorations.push(sprite);
     };
-    const step = this.track.bridgeRavine ? 8.8 : 5.3;
+    const step = this.track.bridgeRavine || this.windcatcherScenery ? 8.8 : 5.3;
     for (let x = this.track.startX + 5, i = 0; x < this.track.finishX - 2; x += step, i++) {
       put(bushes[i%3], x, 23+(i*13%24));
       put(rocks[i%4], x+1.6, 22+(i*17%32));
-      if (!this.fridayVillage && i % 5 === 2) put('warningSign', x + 3.5, 42);
+      if (!this.fridayVillage && !this.windcatcherScenery && i % 5 === 2) put('warningSign', x + 3.5, 42);
     }
     if (this.escarpment) {
       for (const [x, width] of [[271, 88], [281, 62], [309, 109], [326, 87], [350, 100], [371, 74],
@@ -131,7 +139,7 @@ export class TrackRenderer {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     for (const f of this.track.roadFeatures ?? []) {
       if (f.kind === 'sign') {
-        if ((this.fridayVillage || this.track.bridgeRavine) && f.signKind) {
+        if ((this.fridayVillage || this.track.bridgeRavine || this.windcatcherScenery) && f.signKind) {
           const sign = new Graphics();
           sign.label = `friday:sign-${f.signKind}`;
           sign.position.set(f.startX * ppm, this.roadsideBaseY(f.startX));
@@ -243,9 +251,13 @@ export class TrackRenderer {
     }
   }
 
-  windExposureAt(x: number): number { return this.fridayVillage?.windExposureAt(x) ?? 1; }
+  windExposureAt(x: number): number {
+    return this.windcatcherScenery?.windExposureAt(x) ?? this.fridayVillage?.windExposureAt(x) ?? 1;
+  }
 
-  crowdIntensityAt(x: number): number { return this.fridayVillage?.crowdIntensityAt(x) ?? 0; }
+  crowdIntensityAt(x: number): number {
+    return this.windcatcherScenery?.crowdIntensityAt(x) ?? this.fridayVillage?.crowdIntensityAt(x) ?? 0;
+  }
 
   private lookupY(x: number): number { return sampleTrackHeight(this.track, x); }
 
@@ -262,6 +274,7 @@ export class TrackRenderer {
     const halfView = cam.viewportWidth / (2 * cam.scale);
     const left = cam.worldX * 44 - halfView - 160, right = cam.worldX * 44 + halfView + 160;
     this.fridayVillage?.update(left, right, time);
+    this.windcatcherScenery?.update(cam, left, right);
     this.terrain.updateView(left,right);
     const escarpment = this.escarpment;
     if (escarpment) {

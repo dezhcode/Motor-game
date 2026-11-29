@@ -459,7 +459,7 @@ export class PhysicsWorld {
       const rear = other === 'rear-wheel';
       const wheel = rear ? this.rearWheel : this.frontWheel;
       const surface = roadSurfaceAt(this.track, wheel.getPosition().x);
-      const gain = surface === 'wood' ? 1.04 : surface === 'dirt' ? .97 : .88;
+      const gain = surface === 'wood' ? 1.04 : surface === 'sand' ? .88 : .97;
       const grip = gain - (rear ? launchGripLoss * this.sandBreakaway *
         (surface === 'sand' ? 1 : surface === 'dirt' ? .42 : 0) : 0);
       contact.setFriction(roadGrip * grip);
@@ -846,7 +846,7 @@ export class PhysicsWorld {
         const roadAngle = this.roadAngleAt(pos.x);
         const error = Math.abs(normalizeAngle(this.chassis.getAngle() - roadAngle));
         const normalImpact = impactVy * Math.cos(roadAngle) + vel.x * Math.sin(roadAngle);
-        const clean = error <= .28 && normalImpact < 8;
+        const clean = error <= .28 && normalImpact < (this.track.cleanLandingImpactLimit ?? 8);
         this.landingEvent = { x: pos.x, quality: clean ? 'clean' : 'rough' };
         if (!clean && error < .86 && this.headGroundContacts === 0) {
           const retained = .92 - Math.min(.12, Math.max(0, error - .28) * .22);

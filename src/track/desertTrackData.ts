@@ -54,6 +54,8 @@ export interface TrackDefinition {
   airborneCoins?: readonly { x: number; height: number }[];
   fuelStops?: readonly number[];
   fuelRangeM?: number;
+  cleanLandingImpactLimit?: number;
+  cobbleRanges?: ReadonlyArray<readonly [number, number]>;
   softSandRanges?: ReadonlyArray<readonly [number, number]>;
   coinGroupStarts?: readonly number[];
   paintedFinish?: boolean;
@@ -66,10 +68,11 @@ export function isWoodenRoad(track: TrackDefinition, x: number): boolean {
     || Boolean(track.rampVisualRanges?.some(([start, end]) => x >= start && x < end));
 }
 
-export type RoadSurface = 'dirt' | 'sand' | 'wood';
+export type RoadSurface = 'dirt' | 'sand' | 'wood' | 'cobble';
 
 export function roadSurfaceAt(track: TrackDefinition, x: number): RoadSurface {
   if (isWoodenRoad(track, x)) return 'wood';
+  if (track.cobbleRanges?.some(([start, end]) => x >= start && x < end)) return 'cobble';
   return !track.softSandRanges || track.softSandRanges.some(([start, end]) => x >= start && x < end)
     ? 'sand' : 'dirt';
 }

@@ -1,9 +1,10 @@
 import type { VehicleId } from "../vehicles/vehicleCatalog";
 const BEST_TIME_KEY = "kavirsavar_best_time_ms_v1";
-type RecordRoute = "desert" | "wooden-bridge";
+type RecordRoute = "desert" | "wooden-bridge" | "windcatcher-bend";
 
 function bestTimeKey(vehicle: VehicleId, route: RecordRoute): string {
   if (route === "wooden-bridge") return `${BEST_TIME_KEY}_bridge_long_${vehicle}`;
+  if (route === "windcatcher-bend") return `${BEST_TIME_KEY}_windcatchers_${vehicle}`;
   return vehicle === "motorcycle" ? BEST_TIME_KEY : `${BEST_TIME_KEY}_${vehicle}`;
 }
 

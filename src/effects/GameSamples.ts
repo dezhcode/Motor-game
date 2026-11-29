@@ -25,6 +25,12 @@ const clips = {
   voiceWin: 'voice/24-arash-win',
   voiceLoss: 'voice/25-arash-loss',
   voiceRetry: 'voice/26-arash-retry',
+  windExit: '../windcatcher/03',
+  windClimb: '../windcatcher/04',
+  windQanat: '../windcatcher/05',
+  windFinish: '../windcatcher/06',
+  windClean: '../windcatcher/clean',
+  windLow: '../windcatcher/low',
 } as const;
 
 type Clip = keyof typeof clips;
@@ -65,7 +71,7 @@ export class GameSamples {
 
   public preload(): void {
     const priority: Clip[] = ['click', 'upgrade', 'high', 'ignition', 'fuelTick', 'voiceStart', 'crowd', 'wind'];
-    const rest = (Object.keys(clips) as Clip[]).filter(clip => !priority.includes(clip));
+    const rest = (Object.keys(clips) as Clip[]).filter(clip => !priority.includes(clip) && !clips[clip].startsWith('../'));
     const queue = [...priority, ...rest];
     const worker = async () => {
       for (let clip = queue.shift(); clip && !this.downloads.signal.aborted; clip = queue.shift()) {

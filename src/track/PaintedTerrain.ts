@@ -180,6 +180,9 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
   const paintedRoad = makeRoadTile(art.roadDepth);
   const sand = track.softSandRanges?.length ? tintRoad(paintedRoad, 'rgba(255,217,142,.40)', true) : null;
   const road = sand ? tintRoad(paintedRoad, 'rgba(109,69,38,.13)', false) : paintedRoad;
+  const cobble = track.cobbleRanges?.length
+    ? mirroredStrip(art.windcatcherCobbles, 348, SURFACE_HEIGHT, SURFACE_RESOLUTION)
+    : null;
   const deck = mirroredStrip(art.woodenDeck, 392, SURFACE_HEIGHT, SURFACE_RESOLUTION);
   const earth = mirroredStrip(art.earthStrata, 610, DETAIL_DEPTH, 1);
   const earthCtx = earth.canvas.getContext('2d')!;
@@ -249,6 +252,13 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
       for (const [start, end] of track.softSandRanges ?? []) {
         if (start * ppm < right + 1 && end * ppm > left - 1) {
           paintBand(surfaceCtx, path, sand, -ROAD_FAR_EDGE, start * ppm, end * ppm);
+        }
+      }
+    }
+    if (cobble) {
+      for (const [start, end] of track.cobbleRanges ?? []) {
+        if (start * ppm < right + 1 && end * ppm > left - 1) {
+          paintBand(surfaceCtx, path, cobble, -ROAD_FAR_EDGE, start * ppm, end * ppm);
         }
       }
     }

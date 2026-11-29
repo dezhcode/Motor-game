@@ -12,6 +12,7 @@ import type {
 import type { TutorialStepId } from "../tutorial/TutorialController";
 import { DriveControlArt } from "./GameControlsArtwork";
 import { RaceActionIcon } from "./GameUiArtwork";
+import { FRIDAY_NAMES, fridayArt } from "../story/dustyFridays";
 import { menuNumber } from "./MenuControls";
 
 interface HudOverlayProps {
@@ -96,6 +97,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     isTutorial && highlights.includes(action);
 
   const bannerText = hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
+  const routeDialogue = hud.routeDialogue;
   const paused = hud.phase === "paused";
 
   return (
@@ -168,7 +170,13 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <p role="status">{tutorialState.feedbackFa ?? tutorialState.instructionFa}</p>
           </section>
         )}
-        {!isTutorial && bannerText && (
+        {routeDialogue && (
+          <div className="windcatcher-radio" dir="rtl">
+            <img src={fridayArt(routeDialogue.speaker)} alt="" />
+            <p><b>{FRIDAY_NAMES[routeDialogue.speaker]}</b> {routeDialogue.line}</p>
+          </div>
+        )}
+        {!isTutorial && bannerText && !routeDialogue && (
           <div style={{ display: "flex", justifyContent: "center" }}>
             <div className="hint-banner">{bannerText}</div>
           </div>

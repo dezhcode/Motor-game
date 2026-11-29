@@ -149,3 +149,13 @@
   font-size: clamp(16px, 2.1vw, 23px);
   line-height: 1.45;
 }
+
+.windcatcher-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: #ffd88d;
+  font-size: clamp(12px, 2.1vw, 16px);
+}
+.windcatcher-result span { white-space: nowrap; }
+.windcatcher-result bdi { direction: ltr; font-variant-numeric: tabular-nums; }

@@ -279,3 +279,21 @@
   color: #e0ead9;
 }
 .race-bridge-goals li.is-earned strong { color: #ffdc93; }
+
+.windcatcher-radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(72vw, 490px);
+  margin: 0 auto;
+  padding: 4px 8px;
+  color: #fff0cb;
+  background: #102426ed;
+  border: 1px solid #b69662;
+  border-radius: 8px;
+  font-size: clamp(12px, 2.15vw, 16px);
+}
+.windcatcher-radio p { margin: 0; }
+.windcatcher-radio b { color: #ffd88d; white-space: nowrap; margin-inline-end: 4px; }
+.windcatcher-radio img { width: 30px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }

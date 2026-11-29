@@ -1,3 +1,4 @@
+import type { WindcatcherRideLine } from '../story/windcatcherDialogue';
 import {
   createInitialEngineAudioState,
   ENGINE_AUDIO_PATH,
@@ -196,6 +197,7 @@ export class DesertAudio {
   private samples: GameSamples | null = null;
   private useMotorcycleSamples = true;
   private readiedEngine = false;
+  private scriptedRide = false;
   private brakingOnSand = false;
   private skidding = false;
   private nearCrash = false;
@@ -588,7 +590,14 @@ export class DesertAudio {
     this.samples?.play('upgrade', .82, 'menu', 0, 500);
   }
 
-  public startRide(motorcycle: boolean, retry: boolean): void {
+  public playWindcatcherLine(cue: WindcatcherRideLine): void {
+    if (this.muted || this.destroyed || this.ctx?.state !== 'running') return;
+    this.samples?.stop('voice');
+    this.samples?.play(cue, .70, 'voice', 0, 650);
+  }
+
+  public startRide(motorcycle: boolean, retry: boolean, scripted = false): void {
+    this.scriptedRide = scripted;
     if (motorcycle !== this.useMotorcycleSamples) {
       this.useMotorcycleSamples = motorcycle;
       this.loadPromise = null;
@@ -605,11 +614,11 @@ export class DesertAudio {
     void this.ensureLoadedAndStarted();
     if (retry) this.samples?.play('retry', .31, 'ride', 0, 450);
     if (motorcycle) this.samples?.play('ignition', .44, 'ignition', retry ? .15 : 0, 550);
-    this.samples?.play(retry ? 'voiceRetry' : 'voiceStart', .60, 'voice', .38, 550);
+    if (!scripted) this.samples?.play(retry ? 'voiceRetry' : 'voiceStart', .60, 'voice', .38, 550);
   }
 
   private playRideVoice(cue: 'voiceJump' | 'voiceLanding' | 'voiceNearCrash' | 'voiceHit'): void {
-    if (!this.ctx || this.ctx.currentTime - this.lastRideVoice < 4) return;
+    if (this.scriptedRide || !this.ctx || this.ctx.currentTime - this.lastRideVoice < 4) return;
     if (this.samples?.play(cue, .54, 'voice')) this.lastRideVoice = this.ctx.currentTime;
   }
 
@@ -874,10 +883,10 @@ export class DesertAudio {
     }
   }
 
-  public playFinishChime(won = true): void {
+  public playFinishChime(won = true, withVoice = true): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     this.samples?.stopRide();
-    this.samples?.play(won ? 'voiceWin' : 'voiceLoss', .62, 'voice', .65, 350);
+    if (withVoice) this.samples?.play(won ? 'voiceWin' : 'voiceLoss', .62, 'voice', .65, 350);
     if (this.samples?.play(won ? 'win' : 'loss', .56, 'ride', 0, 300) || !won) return;
     try {
       const notes = [523.25, 659.25, 783.99];

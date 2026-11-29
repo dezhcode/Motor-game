@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BRIDGE_PANELS, BRIDGE_TITLE, bridgeArt, bridgeVoice } from '../story/bridgeDialogue';
+import type { StoryboardPanel } from '../story/storyboard';
 import { FRIDAY_NAMES, fridayArt } from '../story/dustyFridays';
 import { MenuButton, menuNumber } from './MenuControls';
 import { RaceActionIcon } from './GameUiArtwork';
@@ -15,15 +16,32 @@ interface Props {
   onExit: () => void;
 }
 
-export function BridgeChapter({ active, muted, onToggleMute, onRace, onExit }: Props) {
+export function BridgeChapter(props: Props) {
+  return <StoryboardChapter {...props} chapter="مرحلهٔ دوم" title={BRIDGE_TITLE}
+    ariaLabel="آشنایی آرش و رها" panels={BRIDGE_PANELS} art={bridgeArt} voice={bridgeVoice} />;
+}
+
+interface StoryboardProps extends Props {
+  chapter: string;
+  title: string;
+  ariaLabel: string;
+  panels: readonly StoryboardPanel[];
+  art: (file: string) => string;
+  voice: (file: string) => string;
+  finalAction?: string;
+  resultDetails?: ReactNode;
+}
+
+export function StoryboardChapter({ active, muted, onToggleMute, onRace, onExit, chapter,
+  title: chapterTitle, ariaLabel, panels, art, voice, finalAction = 'شروع مرحله', resultDetails }: StoryboardProps) {
   const player = useRef<HTMLAudioElement>(null);
   const attempted = useRef<string | undefined>(undefined);
   const [panel, setPanel] = useState(0);
   const [playback, setPlayback] = useState<Playback>('ready');
   const [time, setTime] = useState(0);
-  const { file, title, start, dialogue } = BRIDGE_PANELS[panel];
+  const { file, audioFile = file, title, start, dialogue } = panels[panel];
   const currentLine = dialogue.reduce((line, cue) => cue.start <= start + time ? cue : line, dialogue[0]);
-  const next = BRIDGE_PANELS[panel + 1];
+  const next = panels[panel + 1];
   const playing = playback === 'playing';
 
   useEffect(() => {
@@ -34,21 +52,21 @@ export function BridgeChapter({ active, muted, onToggleMute, onRace, onExit }: P
       return;
     }
     const delay = window.setTimeout(() => {
-      if (attempted.current === file) return;
-      attempted.current = file;
+      if (attempted.current === audioFile) return;
+      attempted.current = audioFile;
       void audio.play().catch(() => {});
     }, 0);
     return () => {
       window.clearTimeout(delay);
       audio.pause();
     };
-  }, [active, file]);
+  }, [active, audioFile]);
 
   useEffect(() => {
     if (!next) return;
     const image = new Image();
-    image.src = bridgeArt(next.file);
-  }, [next]);
+    image.src = art(next.file);
+  }, [art, next]);
 
   const togglePlayback = () => {
     const audio = player.current;
@@ -82,15 +100,15 @@ export function BridgeChapter({ active, muted, onToggleMute, onRace, onExit }: P
   const playLabel = playing ? 'مکث' : playback === 'ended' ? 'پخش دوبارهٔ قاب' : 'پخش گفت‌وگو';
 
   return (
-    <section className="friday-chapter bridge-chapter" dir="rtl" aria-label="آشنایی آرش و رها">
-      <audio key={file} ref={player} src={bridgeVoice(file)} preload="auto" muted={muted}
+    <section className="friday-chapter bridge-chapter" dir="rtl" aria-label={ariaLabel}>
+      <audio key={audioFile} ref={player} src={voice(audioFile)} preload="auto" muted={muted}
         onTimeUpdate={event => setTime(event.currentTarget.currentTime)}
         onPlaying={() => setPlayback('playing')}
         onPause={event => { if (!event.currentTarget.ended) setPlayback('ready'); }}
         onEnded={() => setPlayback('ended')} onError={() => setPlayback('failed')} />
-      <img className="friday-frame" src={bridgeArt(file)} alt="" draggable={false} />
+      <img className="friday-frame" src={art(file)} alt="" draggable={false} />
       <header className="friday-header">
-        <div className="friday-heading"><span>مرحلهٔ دوم</span><h1>{BRIDGE_TITLE}</h1></div>
+        <div className="friday-heading"><span>{chapter}</span><h1>{chapterTitle}</h1></div>
         <div className="friday-tools">
           <MenuButton className="friday-action friday-voice" aria-label={playLabel} title={playLabel}
             disabled={!active} onClick={togglePlayback}>
@@ -100,7 +118,7 @@ export function BridgeChapter({ active, muted, onToggleMute, onRace, onExit }: P
             aria-pressed={!muted} onClick={onToggleMute}>
             <RaceActionIcon kind="sound" active={!muted} />
           </MenuButton>
-          <MenuButton className="friday-action" aria-label="رد کردن گفت‌وگو" onClick={startRace}>رد کردن</MenuButton>
+          {!resultDetails && <MenuButton className="friday-action" aria-label="رد کردن گفت‌وگو" onClick={startRace}>رد کردن</MenuButton>}
           <MenuButton className="friday-action" onClick={onExit}>مرحله‌ها</MenuButton>
         </div>
       </header>
@@ -111,15 +129,16 @@ export function BridgeChapter({ active, muted, onToggleMute, onRace, onExit }: P
         <div className="friday-copy">
           <div className="friday-scene-meta">
             <h2>{title}</h2>
-            <span>قاب {menuNumber.format(panel + 1)} از {menuNumber.format(BRIDGE_PANELS.length)}</span>
+            {panels.length > 1 && <span>قاب {menuNumber.format(panel + 1)} از {menuNumber.format(panels.length)}</span>}
             <span className="bridge-speaker">{FRIDAY_NAMES[currentLine.speaker]}</span>
           </div>
           <p className="bridge-line">{currentLine.line}</p>
+          {resultDetails}
           {playback === 'failed' && <p role="status">صدای این قاب بارگذاری نشد.</p>}
         </div>
         <div className="friday-nav">
           <MenuButton tone="amber" icon={next ? 'left' : 'play'} className="friday-action" onClick={advance}>
-            {next ? 'بعدی' : 'شروع مرحله'}
+            {next ? 'بعدی' : finalAction}
           </MenuButton>
         </div>
       </div>

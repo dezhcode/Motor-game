@@ -76,7 +76,7 @@ export const PauseOverlay: React.FC<{
           )}
           {!isTutorial && onExitToMenu && (
             <button type="button" className="race-button" onClick={onExitToMenu}>
-              {mode === 'story' ? 'بازگشت به داستان' : mode === 'bridge' ? 'بازگشت به مرحله‌ها' : 'منوی اصلی'}
+              {mode === 'story' ? 'بازگشت به داستان' : (mode === 'bridge' || mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : 'منوی اصلی'}
             </button>
           )}
         </div>
@@ -243,9 +243,10 @@ export const FinishOverlay: React.FC<{
   isNewRecord: boolean;
   bridgePlace?: 1 | 2;
   bridgeGoals?: readonly BridgeGoalResult[];
+  onNextStage?: () => void;
   onReplay: () => void;
   onExitToMenu?: () => void;
-}> = ({ elapsedMs, bestTimeMs, isNewRecord, bridgePlace, bridgeGoals, onReplay, onExitToMenu }) => {
+}> = ({ elapsedMs, bestTimeMs, isNewRecord, bridgePlace, bridgeGoals, onNextStage, onReplay, onExitToMenu }) => {
   const stars = elapsedMs <= (bridgePlace ? 78000 : 24000) ? 3 : elapsedMs <= (bridgePlace ? 100000 : 32000) ? 2 : 1;
   return (
     <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-label="پایان مسیر" aria-modal="true" dir="rtl">
@@ -291,6 +292,9 @@ export const FinishOverlay: React.FC<{
           <button type="button" className="race-button race-button-primary" onClick={onReplay} autoFocus>
             <RaceActionIcon kind="restart" /> دوباره بازی کن
           </button>
+          {onNextStage && <button type="button" className="race-button" onClick={onNextStage}>
+            <MenuIcon name="play" /> پیچ بادگیرها
+          </button>}
           {onExitToMenu && (
             <button type="button" className="race-button" onClick={onExitToMenu}>
               <MenuIcon name={bridgePlace ? 'book' : 'garage'} /> {bridgePlace ? 'بازگشت به مرحله‌ها' : 'گاراژ و فروشگاه'}

@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from 'vitest';
+import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { FridayRival } from '../story/fridayRival';
+import { FRIDAY_COMPLETE } from '../story/dustyFridays';
+import { saveBestTimeIfFaster, loadBestTimeMs } from '../storage/bestTimeStorage';
+import { canEnterWindcatcher, finishBridgeRace, GARAGE_KEY, loadGarage } from '../storage/garageStorage';
+import { QANAT, WINDCATCHER_TRACK, qualifiedForCityRace } from '../story/windcatcherTrack';
+import { RideCollectibles } from '../track/RideCollectibles';
+import { roadSurfaceAt, sampleTrackHeight } from '../track/desertTrackData';
+import { vehiclePhysics } from '../vehicles/vehicleCatalog';
+
+const step = 1 / 60;
+
+function ride(useLowRoute: boolean, balanceJump = false) {
+  const world = new PhysicsWorld(WINDCATCHER_TRACK, vehiclePhysics('motorcycle'));
+  const fuel = new RideCollectibles(WINDCATCHER_TRACK);
+  const neutral = { throttle: false, brake: false, leanLeft: false, leanRight: false, anyActive: false };
+  let snap = world.step(0, neutral, false);
+  let frames = 0;
+  let touchedQanatFloor = false;
+  let collectedAfterQanat = false;
+  let leftQanatAt = 0;
+  let approachAt = 0;
+  let landedX = 0;
+  while (!snap.finished && !snap.crashedReason && frames < 60 * 115) {
+    const x = snap.chassis.x;
+    const slowing = useLowRoute && x >= QANAT.lipX - 10 && x < QANAT.floorStartX;
+    const inFlight = !snap.frontGrounded && !snap.rearGrounded;
+    const brake = (slowing && snap.chassisVelX > 4.9) ||
+      (balanceJump && inFlight && x > QANAT.lipX && x < QANAT.floorEndX && snap.chassis.angle > .12);
+    const throttle = fuel.fuel > 0 && !brake && (!slowing || snap.chassisVelX < 4.3);
+    snap = world.step(step, { ...neutral, throttle, brake, anyActive: throttle || brake }, true);
+    const found = fuel.update(step, snap.chassis.x, snap.chassis.y, throttle, true);
+    if (!approachAt && snap.chassis.x >= QANAT.lipX - 10) approachAt = frames * step;
+    if (!leftQanatAt && snap.chassis.x >= QANAT.fuelX + 1) leftQanatAt = frames * step;
+    if (snap.chassis.x >= QANAT.floorStartX && snap.chassis.x <= QANAT.floorEndX) {
+      touchedQanatFloor ||= snap.frontGrounded || snap.rearGrounded;
+    }
+    if (snap.motorcycleLanding?.quality === 'clean' && snap.chassis.x >= QANAT.lipX && snap.chassis.x <= QANAT.fuelX) {
+      landedX = snap.chassis.x;
+    }
+    collectedAfterQanat ||= found.some(pickup => pickup.x === QANAT.fuelX && pickup.kind === 'fuel');
+    frames++;
+  }
+  return { snap, time: frames * step * 1000, leftQanatAt, approachAt,
+    touchedQanatFloor, collectedAfterQanat, landedX };
+}
+
+describe('Windcatcher Bend', () => {
+  it('uses 900 m of continuous terrain, village cobbles and a shared refill', () => {
+    const track = WINDCATCHER_TRACK;
+    expect(track.finishX - track.startX).toBe(900);
+    expect(roadSurfaceAt(track, 32)).toBe('cobble');
+    expect(roadSurfaceAt(track, 265)).toBe('sand');
+    expect(roadSurfaceAt(track, 882)).toBe('cobble');
+    expect(sampleTrackHeight(track, QANAT.lipX) - sampleTrackHeight(track, 464)).toBeGreaterThan(1.5);
+    expect(sampleTrackHeight(track, QANAT.fuelX)).toBeCloseTo(sampleTrackHeight(track, 488));
+  });
+
+  it('lets the unupgraded bike jump the qanat or take the floor and collect the same fuel', () => {
+    const jump = ride(false);
+    const low = ride(true);
+    expect(jump.snap.finished).toBe(true);
+    expect(low.snap.finished).toBe(true);
+    expect(jump.touchedQanatFloor).toBe(false);
+    expect(low.touchedQanatFloor).toBe(true);
+    expect(jump.collectedAfterQanat && low.collectedAfterQanat).toBe(true);
+    expect((low.leftQanatAt - low.approachAt) - (jump.leftQanatAt - jump.approachAt)).toBeGreaterThan(.6);
+    expect(qualifiedForCityRace(jump.time)).toBe(true);
+    expect(qualifiedForCityRace(low.time)).toBe(false);
+    const controlled = ride(false, true);
+    expect(controlled.landedX).toBeGreaterThanOrEqual(QANAT.landingStartX);
+    expect(controlled.landedX).toBeLessThanOrEqual(QANAT.landingEndX);
+    expect(controlled.snap.finished).toBe(true);
+  });
+
+  it('unlocks only after the bridge and preserves prior bridge records', () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: { getItem: (key: string) => data.get(key), setItem: (key: string, value: string) => data.set(key, value) },
+    });
+    try {
+      data.set(GARAGE_KEY, JSON.stringify({ version: 1, friday: { scene: FRIDAY_COMPLETE, place: 2 } }));
+      expect(canEnterWindcatcher(loadGarage())).toBe(false);
+      saveBestTimeIfFaster(84_000, 'motorcycle', 'wooden-bridge');
+      expect(canEnterWindcatcher(loadGarage())).toBe(true);
+      data.clear();
+      data.set(GARAGE_KEY, JSON.stringify({ version: 1, friday: { scene: FRIDAY_COMPLETE, place: 2 } }));
+      finishBridgeRace(2, 84_000, false);
+      expect(canEnterWindcatcher(loadGarage())).toBe(true);
+      saveBestTimeIfFaster(80_000, 'motorcycle', 'windcatcher-bend');
+      expect(loadBestTimeMs('motorcycle', 'wooden-bridge')).toBeNull();
+      expect(loadBestTimeMs('motorcycle', 'windcatcher-bend')).toBe(80_000);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('lets Raha finish the same timed route', () => {
+    const raha = new FridayRival(WINDCATCHER_TRACK);
+    let frames = 0;
+    while (!raha.pose.finished && !raha.pose.crashedReason && frames++ < 60 * 110) raha.step(step, true);
+    expect(raha.pose.finished).toBe(true);
+  });
+});

@@ -1,3 +1,4 @@
+import { loadBestTimeMs } from './bestTimeStorage';
 import { BRIDGE_GOALS, BRIDGE_TIME_TARGET_MS, type BridgeGoalId, type BridgeGoalResult } from '../story/bridgeGoals';
 import {
   normalizeUpgradeLevels,
@@ -28,6 +29,7 @@ export interface GarageProgress {
   upgrades?: Partial<Record<VehicleId, UpgradeLevels>>;
   friday?: { scene: number; place?: FridayPlace };
   bridgeGoals?: BridgeGoalId[];
+  bridgeFinished?: true;
 }
 export const GARAGE_KEY = "kavirsavar_garage_v1";
 const fresh = (): GarageProgress => ({
@@ -64,6 +66,7 @@ export function validateGarage(value: unknown): GarageProgress {
         : 0,
     owned,
     ...(bridgeGoals.length ? { bridgeGoals } : {}),
+    ...(raw.bridgeFinished === true ? { bridgeFinished: true as const } : {}),
     ...(scene || place ? { friday: { scene, ...(place ? { place } : {}) } } : {}),
     ...(raw.upgrades && typeof raw.upgrades === "object"
       ? {
@@ -147,12 +150,19 @@ export function finishBridgeRace(place: FridayPlace, elapsedMs: number, cleanLan
       earned: achieved[goal.id] && !previouslyClaimed ? goal.coins : 0 };
   });
   const newlyEarned = goals.filter(goal => goal.earned > 0);
-  if (!newlyEarned.length) return { progress: state, goals };
+  if (!newlyEarned.length && state.bridgeFinished) return { progress: state, goals };
   return { progress: saveGarage({
     ...state,
+    bridgeFinished: true,
     coins: Math.min(1_000_000_000, state.coins + newlyEarned.reduce((sum, goal) => sum + goal.earned, 0)),
     bridgeGoals: [...state.bridgeGoals ?? [], ...newlyEarned.map(goal => goal.id)],
   }), goals };
+}
+
+export function canEnterWindcatcher(progress: GarageProgress): boolean {
+  return progress.friday?.scene === FRIDAY_COMPLETE &&
+    (progress.bridgeFinished === true || Boolean(progress.bridgeGoals?.length) ||
+      loadBestTimeMs('motorcycle', 'wooden-bridge') !== null);
 }
 
 export function buyVehicle(id: VehicleId): {
