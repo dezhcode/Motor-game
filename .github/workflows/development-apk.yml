@@ -57,6 +57,9 @@ jobs:
               cmp "$clip" "dist/${clip#public/}"
             done
           done
+          for asset in public/assets/art/windcatcher-route/*.webp public/assets/audio/windcatcher/*.mp3; do
+            cmp "$asset" "dist/${asset#public/}"
+          done
           node --input-type=module - <<'JS'
           import { writeFileSync } from 'node:fs';
           writeFileSync('dist/build-info.json', JSON.stringify({
@@ -119,21 +122,37 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.4.1-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.4.2-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
-          import struct, sys
+          import re, struct, sys
           from zipfile import ZipFile
           with ZipFile(sys.argv[1]) as archive:
-              paths = [n for n in archive.namelist() if n.startswith('res/') and n.endswith('/kavirsavar_launcher_art_v1.png')]
-              if len(paths) != 1:
-                  raise SystemExit('New launcher artwork missing from APK')
-              data = archive.read(paths[0])
-              if data[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>II', data[16:24]) != (512, 512):
-                  raise SystemExit('Unexpected launcher art format or size')
-              print('Verified new 512x512 launcher artwork:', paths[0])
+              names = archive.namelist()
+              def check_size(filename, size):
+                  data = archive.read(filename)
+                  assert data[:8] == b'\x89PNG\r\n\x1a\n', filename
+                  assert struct.unpack('>II', data[16:24]) == (size, size), filename
+
+              for density, legacy, layer in [('mdpi', 48, 108), ('hdpi', 72, 162),
+                      ('xhdpi', 96, 216), ('xxhdpi', 144, 324), ('xxxhdpi', 192, 432)]:
+                  for name, size in [('ic_launcher', legacy), ('ic_launcher_round', legacy),
+                          ('ic_launcher_foreground', layer)]:
+                      pattern = rf'res/mipmap-{density}(?:-v\d+)?/{name}\.png'
+                      matches = [path for path in names if re.fullmatch(pattern, path)]
+                      assert len(matches) == 1, pattern
+                      check_size(matches[0], size)
+
+              backdrop = [path for path in names if path.endswith('/kavirsavar_launcher_desert.png')]
+              assert len(backdrop) == 1, 'Adaptive backdrop missing'
+              check_size(backdrop[0], 432)
+              for name in ('ic_launcher', 'ic_launcher_round'):
+                  assert f'res/mipmap-anydpi-v26/{name}.xml' in names, name
+              assert 'res/drawable/ic_launcher_monochrome.xml' in names, 'Themed icon missing'
+              print('Verified launcher artwork at all five densities, with adaptive and themed icons')
           PY
+          cp docs/artwork/KavirSavar-Android-Icon.png apk/
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "apk/$name" > apk/SIGNATURE.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "apk/$name" > apk/ANDROID-INFO.txt
           python3 - <<'PY'
@@ -159,11 +178,9 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          Arash rides his teal number 17 motorcycle in the game and on the main menu. The loading screen shows Arash and Raha racing through the village.
-          This build includes the compact garage panel, two-row race HUD, updated finish screen, breakable props, and replayable Dusty Fridays race.
-          Dusty Fridays now has a painted village hillside, a finish mark on the road surface, and a fixed finish-line camera as both racers ride out of frame.
-
-          The APK includes the offline menu soundtrack, gameplay sound effects, and all nine Persian story tracks.
+          Includes the 900 m Windcatcher Bend stage with layered scenery, dedicated road textures and its voiced Persian storyboard.
+          The redesigned launcher shows Arash on the teal number 17 motorcycle. The APK includes adaptive, round, rounded-square and themed resources, and the full-size artwork is attached.
+          The offline build includes music and Persian voice clips.
 
           Source branch: codex/development
           Source commit: ${GITHUB_SHA}
@@ -175,4 +192,4 @@ jobs:
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.4.1 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.4.2 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
