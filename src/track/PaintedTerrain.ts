@@ -89,6 +89,34 @@ function makeRoadTile(texture: Texture): Tile {
   return { canvas, height: SURFACE_HEIGHT, resolution };
 }
 
+function makeCobbleLane(texture: Texture): Tile {
+  const resolution = SURFACE_RESOLUTION;
+  const width = ROAD_TILE_WIDTH * resolution;
+  const canvas = makeCanvas(2 * width, SURFACE_HEIGHT * resolution);
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(texture.source.resource as CanvasImageSource, 0, 0, width, canvas.height);
+  const mask = makeCanvas(width, canvas.height);
+  const maskCtx = mask.getContext('2d')!;
+  for (let i = 0; i < width; i++) {
+    const x = i / resolution;
+    const back = (ROAD_FAR_EDGE + farShoulderOffset(x) + 3 + 1.5 * Math.sin(x / 5.9)) * resolution;
+    const front = (ROAD_FAR_EDGE + 18 + 2 * Math.sin(x / 11) + 1.3 * Math.sin(x / 4.3)) * resolution;
+    const fade = maskCtx.createLinearGradient(0, back, 0, front);
+    fade.addColorStop(0, 'transparent');
+    fade.addColorStop(.18, 'black');
+    fade.addColorStop(.82, 'black');
+    fade.addColorStop(1, 'transparent');
+    maskCtx.fillStyle = fade;
+    maskCtx.fillRect(i, back, 1, front - back);
+  }
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.drawImage(mask, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  mirrorRightHalf(ctx);
+  return { canvas, height: SURFACE_HEIGHT, resolution };
+}
+
 function tintRoad(road: Tile, color: string, loose: boolean): Tile {
   const canvas = makeCanvas(road.canvas.width, road.canvas.height);
   const ctx = canvas.getContext('2d')!;
@@ -177,20 +205,21 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
   const root = new Container({ label: 'terrain:chunks' });
   const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
   const profile = terrainProfile(track);
-  const paintedRoad = makeRoadTile(art.roadDepth);
-  const sand = track.softSandRanges?.length ? tintRoad(paintedRoad, 'rgba(255,217,142,.40)', true) : null;
+  const villageRoad = Boolean(track.cobbleRanges?.length);
+  const groundColor = villageRoad ? '#765039' : SOIL_BASE;
+  const paintedRoad = makeRoadTile(villageRoad ? art.windcatcherDirt : art.roadDepth);
+  const sand = track.softSandRanges?.length
+    ? tintRoad(paintedRoad, villageRoad ? 'rgba(251,217,157,.25)' : 'rgba(255,217,142,.40)', true) : null;
   const road = sand ? tintRoad(paintedRoad, 'rgba(109,69,38,.13)', false) : paintedRoad;
-  const cobble = track.cobbleRanges?.length
-    ? mirroredStrip(art.windcatcherCobbles, 348, SURFACE_HEIGHT, SURFACE_RESOLUTION)
-    : null;
+  const cobble = villageRoad ? makeCobbleLane(art.windcatcherCobbles) : null;
   const deck = mirroredStrip(art.woodenDeck, 392, SURFACE_HEIGHT, SURFACE_RESOLUTION);
-  const earth = mirroredStrip(art.earthStrata, 610, DETAIL_DEPTH, 1);
+  const earth = mirroredStrip(villageRoad ? art.windcatcherEarth : art.earthStrata, 610, DETAIL_DEPTH, 1);
   const earthCtx = earth.canvas.getContext('2d')!;
   const shade = earthCtx.createLinearGradient(0, 0, 0, earth.height);
   shade.addColorStop(0, 'rgba(61, 21, 8, 0.30)');
   shade.addColorStop(0.15, 'rgba(61, 21, 8, 0)');
   shade.addColorStop(0.75, 'rgba(105, 51, 31, 0)');
-  shade.addColorStop(1, SOIL_BASE);
+  shade.addColorStop(1, groundColor);
   earthCtx.fillStyle = shade;
   earthCtx.fillRect(0, 0, earth.canvas.width, earth.height);
 
@@ -233,7 +262,7 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     for (const point of path) soilCtx.lineTo(point.x, point.y + SOIL_TOP);
     soilCtx.lineTo(path.at(-1)!.x, bottom);
     soilCtx.closePath();
-    soilCtx.fillStyle = SOIL_BASE;
+    soilCtx.fillStyle = groundColor;
     soilCtx.fill();
     soilCtx.clip();
     paintBand(soilCtx, path, earth, SOIL_TOP);
@@ -248,20 +277,40 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     surfaceCtx.scale(SURFACE_RESOLUTION, SURFACE_RESOLUTION);
     surfaceCtx.translate(1 - left, -surfaceTop);
     paintBand(surfaceCtx, path, road, -ROAD_FAR_EDGE);
-    if (sand) {
-      for (const [start, end] of track.softSandRanges ?? []) {
-        if (start * ppm < right + 1 && end * ppm > left - 1) {
-          paintBand(surfaceCtx, path, sand, -ROAD_FAR_EDGE, start * ppm, end * ppm);
+    let materialLayer: HTMLCanvasElement | undefined;
+    const paintMaterial = (tile: Tile, ranges: NonNullable<TrackDefinition['softSandRanges']>, fadeMeters: number) => {
+      for (const [start, end] of ranges) {
+        const startX = start * ppm;
+        const endX = end * ppm;
+        if (startX >= right + 1 || endX <= left - 1) continue;
+        if (fadeMeters === 0) {
+          paintBand(surfaceCtx, path, tile, -ROAD_FAR_EDGE, startX, endX);
+          continue;
         }
+        materialLayer ??= makeCanvas(surfaceCanvas.width, surfaceCanvas.height);
+        const ctx = materialLayer.getContext('2d')!;
+        ctx.resetTransform();
+        ctx.clearRect(0, 0, materialLayer.width, materialLayer.height);
+        ctx.setTransform(surfaceCtx.getTransform());
+        paintBand(ctx, path, tile, -ROAD_FAR_EDGE, startX, endX);
+        const fade = Math.min(.5, fadeMeters * ppm / (endX - startX));
+        const blend = ctx.createLinearGradient(startX, 0, endX, 0);
+        blend.addColorStop(0, 'transparent');
+        blend.addColorStop(fade, 'black');
+        blend.addColorStop(1 - fade, 'black');
+        blend.addColorStop(1, 'transparent');
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillStyle = blend;
+        ctx.fillRect(left - 1, surfaceTop, width, surfaceBottom - surfaceTop);
+        ctx.globalCompositeOperation = 'source-over';
+        surfaceCtx.save();
+        surfaceCtx.resetTransform();
+        surfaceCtx.drawImage(materialLayer, 0, 0);
+        surfaceCtx.restore();
       }
-    }
-    if (cobble) {
-      for (const [start, end] of track.cobbleRanges ?? []) {
-        if (start * ppm < right + 1 && end * ppm > left - 1) {
-          paintBand(surfaceCtx, path, cobble, -ROAD_FAR_EDGE, start * ppm, end * ppm);
-        }
-      }
-    }
+    };
+    if (sand) paintMaterial(sand, track.softSandRanges ?? [], villageRoad ? 3.4 : 0);
+    if (cobble) paintMaterial(cobble, track.cobbleRanges ?? [], 6);
     if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
       surfaceCtx.clearRect(openSpan.left, surfaceTop, openSpan.right - openSpan.left, surfaceBottom - surfaceTop);
     }

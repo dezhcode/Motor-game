@@ -136,6 +136,41 @@ class CheeringCrowd {
   }
 }
 
+export interface VillageLayout {
+  buildings: readonly (readonly [key: keyof typeof BUILDING_FOOTINGS, x: number, width: number])[];
+  pennants: readonly (readonly [x: number, width: number, seed: number])[];
+  roadsideProps: readonly (readonly [name: RoadsideProp, x: number, width: number])[];
+  crowds: readonly (readonly [x: number, height: number, phase: number])[];
+  nearFences: readonly (readonly [x: number, width: number])[];
+  openRoad: readonly [exitX: number, entryX: number];
+  defaultFinishArch?: boolean;
+}
+
+function fridayLayout(track: TrackDefinition): VillageLayout {
+  const finish = track.finishX;
+  const lastDeparture = track.bridgeRavine ? 61.5 + 362 / (2 * ppm) : 84 + 332 / (2 * ppm);
+  return {
+    buildings: [
+      ['villageOasis', 3, 303], ['villageCaravanserai', 13.6, 426],
+      ['villageWindcatchers', 25, 300], ['villageCaravanserai', 38, 394],
+      ['villageOasis', 50.4, 362], ['villageWindcatchers', 61.5, 362],
+      ...(track.bridgeRavine ? [] : [['villageOasis', 84, 332]] as const),
+      ['villageWindcatchers', finish - 24, 299], ['villageCaravanserai', finish - 7, 450],
+    ],
+    pennants: [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [finish - 16, 255, 4], [finish - 5, 208, 5]],
+    roadsideProps: [
+      ['repair-bench', 1.3, 97], ['date-cart', 29.1, 98], ['water-jars', 40.5, 64],
+      ['kilim-rack', 48.3, 102], ['tea-stand', 57.3, 96], ['date-palms', 75, 138],
+      ['fountain', 92.8, 77], ['date-cart', 106.7, 91], ['repair-bench', finish - 35, 82],
+      ['water-jars', finish - 17.5, 58], ['prize-podium', finish + 4.2, 119],
+    ],
+    crowds: [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [finish - 13.5, 73, 6], [finish - 5.9, 63, 5]],
+    nearFences: [[2.4, 135], [15.6, 120], [finish - 16, 132], [finish - 6.7, 124], [finish + 5, 135]],
+    openRoad: [lastDeparture, finish - 24 - 299 / (2 * ppm)],
+    defaultFinishArch: true,
+  };
+}
+
 /** All decorations sit beyond the far shoulder and have no physics fixtures. */
 export class FridayVillage {
   readonly root = new Container();
@@ -144,11 +179,10 @@ export class FridayVillage {
   private readonly openRoad: readonly [exitX: number, entryX: number];
   private readonly props: { view: Container; x: number; reach: number; animate?: (time: number) => void }[] = [];
 
-  constructor(art: GameArtwork, track: TrackDefinition, roadsideY: (x: number) => number) {
+  constructor(art: GameArtwork, track: TrackDefinition, roadsideY: (x: number) => number, layout = fridayLayout(track)) {
     this.root.label = 'friday:village';
     this.roadsideForeground.label = 'friday:road-surface-decor';
     const roadY = (x: number) => -sampleTrackHeight(track, x) * ppm;
-    const finish = track.finishX;
     const add = (parent: Container, view: Container, x: number, y: number, reach: number, animate?: (time: number) => void) => {
       view.position.set(x * ppm, y);
       parent.addChild(view);
@@ -171,37 +205,14 @@ export class FridayVillage {
       const group = new Container({ label: `friday:${key}` });
       group.addChild(masonryFooting(span, wallBase), view);
       add(this.root, group, x, wallBase, width / 2);
-      const halfWidthM = width / (2 * ppm);
-      return { startX: x - halfWidthM, endX: x + halfWidthM };
     };
-    building('villageOasis', 3, 303);
-    building('villageCaravanserai', 13.6, 426);
-    building('villageWindcatchers', 25, 300);
-    building('villageCaravanserai', 38, 394);
-    building('villageOasis', 50.4, 362);
-    const windcatchers = building('villageWindcatchers', 61.5, 362);
-    const lastDeparture = track.bridgeRavine ? windcatchers : building('villageOasis', 84, 332);
-    const firstArrival = building('villageWindcatchers', finish - 24, 299);
-    building('villageCaravanserai', finish - 7, 450);
-    this.openRoad = [lastDeparture.endX, firstArrival.startX];
+    for (const [key, x, width] of layout.buildings) building(key, x, width);
+    this.openRoad = layout.openRoad;
 
-    for (const [x, width, seed] of [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [finish - 16, 255, 4], [finish - 5, 208, 5]]) {
+    for (const [x, width, seed] of layout.pennants) {
       add(this.root, pennants(width, seed, groundDelta(roadsideY, x)), x, roadsideY(x), width / 2);
     }
-    const roadsideProps = [
-      ['repair-bench', 1.3, 97],
-      ['date-cart', 29.1, 98],
-      ['water-jars', 40.5, 64],
-      ['kilim-rack', 48.3, 102],
-      ['tea-stand', 57.3, 96],
-      ['date-palms', 75, 138],
-      ['fountain', 92.8, 77],
-      ['date-cart', 106.7, 91],
-      ['repair-bench', finish - 35, 82],
-      ['water-jars', finish - 17.5, 58],
-      ['prize-podium', finish + 4.2, 119],
-    ] as const;
-    for (const [name, x, width] of roadsideProps) {
+    for (const [name, x, width] of layout.roadsideProps) {
       const ravine = track.bridgeRavine;
       if (ravine && x >= ravine.startX && x <= ravine.endX) continue;
       const [left, right, base] = PROP_FOOTINGS[name];
@@ -214,7 +225,7 @@ export class FridayVillage {
       const baseY = Math.max(...span.map(point => point.y));
       add(this.root, sprite, x, baseY, width / 2);
     }
-    for (const [x, height, phase] of [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [finish - 13.5, 73, 6], [finish - 5.9, 63, 5]]) {
+    for (const [x, height, phase] of layout.crowds) {
       this.crowdLocations.push(x);
       const ground = groundDelta(roadsideY, x);
       const crowd = new CheeringCrowd(art.fridayCrowd, height, phase % 2 > 0, ground);
@@ -222,12 +233,15 @@ export class FridayVillage {
       const width = height * 2.17;
       add(this.root, spectatorFence(art.fridayFence, width, height * .56, 'far', ground), x, roadsideY(x) + 4, width / 2);
     }
-    for (const [x, width] of [[2.4, 135], [15.6, 120], [finish - 16, 132], [finish - 6.7, 124], [finish + 5, 135]]) {
+    for (const [x, width] of layout.nearFences) {
       add(this.roadsideForeground, spectatorFence(art.fridayFence, width, 32, 'near', groundDelta(roadY, x)),
         x, roadY(x) + ROAD_NEAR_EDGE + 35, width / 2);
     }
-    const archGround = terrainUnder(roadsideY, finish);
-    add(this.root, finishArch(art.fridayFinishArch), finish, Math.max(archGround(-87), archGround(87)), 126);
+    if (layout.defaultFinishArch) {
+      const finish = track.finishX;
+      const archGround = terrainUnder(roadsideY, finish);
+      add(this.root, finishArch(art.fridayFinishArch), finish, Math.max(archGround(-87), archGround(87)), 126);
+    }
   }
 
   windExposureAt(x: number): number {
