@@ -149,7 +149,8 @@ jobs:
               check_size(backdrop[0], 432)
               for name in ('ic_launcher', 'ic_launcher_round'):
                   assert f'res/mipmap-anydpi-v26/{name}.xml' in names, name
-              assert 'res/drawable/ic_launcher_monochrome.xml' in names, 'Themed icon missing'
+              assert any(re.fullmatch(r'res/drawable(?:-[^/]+)?/ic_launcher_monochrome\.xml', path)
+                         for path in names), 'Themed icon missing'
               print('Verified launcher artwork at all five densities, with adaptive and themed icons')
           PY
           cp docs/artwork/KavirSavar-Android-Icon.png apk/
