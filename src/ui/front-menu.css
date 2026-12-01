@@ -351,17 +351,17 @@
   .front-menu .front-footer .front-button { min-height: 96px; font-size: 34px; }
   .front-screen-garage .front-footer { bottom: 22px; }
   .front-garage-work { inset-block: 190px 142px; gap: 24px; }
-  .front-service { gap: 8px; padding: 12px; }
+  .front-service { gap: 6px; padding: 10px 12px; }
   .front-service h2 { font-size: 32px; }
   .front-service header .front-icon { width: 31px; height: 31px; }
-  .front-part { min-height: 81px; grid-template-columns: 60px minmax(0, 1fr) 128px; gap: 9px; }
-  .front-part > img { width: 60px; height: 60px; }
-  .front-part strong { font-size: 29px; }
+  .front-part { min-height: 72px; grid-template-columns: 56px minmax(0, 1fr) 128px; gap: 9px; }
+  .front-part > img { width: 54px; height: 54px; }
+  .front-part strong { font-size: 27px; }
   .front-part-level { gap: 3px; }
   .front-part-level i { width: 12px; height: 6px; }
-  .front-part-level span { font-size: 25px; }
-  .front-part-benefit { font-size: 18px; }
-  .front-menu .front-part .front-button { min-height: 67px; font-size: 30px; }
+  .front-part-level span { font-size: 22px; }
+  .front-part-benefit { font-size: 17px; }
+  .front-menu .front-part .front-button { min-height: 59px; font-size: 29px; }
   .front-part .front-coin { width: 30px; height: 30px; }
   .front-vehicle-display > .vehicle-preview { width: calc(100% - 184px); }
   .front-vehicle-name { font-size: 39px; }
