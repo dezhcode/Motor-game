@@ -103,7 +103,7 @@ describe('wooden bridge stage', () => {
     expect(controlled.landingSpeed).toBeGreaterThan(fullThrottle.landingSpeed + 1);
     expect(controlled.time).toBeLessThan(BRIDGE_TIME_TARGET_MS);
     expect(run(2, true)).toMatchObject({ finished: true, landing: 'clean', ahead: true });
-  });
+  }, 15_000); // Three complete two-rider races at 120 Hz.
 
   it('rotates roadside rocks with the incline and embeds both edges in the shoulder', () => {
     for (const slope of [-.45, .35]) {
