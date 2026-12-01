@@ -7,6 +7,7 @@ import {
   GEAR_SHIFT_AUDIO_PATH,
   SHIFT_BARK_SEGMENTS,
   stepEngineAudioMix,
+  motorcycleThrottleMix,
   type EngineAudioState,
 } from './EngineAudioModel';
 import type { CrashReason } from '../physics/PhysicsWorld';
@@ -158,6 +159,23 @@ function buildWarmNoiseBuffer(ctx: AudioContext, durationSec = 2.0): AudioBuffer
   return buffer;
 }
 
+// Preserve the normal mix level while rounding off transients before they
+// reach the speaker. The pad gives the shaper room to handle inputs above 1.
+function connectRideOutput(ctx: AudioContext, input: AudioNode): void {
+  const pad = ctx.createGain();
+  pad.gain.value = .5;
+  const guard = ctx.createWaveShaper();
+  const curve = new Float32Array(4097);
+  for (let i = 0; i < curve.length; i++) {
+    const sample = 4 * i / (curve.length - 1) - 2;
+    const magnitude = Math.abs(sample);
+    const limited = magnitude <= .76 ? magnitude : .76 + .21 * (1 - Math.exp(-((magnitude - .76) / .21)));
+    curve[i] = Math.sign(sample) * limited;
+  }
+  guard.curve = curve;
+  input.connect(pad).connect(guard).connect(ctx.destination);
+}
+
 export interface EngineUpdateFeedback {
   justShiftedUp: boolean;
   gear: 1 | 2 | 3 | 4;
@@ -169,6 +187,8 @@ export class DesertAudio {
   private compressor: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
   private masterFilter: BiquadFilterNode | null = null;
+  private enginePresence: BiquadFilterNode | null = null;
+  private motorcycleLoad = 0;
 
   private idleGain: GainNode | null = null;
   private coastGain: GainNode | null = null;
@@ -292,7 +312,12 @@ export class DesertAudio {
     coastGain.connect(filter);
     midGain.connect(filter);
     peakGain.connect(filter);
-    filter.connect(master);
+    const presence = this.ctx.createBiquadFilter();
+    presence.type = 'peaking';
+    presence.frequency.value = 620;
+    presence.Q.value = .8;
+    presence.gain.value = 0;
+    filter.connect(presence).connect(master);
     master.connect(compressor);
 
     // Terrain sand rolling & airborne wind noise buses
@@ -316,12 +341,13 @@ export class DesertAudio {
     windFilter.connect(windGain);
     windGain.connect(compressor);
 
-    compressor.connect(this.ctx.destination);
+    connectRideOutput(this.ctx, compressor);
 
     this.compressor = compressor;
     this.samples = new GameSamples(this.ctx, compressor);
     this.samples.preload();
     this.masterFilter = filter;
+    this.enginePresence = presence;
     this.masterGain = master;
     this.idleGain = idleGain;
     this.coastGain = coastGain;
@@ -695,16 +721,20 @@ export class DesertAudio {
       if (mix.airLaunchStrength > .34) this.playRideVoice('voiceJump');
     }
 
-    this.masterGain.gain.setTargetAtTime(mix.masterGain, now, 0.03);
-    this.masterFilter.frequency.setTargetAtTime(mix.filterHz, now, 0.045);
-
     if (this.useMotorcycleSamples) {
-      // One source stays running across gear changes. The modeled RPM drops on
-      // an upshift and then climbs, so there is no separate gear-shift clip.
-      const rate = .50 + mix.rpm * .83 + (mix.gear - 1) * .025;
-      this.peakSource?.playbackRate.setTargetAtTime(rate, now, mix.justShiftedUp ? .035 : .075);
-      this.peakGain?.gain.setTargetAtTime(.46 + mix.rpm * .46, now, .06);
+      // Keep the recorded loop running. Open up its volume and midrange as soon
+      // as the grip is twisted, even when the bike is still almost stationary.
+      const drive = motorcycleThrottleMix(this.motorcycleLoad, mix, throttle && !brake, dt, surface?.rearSlip ?? 0);
+      this.motorcycleLoad = drive.load;
+      this.peakSource?.playbackRate.setTargetAtTime(drive.playbackRate, now, mix.justShiftedUp ? .035 : .043);
+      this.peakGain?.gain.setTargetAtTime(drive.loopGain, now, .029);
+      this.masterGain.gain.setTargetAtTime(drive.masterGain, now, .022);
+      this.masterFilter.frequency.setTargetAtTime(drive.filterHz, now, .035);
+      this.enginePresence?.gain.setTargetAtTime(drive.presenceDb, now, .031);
     } else {
+      this.masterGain.gain.setTargetAtTime(mix.masterGain, now, .03);
+      this.masterFilter.frequency.setTargetAtTime(mix.filterHz, now, .045);
+      this.enginePresence?.gain.setTargetAtTime(0, now, .03);
       if (mix.justShiftedUp) {
         this.playSubtleExhaustBark(mix.barkVariationIndex, 0.15, 0.9 + mix.gear * 0.06);
       } else if (mix.justChokedExhaustPop) {
@@ -720,8 +750,10 @@ export class DesertAudio {
       this.peakSource?.playbackRate.setTargetAtTime(mix.peakRate, now, 0.04);
     }
 
-    const sandGain = this.useMotorcycleSamples && !braking && !skid ? 0 : mix.sandGain;
-    this.sandGain?.gain.setTargetAtTime(sandGain * (surface?.onWood ? 0 : surface?.looseSand ? 1.15 : .68), now, 0.04);
+    const sandGain = this.useMotorcycleSamples
+      ? (surface?.onSand ? mix.sandGain + (throttle && !brake ? Math.min(.09, Math.max(0, surface.rearSlip) * .023) : 0) : 0)
+      : mix.sandGain;
+    this.sandGain?.gain.setTargetAtTime(sandGain * (surface?.onWood ? 0 : surface?.looseSand ? 1.15 : .76), now, 0.04);
     this.sandFilter?.frequency.setTargetAtTime(mix.sandFilterHz, now, 0.05);
 
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.06);
@@ -906,6 +938,7 @@ export class DesertAudio {
     this.nextBirdAt = 0;
     if (background) this.samples?.stop('menu');
     const now = this.ctx?.currentTime ?? 0;
+    this.motorcycleLoad = 0;
     this.masterGain?.gain.setTargetAtTime(0, now, 0.02);
     this.sandGain?.gain.setTargetAtTime(0, now, 0.02);
     this.windGain?.gain.setTargetAtTime(0, now, 0.02);
@@ -951,6 +984,7 @@ export class DesertAudio {
     this.windFilter = null;
     this.compressor = null;
     this.masterFilter = null;
+    this.enginePresence = null;
     this.masterGain = null;
     this.idleBuffer = null;
     this.coastBuffer = null;

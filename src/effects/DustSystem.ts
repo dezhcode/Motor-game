@@ -1,7 +1,7 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { ObstacleBreak } from '../physics/PhysicsWorld';
-import type { RoadSurface } from '../track/desertTrackData';
+import { sampleTrackHeight, type RoadSurface, type TrackDefinition } from '../track/desertTrackData';
 import { isLooseSurface, type RideWind, type TirePatch } from './RideFeedback';
 
 type DustKind = 'dust' | 'grit' | 'exhaust' | 'wind';
@@ -10,8 +10,8 @@ type ParticleKind = DustKind | DebrisKind;
 
 const PPM = PHYSICS_CONFIG.world.pixelsPerMeter;
 const materials = {
-  sand:   { cloud: 0xebbf84, grain: 0xb77942, cloudAlpha: .67, spray: 1.16, life: .54, pace: .085 },
-  dirt:   { cloud: 0xc89262, grain: 0x855338, cloudAlpha: .53, spray: .9, life: .46, pace: .105 },
+  sand:   { cloud: 0xffd9a1, grain: 0xa96434, cloudAlpha: .91, spray: 1.18, life: .73, pace: .074 },
+  dirt:   { cloud: 0xedc294, grain: 0x814722, cloudAlpha: .84, spray: .98, life: .63, pace: .085 },
   cobble: { cloud: 0xd3c0a3, grain: 0x9b816a, cloudAlpha: .35, spray: .52, life: .31, pace: .21 },
   wood:   { cloud: 0xcfa77a, grain: 0x8c5a35, cloudAlpha: .25, spray: .55, life: .27, pace: .19 },
 } satisfies Record<RoadSurface, { cloud: number; grain: number; cloudAlpha: number; spray: number; life: number; pace: number }>;
@@ -84,7 +84,8 @@ export class DustSystem {
   public readonly container = new Container({ label: 'ride:particles' });
   private readonly pool: DustParticle[] = [];
   private readonly debrisPools: Record<DebrisKind, DustParticle[]> = { crate: [], barrel: [], cone: [] };
-  private spawnCooldown = 0;
+  private rearCooldown = 0;
+  private frontCooldown = 0;
   private skidCooldown = 0;
   private exhaustCooldown = 0;
   private windCooldown = 0;
@@ -130,10 +131,12 @@ export class DustSystem {
     return this.pool.find(particle => particle.kind === kind && !particle.graphic.visible);
   }
 
-  private emitSpray(patch: TirePatch, movement: number, count: number, power: number, skid = false): void {
+  private emitSpray(patch: TirePatch, movement: number, count: number, power: number, skid = false, rollingSpeed = 0): void {
     if (!patch.surface) return;
     const profile = materials[patch.surface];
     const wood = patch.surface === 'wood';
+    const loose = isLooseSurface(patch.surface);
+    const rollingSoil = loose && rollingSpeed > 0;
     const direction = -Math.sign(movement || 1);
     const tangentX = Math.cos(patch.slope), tangentY = Math.sin(patch.slope);
     for (let n = 0; n < count; n++) {
@@ -143,14 +146,18 @@ export class DustSystem {
       const spread = (Math.random() - .5) * .17;
       slot.worldX = patch.x + spread * tangentX;
       slot.worldY = patch.y + .025 + spread * tangentY;
-      const along = direction * (.55 + Math.random() * 1.55) * power * profile.spray * (grit ? 1.6 : 1);
-      const up = (.32 + Math.random() * .85) * power * (grit ? 1.25 : 1) * (skid ? .62 : 1);
+      const speedSpray = rollingSoil ? Math.min(1.9, rollingSpeed * .22) : 0;
+      const along = direction * ((.7 + Math.random() * 1.65) * power * profile.spray + speedSpray) * (grit ? 1.32 : 1);
+      const rise = .32 + Math.random() * .8;
+      const up = rise * power * (grit ? 1.65 : .87) * (skid ? .72 : 1) + (rollingSoil && grit ? .58 : 0);
       slot.vx = along * tangentX - up * tangentY;
       slot.vy = along * tangentY + up * tangentX;
       slot.life = profile.life * (.79 + Math.random() * .34);
-      slot.baseScale = grit ? .53 + Math.random() * .52 : .17 + power * .105 + Math.random() * .09;
-      slot.baseAlpha = grit ? .72 : profile.cloudAlpha * Math.min(1.05, .6 + power * .32);
-      slot.gravityScale = grit ? .64 : -.08;
+      slot.baseScale = grit
+        ? (rollingSoil ? .77 : .49) + Math.random() * .55
+        : (loose ? .29 + power * .16 : .17 + power * .10) + Math.random() * .12;
+      slot.baseAlpha = grit ? .93 : profile.cloudAlpha * Math.min(1, .61 + power * .37);
+      slot.gravityScale = grit ? .89 : .035;
       slot.spinSpeed = (Math.random() - .5) * (grit ? 10 : 1.4);
       slot.graphic.tint = grit ? profile.grain : profile.cloud;
       this.show(slot, grit ? Math.random() * Math.PI : -patch.slope);
@@ -228,24 +235,35 @@ export class DustSystem {
   }
 
   public maybeEmitRollingDust({ dt, rear, front, rearSlipMps, speedX, throttle, brake, leanInput }: RollingDustParams): void {
-    this.spawnCooldown -= dt;
+    this.rearCooldown -= dt;
+    this.frontCooldown -= dt;
     this.skidCooldown -= dt;
     const speed = Math.abs(speedX);
+    const fast = speed > 7.5;
     if (this.skidCooldown <= 0 && speed > 1.8 && ((brake && Math.abs(rearSlipMps) > .35) || leanInput !== 0)) {
-      if (isLooseSurface(rear.surface)) this.emitSpray(rear, speedX, 2, 1 + Math.min(.38, Math.abs(rearSlipMps) * .16), true);
-      if (brake && isLooseSurface(front.surface)) this.emitSpray(front, speedX, 1, .84, true);
-      this.skidCooldown = .055;
+      if (isLooseSurface(rear.surface)) this.emitSpray(rear, speedX, 2, 1 + Math.min(.38, Math.abs(rearSlipMps) * .16), true, speed);
+      if (brake && isLooseSurface(front.surface)) this.emitSpray(front, speedX, 2, .88, true, speed);
+      this.skidCooldown = .065;
     }
-    if (this.spawnCooldown > 0) return;
-    const patch = rear.surface ? rear : front;
-    if (!patch.surface) return;
-    if (patch === rear && isLooseSurface(rear.surface) && throttle && rearSlipMps > .22) {
-      const slip = Math.min(3, rearSlipMps);
-      this.emitSpray(rear, speedX, slip > .9 ? 4 : 2, .95 + slip * .27);
-      this.spawnCooldown = .061;
-    } else if (speed > 1.35) {
-      this.emitSpray(patch, speedX, 1, .68 + Math.min(.31, speed * .023));
-      this.spawnCooldown = materials[patch.surface].pace;
+
+    if (rear.surface && this.rearCooldown <= 0) {
+      const loose = isLooseSurface(rear.surface);
+      const spin = throttle && loose ? Math.min(4.5, Math.max(0, rearSlipMps)) : 0;
+      if (spin > .30 || speed > 1.15) {
+        const power = .60 + Math.min(.33, speed * .038) + (loose && throttle ? .24 + spin * .23 : 0);
+        const count = loose ? (spin > 1.7 ? 7 : throttle && !fast ? 5 : 3) : 1;
+        this.emitSpray(rear, speedX, count, power, false, Math.max(speed, spin));
+        const pace = materials[rear.surface].pace;
+        this.rearCooldown = spin > 1.7 ? .048 : pace * (loose && fast ? .59 : 1);
+      }
+    }
+
+    if (front.surface && this.frontCooldown <= 0 && speed > 1.15) {
+      const loose = isLooseSurface(front.surface);
+      // The unpowered front tire throws a low spray based on forward travel.
+      const power = .58 + Math.min(.38, speed * .043);
+      this.emitSpray(front, speedX, loose ? (speed > 5 && !fast ? 4 : 3) : 1, power, false, speed);
+      this.frontCooldown = loose ? (fast ? .072 : .096) : materials[front.surface].pace * 1.5;
     }
   }
 
@@ -257,7 +275,7 @@ export class DustSystem {
     particle.graphic.visible = true;
   }
 
-  public update(dt: number, wind?: RideWind): void {
+  public update(dt: number, wind?: RideWind, track?: TrackDefinition): void {
     for (const p of this.pool) {
       if (!p.graphic.visible) continue;
       p.age += dt;
@@ -273,18 +291,22 @@ export class DustSystem {
       p.worldX += p.vx * dt;
       p.worldY += p.vy * dt;
       p.vy -= 7.8 * p.gravityScale * dt;
+      if (p.kind === 'grit' && track && p.vy < 0 && p.worldY < sampleTrackHeight(track, p.worldX)) {
+        p.graphic.visible = false;
+        continue;
+      }
 
       const t = p.age / p.life;
       p.graphic.position.set(p.worldX * PPM, -p.worldY * PPM);
       p.graphic.rotation += p.spinSpeed * dt;
       const scale = p.baseScale * (soft ? .81 + t * 1.22 : 1 - t * .34);
       p.graphic.scale.set(scale, scale * (p.kind === 'wind' ? .36 : soft ? .79 : 1));
-      p.graphic.alpha = p.baseAlpha * (soft ? Math.min(1, p.age / .073) * (1 - t) ** 1.35 : Math.min(1, (1 - t) * 2.4));
+      p.graphic.alpha = p.baseAlpha * (soft ? Math.min(1, p.age / .045) * (1 - t) ** 1.14 : Math.min(1, (1 - t) * 2.4));
     }
   }
 
   public reset(): void {
-    this.spawnCooldown = this.skidCooldown = this.exhaustCooldown = this.windCooldown = 0;
+    this.rearCooldown = this.frontCooldown = this.skidCooldown = this.exhaustCooldown = this.windCooldown = 0;
     this.throttleHeld = false;
     for (const p of this.pool) p.graphic.visible = false;
   }

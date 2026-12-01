@@ -88,8 +88,8 @@ export class GameEngine {
   private physics: PhysicsWorld;
   private readonly camera = new FollowCamera();
   private readonly audio = new DesertAudio();
-  private readonly dust = new DustSystem(64);
-  private readonly rivalDust = new DustSystem(24, false);
+  private readonly dust = new DustSystem(108);
+  private readonly rivalDust = new DustSystem(32, false);
   private dustTexture: Texture | null = null;
   private reducedMotion = false;
   private readonly haptics: HapticController;
@@ -741,7 +741,7 @@ export class GameEngine {
       if (audioFeedback.justShiftedUp) this.haptics.onUpshift(audioFeedback.gear);
       this.updateRideExhaust(this.dust, clampedDt, snap, rear, throttleActive,
         audioFeedback.justShiftedUp, this.renderedConfig.vehicleShape === 'jeep');
-      this.dust.update(clampedDt, wind);
+      this.dust.update(clampedDt, wind, this.activeTrack);
 
       this.haptics.updateRideFeedback({
         nowMs: now,
@@ -914,7 +914,7 @@ export class GameEngine {
     const pose = runoff.pose;
     const wind = this.windAt(pose.chassis.x);
     this.updateRaceAmbience(pose, false, wind);
-    this.dust.update(dt, wind);
+    this.dust.update(dt, wind, this.activeTrack);
     const camera = this.renderSnapshot(pose, fridayRunoffControls, dt, wind);
     this.app?.renderer.render(this.app.stage);
     this.needsStaticRedraw = false;
@@ -983,7 +983,7 @@ export class GameEngine {
         });
         this.updateRideExhaust(this.rivalDust, dt, pose, rivalRear, throttle);
       }
-      this.rivalDust.update(dt, rivalWind);
+      this.rivalDust.update(dt, rivalWind, this.activeTrack);
     }
 
     this.cameraWorldLayer.scale.set(cam.scale);

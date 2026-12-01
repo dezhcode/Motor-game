@@ -506,9 +506,10 @@ export class PhysicsWorld {
         const loose = surface === 'sand' ? 1 : surface === 'dirt' ? .34 : 0;
         const base = surface === 'wood' ? .99 : surface === 'cobble' ? 1.08 : .93 - .19 * loose;
         const tireGrip = this.cfg.motorcycle?.looseGrip ?? 1;
+        const breakawayLoss = surface === 'dirt' ? .99 : .82 * loose;
         const gain = base * (1 + (tireGrip - 1) * loose) -
-          (rear ? .62 * loose * this.sandBreakaway / tireGrip : 0);
-        contact.setFriction(roadGrip * gain);
+          (rear ? breakawayLoss * this.sandBreakaway / tireGrip : 0);
+        contact.setFriction(roadGrip * Math.max(.075, gain));
         return;
       }
       const gain = surface === 'wood' ? 1.04 : surface === 'sand' ? .88 : .97;
@@ -890,8 +891,12 @@ export class PhysicsWorld {
       const overrunning = rearGrounded && descent > .035 &&
         rollingSpeed > drive.targetWheelOmega * this.cfg.wheels.radius + .08;
       this.rearJoint.enableMotor(!overrunning);
-      const launchSlip = (tuneBike ? Math.min(2.59, 2.48 + .18 * (engineResponse - 1)) : motorcycle ? tune.launchSlipMps : 1.05) *
-        (surface === 'dirt' ? .48 : this.rider && surface === 'cobble' ? .13 : 1);
+      // Give the driven tire noticeable overspeed while the soil is breaking away.
+      // Its target converges back to rolling speed as grip returns.
+      const launchSlip = tuneBike
+        ? (4.15 + .32 * (engineResponse - 1)) * (surface === 'sand' ? 1 : surface === 'dirt' ? .56 : .075) /
+          (tuneBike.looseGrip ?? 1)
+        : (motorcycle ? tune.launchSlipMps : 1.05) * (surface === 'dirt' ? .48 : 1);
       const looseTarget = looseGround
         ? (Math.max(0, rollingSpeed) + .65 + launchSlip * this.sandBreakaway) / this.cfg.wheels.radius
           + this.chassis.getAngularVelocity()

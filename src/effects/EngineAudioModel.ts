@@ -354,3 +354,20 @@ export function stepEngineAudioMix(
     airLaunchStrength,
   };
 }
+
+
+/** Fast load envelope and midrange presence for the motorcycle's recorded loop. */
+export function motorcycleThrottleMix(previousLoad: number, mix: EngineMixOutput, throttle: boolean,
+  dt: number, rearSlip: number) {
+  const gripFlare = throttle ? clamp01(rearSlip / 4) : 0;
+  const load = previousLoad + (Number(throttle) - previousLoad) *
+    (1 - Math.exp(-Math.min(.1, Math.max(0, dt)) * (throttle ? 18 : 8)));
+  return {
+    load,
+    masterGain: mix.masterGain * (.43 + 2.02 * load),
+    loopGain: .44 + .18 * mix.rpm + .37 * load,
+    playbackRate: .49 + .69 * mix.rpm + .24 * load + .10 * gripFlare + (mix.gear - 1) * .025,
+    filterHz: Math.max(mix.filterHz, 1150 + 4200 * load),
+    presenceDb: 5.2 * load,
+  };
+}

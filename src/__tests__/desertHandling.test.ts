@@ -41,8 +41,8 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
     const sand = measureLaunch(new PhysicsWorld(flat, config));
     const wood = measureLaunch(new PhysicsWorld(bridge, config));
     const car = isCar(vehicle);
-    expect(sand.breakaway).toBeGreaterThan(car ? .45 : 1.8);
-    expect(sand.breakaway).toBeLessThan(car ? 2 : 3.24);
+    expect(sand.breakaway).toBeGreaterThan(car ? .45 : 3.8);
+    expect(sand.breakaway).toBeLessThan(car ? 2 : 5.7);
     if (!car) expect(sand.spinningFrames).toBeGreaterThan(8);
     expect(sand.sustained).toBeLessThan(.35);
     expect(wood.breakaway).toBeLessThan(.15);
@@ -128,6 +128,15 @@ describe('motorcycle grade response', () => {
     expect(downhill).toBeGreaterThan(flatSpeed + 2);
     expect(speedOnGrade(-.25, false)).toBeGreaterThan(speedOnGrade(0, false) + 3);
   });
+});
+
+it('lets the driven rear tire overspeed briefly on packed dirt', () => {
+  const packedDirt = { ...flat, softSandRanges: [] };
+  const config = vehiclePhysics('motorcycle');
+  const simulated = measureLaunch(new PhysicsWorld(packedDirt, config));
+  expect(simulated.breakaway).toBeGreaterThan(1.35);
+  expect(simulated.breakaway).toBeLessThan(3.9);
+  expect(simulated.sustained).toBeLessThan(.35);
 });
 
 describe('physical effects of garage upgrades', () => {

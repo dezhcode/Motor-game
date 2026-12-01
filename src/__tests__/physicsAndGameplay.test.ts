@@ -11,6 +11,7 @@ import {
   SHIFT_BARK_SEGMENTS,
   stepEngineAudioMix,
 } from '../effects/DustAndAudio';
+import { motorcycleThrottleMix } from '../effects/EngineAudioModel';
 import { landingFeedback, projectTirePatch, sampleRideWind } from '../effects/RideFeedback';
 import { HapticController } from '../effects/Haptics';
 import { RIDER_BONES, riderPose } from '../artwork/rigGeometry';
@@ -327,6 +328,26 @@ describe('DesertAudio - 4-speed gearbox, soaring throttle peak, brake skid & org
     expect(out.sandGain).toBe(0);
     expect(out.windGain).toBe(0);
     expect(out.masterGain).toBeGreaterThan(0.5);
+  });
+
+  it('brings the recorded motorcycle forward within 100 ms of opening the throttle at low speed', () => {
+    const state = createInitialEngineAudioState();
+    let mix = stepEngineAudioMix(state, false, false, 0, true, 1 / 60);
+    for (let frame = 0; frame < 60; frame++) mix = stepEngineAudioMix(state, false, false, 0, true, 1 / 60);
+    const idle = motorcycleThrottleMix(0, mix, false, 1 / 60, 0);
+    let pull = idle;
+    for (let frame = 0; frame < 6; frame++) {
+      mix = stepEngineAudioMix(state, true, false, .6, true, 1 / 60, true, true, 0, false, 3.5);
+      pull = motorcycleThrottleMix(pull.load, mix, true, 1 / 60, 3.5);
+    }
+    expect(pull.masterGain * pull.loopGain).toBeGreaterThan(idle.masterGain * idle.loopGain * 5);
+    expect(pull.playbackRate).toBeGreaterThan(idle.playbackRate + .25);
+    expect(pull.presenceDb).toBeGreaterThan(4);
+    for (let frame = 0; frame < 24; frame++) {
+      mix = stepEngineAudioMix(state, false, false, .6, true, 1 / 60);
+      pull = motorcycleThrottleMix(pull.load, mix, false, 1 / 60, 0);
+    }
+    expect(pull.masterGain).toBeLessThan(idle.masterGain * 1.3);
   });
 
   it('shifts sequentially 1->2->3->4 only up to top gear 4 and soars to peak roar without endless shifting', () => {
@@ -649,6 +670,27 @@ describe('Stage 1 - Rider Kinematics, Contact Shadow & Camera Sightlines', () =>
     expect(visible).toHaveLength(7);
     expect(visible.filter(child => child.position.x > 11 * 44).map(child => child.label))
       .toEqual(['particle:grit', 'particle:grit']);
+  });
+
+  it('throws gravel and dust from both grounded tires while giving the slipping rear a denser spray', () => {
+    const dust = new DustSystem(108, false);
+    const rear = { x: 10, y: 0, slope: 0, clearance: 0, surface: 'sand' } as const;
+    const front = { ...rear, x: 12, surface: 'dirt' } as const;
+    const sample = { dt: 1 / 60, rear, front, rearSlipMps: 4, speedX: 6, throttle: true, brake: false, leanInput: 0 } as const;
+    dust.maybeEmitRollingDust(sample);
+    const particlesAt = (x: number) => dust.container.children.filter(child => child.visible && Math.abs(child.x / 44 - x) < .31);
+    expect(particlesAt(rear.x)).toHaveLength(7);
+    expect(particlesAt(front.x)).toHaveLength(4);
+    for (const patch of [rear, front]) {
+      const grit = particlesAt(patch.x).find(child => child.label === 'particle:grit')!;
+      const takeoff = { x: grit.x, y: grit.y };
+      dust.update(1 / 60);
+      expect(grit.x).toBeLessThan(takeoff.x);
+      expect(grit.y).toBeLessThan(takeoff.y);
+    }
+    dust.reset();
+    dust.maybeEmitRollingDust({ ...sample, front: { ...front, surface: undefined } });
+    expect(particlesAt(front.x)).toHaveLength(0);
   });
 
   it('limits exhaust between throttle changes and makes ridge wind stronger than sheltered wind', () => {

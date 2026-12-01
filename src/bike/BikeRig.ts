@@ -21,6 +21,8 @@ export interface BikeSyncControls {
 export class BikeRig {
   readonly root = new Container();
   readonly rearWheelLayer = new Container();
+  private readonly rearWheelSmear: Sprite[] = [];
+  private lastRearAngle?: number;
   readonly frontWheelLayer = new Container();
   readonly chassisLayer = new Container();
   private readonly headPivot = new Container();
@@ -58,6 +60,16 @@ export class BikeRig {
       const radius = jeep ? J.wheelRadius : RACE_WHEEL.radius;
       wheel.scale.set(cfg.wheels.radius * PHYSICS_CONFIG.world.pixelsPerMeter / radius);
       layer.addChild(wheel);
+      if (!jeep && index === 0) {
+        for (let i = 0; i < 2; i++) {
+          const smear = new Sprite({ texture: wheel.texture, label: 'motorcycle:rear-wheel-motion' });
+          smear.pivot.copyFrom(wheel.pivot);
+          smear.scale.copyFrom(wheel.scale);
+          smear.visible = false;
+          this.rearWheelSmear.push(smear);
+          layer.addChild(smear);
+        }
+      }
     }
     if (jeep) {
       this.chassisLayer.addChild(new Sprite(art[vehicleId === 'buggy' ? 'buggy-body' : 'jeep-body']));
@@ -87,6 +99,8 @@ export class BikeRig {
   reset(): void {
     this.headMotion.reset();
     this.headPivot.rotation = 0;
+    this.lastRearAngle = undefined;
+    for (const smear of this.rearWheelSmear) smear.visible = false;
     this.scarf?.reset();
   }
 
@@ -97,6 +111,7 @@ export class BikeRig {
     this.rearWheelLayer.position.set(rx, ry);
     this.frontWheelLayer.position.set(fx, fy);
     this.rearWheelLayer.rotation = -snapshot.rearWheel.angle;
+    this.updateRearWheelMotion(snapshot.rearWheel.angle, dt);
     this.frontWheelLayer.rotation = -snapshot.frontWheel.angle;
     const chassis = snapshot.chassis;
     const sprungAngle = -chassis.angle + this.axleAngleOffset;
@@ -156,6 +171,20 @@ export class BikeRig {
       brake: controls?.brake ?? false,
     }, dt);
     this.scarf?.update(snapshot.chassisVelX, dt, undefined, controls?.windX, controls?.gust);
+  }
+
+  private updateRearWheelMotion(angle: number, dt: number): void {
+    const delta = angle - (this.lastRearAngle ?? angle);
+    this.lastRearAngle = angle;
+    const angularSpeed = dt > 0 ? Math.abs(delta) / dt : 0;
+    const strength = Math.min(1, Math.max(0, (angularSpeed - 8) / 22));
+    const trail = Math.max(-.54, Math.min(.54, delta));
+    for (const [i, smear] of this.rearWheelSmear.entries()) {
+      smear.visible = strength > .04;
+      smear.alpha = strength * (i === 0 ? .32 : .18);
+      // Offsets expose the spokes across the previous part of the actual rotation.
+      smear.rotation = trail * (i === 0 ? .42 : .82);
+    }
   }
 
   private syncCarChassis(
