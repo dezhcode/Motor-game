@@ -4,9 +4,11 @@ import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { PhysicsSnapshot } from '../physics/PhysicsWorld';
 import { HeadDynamics } from './HeadDynamics';
 import { MotorcycleFork } from './MotorcycleFork';
+import { MotorcyclePoseMesh } from './MotorcyclePoseMesh';
 import { ARASH_HEAD, RAHA_HEAD, RAHA_WHEELS, RIDER_SPRITE as R } from './riderSpriteGeometry';
 import { ScarfRig } from './ScarfRig';
 import { carSprite, isCar, vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
+import { MOTO_POINTS as M, type RigPoint } from '../physics/motorcycleGeometry';
 
 export interface BikeSyncControls {
   throttle: boolean;
@@ -26,6 +28,7 @@ export class BikeRig {
   private readonly nominalAxleAngle: number;
   private readonly fork?: MotorcycleFork;
   private readonly scarf?: ScarfRig;
+  private readonly poseMesh?: MotorcyclePoseMesh;
 
   constructor(art: GameArtwork, vehicleId: VehicleId = 'motorcycle', rider?: 'raha') {
     const jeep = isCar(vehicleId), J = carSprite(vehicleId);
@@ -61,6 +64,7 @@ export class BikeRig {
     }
     const isArash = !isRaha && vehicleId === 'motorcycle';
     this.fork = new MotorcycleFork(art[isRaha ? 'raha-body' : isArash ? 'rider-body' : 'sport-body']);
+    this.poseMesh = new MotorcyclePoseMesh(this.fork.bodyTexture);
     const head = new Sprite(art[isRaha ? 'raha-head' : isArash ? 'arash-head' : 'rider-head']);
     const headScale = isRaha ? RAHA_HEAD.scale : isArash ? ARASH_HEAD.scale : R.headScale;
     const headOffset = isRaha ? RAHA_HEAD.offset : isArash ? ARASH_HEAD.offset : R.headOffset;
@@ -73,7 +77,7 @@ export class BikeRig {
       this.scarf = new ScarfRig(art['raha-scarf']);
       this.chassisLayer.addChild(this.scarf.view);
     }
-    this.chassisLayer.addChild(this.fork.shaft, this.fork.slider, this.fork.body, this.headPivot, this.fork.wheelWell);
+    this.chassisLayer.addChild(this.fork.shaft, this.fork.slider, this.poseMesh.view, this.headPivot, this.fork.wheelWell);
     this.frontWheelLayer.mask = this.fork.wheelWell;
     this.chassisLayer.pivot.set(R.rearAxle.x, R.rearAxle.y);
   }
@@ -98,14 +102,46 @@ export class BikeRig {
       this.syncCarChassis(chassis, rx, ry, fx, fy, ppm, sprungAngle);
       return;
     }
-    this.chassisLayer.position.set(rx, ry);
+    let originX = rx, originY = ry;
+    if (snapshot.riderPose) {
+      const { rearOffsetX: x, rearOffsetY: y } = this.wheels;
+      const cos = Math.cos(chassis.angle), sin = Math.sin(chassis.angle);
+      originX = (chassis.x + x * cos - y * sin) * ppm;
+      originY = -(chassis.y + x * sin + y * cos) * ppm;
+    }
+    this.chassisLayer.position.set(originX, originY);
     this.chassisLayer.rotation = sprungAngle;
     const cos = Math.cos(sprungAngle), sin = Math.sin(sprungAngle);
     const scale = this.chassisLayer.scale.x;
     this.fork.sync(
-      R.rearAxle.x + ((fx - rx) * cos + (fy - ry) * sin) / scale,
-      R.rearAxle.y + ((fy - ry) * cos - (fx - rx) * sin) / scale,
+      R.rearAxle.x + ((fx - originX) * cos + (fy - originY) * sin) / scale,
+      R.rearAxle.y + ((fy - originY) * cos - (fx - originX) * sin) / scale,
     );
+    if (snapshot.riderPose) {
+      const angle = this.axleAngleOffset;
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const toArt = ({ x, y }: RigPoint): RigPoint => {
+        const px = (x - this.wheels.rearOffsetX) * ppm, py = -(y - this.wheels.rearOffsetY) * ppm;
+        return { x: R.rearAxle.x + (px * c + py * s) / scale, y: R.rearAxle.y + (py * c - px * s) / scale };
+      };
+      const pose = snapshot.riderPose;
+      const delta = (key: 'hip' | 'shoulder' | 'elbow' | 'knee' | 'neck') => {
+        const p = toArt(pose[key]);
+        return { x: p.x - M[key].x, y: p.y - M[key].y };
+      };
+      const neck = toArt(pose.neck);
+      this.headPivot.position.set(neck.x, neck.y);
+      this.headPivot.rotation = -pose.helmetAngle;
+      this.poseMesh?.sync({
+        hip: delta('hip'), shoulder: delta('shoulder'), elbow: delta('elbow'), knee: delta('knee'), neck: delta('neck'),
+        rear: {
+          x: ((rx - originX) * cos + (ry - originY) * sin) / scale,
+          y: ((ry - originY) * cos - (rx - originX) * sin) / scale,
+        },
+      });
+      this.scarf?.update(snapshot.chassisVelX, dt, neck);
+      return;
+    }
     this.headPivot.rotation = this.headMotion.update({
       velocityX: snapshot.chassisVelX,
       velocityY: snapshot.chassisVelY,

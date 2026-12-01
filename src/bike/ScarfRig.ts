@@ -1,4 +1,5 @@
 import { MeshPlane, type Texture } from 'pixi.js';
+import { RIDER_SPRITE } from './riderSpriteGeometry';
 
 const COLUMNS = 13;
 const LENGTH = 350;
@@ -12,17 +13,20 @@ export class ScarfRig {
   constructor(texture: Texture) {
     this.view = new MeshPlane({ texture, verticesX: COLUMNS, verticesY: 2 });
     this.view.label = 'raha:scarf';
-    this.view.position.set(686, 303);
     this.reset();
   }
 
   reset(): void {
     this.wind = 0;
     this.phase = 0;
+    this.view.position.set(686, 303);
     this.draw();
   }
 
-  update(speed: number, dt: number): void {
+  update(speed: number, dt: number, neck?: { x: number; y: number }): void {
+    if (neck) {
+      this.view.position.set(686 + neck.x - RIDER_SPRITE.neckPivot.x, 303 + neck.y - RIDER_SPRITE.neckPivot.y);
+    }
     if (dt <= 0) return;
     const target = Math.min(Math.abs(speed) / 12, 1);
     this.wind += (target - this.wind) * (1 - Math.exp(-7 * dt));

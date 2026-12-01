@@ -2,6 +2,9 @@ import { RIDER_FORK } from '../bike/riderSpriteGeometry';
 
 export interface PhysicsConfig {
   vehicleShape?: 'motorcycle' | 'jeep';
+  motorcycle?: {
+    riderMassKg: number;
+  };
   world: {
     pixelsPerMeter: number;
     gravityY: number;
@@ -140,16 +143,38 @@ const forkLength = Math.hypot(forkDx, forkDy);
 /** Starter bike / first stage: calmer acceleration, roughly 41 km/h on a flat road. */
 export const FIRST_STAGE_PHYSICS_CONFIG: PhysicsConfig = {
   ...PHYSICS_CONFIG,
+  motorcycle: { riderMassKg: 68 },
+  world: {
+    ...PHYSICS_CONFIG.world,
+    gravityY: -9.81,
+    fixedDt: 1 / 120,
+    velocityIterations: 12,
+    positionIterations: 7,
+  },
+  chassis: {
+    ...PHYSICS_CONFIG.chassis,
+    massKg: 108,
+    inertia: 42,
+    centerOfMassX: 0.045,
+    centerOfMassY: 0.01,
+    angularDamping: .35,
+  },
+  wheels: { ...PHYSICS_CONFIG.wheels, density: 19.5, friction: 2.95, angularDamping: .055 },
   suspension: {
     ...PHYSICS_CONFIG.suspension,
-    rigidRearAxle: true,
     frontAxis: { x: -forkDx / forkLength, y: forkDy / forkLength },
-    rearFrequencyHz: 5.15,
-    frontFrequencyHz: 5.55,
-    rearDampingRatio: 0.77,
-    frontDampingRatio: 0.79,
+    rearFrequencyHz: 2.65,
+    frontFrequencyHz: 2.85,
+    rearDampingRatio: 0.69,
+    frontDampingRatio: 0.72,
     maxCompression: 0.22,
-    maxExtension: 0.15,
+    maxExtension: 0.085,
+    bumpStopStiffness: 42000,
   },
-  drive: { ...PHYSICS_CONFIG.drive, maxMotorTorque: 92, targetWheelOmega: 31, speedGovernorMps: 11.5, progressivePedals: true },
+  drive: {
+    ...PHYSICS_CONFIG.drive, maxMotorTorque: 465, targetWheelOmega: 31, brakeTorque: 620,
+    coastDragTorque: 6.5, speedGovernorMps: 11.5, progressivePedals: true,
+  },
+  balance: { ...PHYSICS_CONFIG.balance, groundLeanTorque: 440, airLeanTorque: 300 },
+  crash: { ...PHYSICS_CONFIG.crash, headCrashMinImpact: 8.5 },
 };

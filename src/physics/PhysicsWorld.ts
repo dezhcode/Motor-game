@@ -16,6 +16,8 @@ import { PHYSICS_CONFIG, type PhysicsConfig } from '../config/physicsConfig';
 import type { ControlState } from '../input/InputManager';
 import { roadSurfaceAt, sampleTrackHeight, type DynamicObstacleDef, type TrackDefinition } from '../track/desertTrackData';
 import { terrainProfile } from '../track/trackProfile';
+import { MotorcycleRider, type RidingPose } from './MotorcycleRider';
+import { MotorcycleSuspension } from './MotorcycleSuspension';
 
 const CAT_GROUND = 0x0001;
 const CAT_CHASSIS = 0x0002;
@@ -83,6 +85,7 @@ export interface PhysicsSnapshot {
   progressRatio: number;
   suspensionCompressionRear: number;
   suspensionCompressionFront: number;
+  riderPose?: RidingPose;
 }
 
 function normalizeAngle(rad: number): number {
@@ -104,6 +107,18 @@ function lerpPose(prev: BodyPose, curr: BodyPose, t: number): BodyPose {
   };
 }
 
+function interpolateRider(previous: RidingPose, current: RidingPose, alpha: number): RidingPose {
+  const point = (key: 'hip' | 'shoulder' | 'elbow' | 'knee' | 'neck') => ({
+    x: previous[key].x + (current[key].x - previous[key].x) * alpha,
+    y: previous[key].y + (current[key].y - previous[key].y) * alpha,
+  });
+  return {
+    hip: point('hip'), shoulder: point('shoulder'), elbow: point('elbow'),
+    knee: point('knee'), neck: point('neck'),
+    helmetAngle: lerpAngle(previous.helmetAngle, current.helmetAngle, alpha),
+  };
+}
+
 export class PhysicsWorld {
   private readonly cfg: PhysicsConfig;
   private readonly track: TrackDefinition;
@@ -113,7 +128,14 @@ export class PhysicsWorld {
   private rearWheel!: Body;
   private frontWheel!: Body;
   private rearJoint!: RevoluteJoint | WheelJoint;
-  private frontJoint!: WheelJoint;
+  private frontJoint!: RevoluteJoint | WheelJoint;
+  private suspension?: MotorcycleSuspension;
+  private rider?: MotorcycleRider;
+  private previousRider?: RidingPose;
+  private currentRider?: RidingPose;
+  private rearRoadTangent?: { x: number; y: number };
+  private lastForwardSpeed = 0;
+  private forwardAcceleration = 0;
 
   private accumulator = 0;
   private rearGroundContacts = 0;
@@ -171,6 +193,9 @@ export class PhysicsWorld {
     this.pendingLandingStrength = 0;
     this.throttleSeconds = 0;
     this.sandBreakaway = 0;
+    this.rearRoadTangent = undefined;
+    this.lastForwardSpeed = override?.startVx ?? 0;
+    this.forwardAcceleration = 0;
     this.propBodies.clear();
     this.propBreaks.clear();
     this.upsideDownTimer = 0;
@@ -309,7 +334,7 @@ export class PhysicsWorld {
         filterCategoryBits: CAT_CHASSIS, filterMaskBits: CAT_GROUND | CAT_PROP,
         userData: 'jeep-cabin',
       });
-    } else {
+    } else if (!this.cfg.motorcycle) {
     // Rider torso proxy (allows forgiving short scrapes without instant fail)
     this.chassis.createFixture({
       shape: new PolygonShape([
@@ -383,6 +408,16 @@ export class PhysicsWorld {
       ...wheelDef,
       userData: 'front-wheel',
     });
+
+    if (this.cfg.motorcycle) {
+      this.suspension = new MotorcycleSuspension(this.world, this.chassis, this.rearWheel, this.frontWheel, this.cfg);
+      this.rider = new MotorcycleRider(this.world, this.chassis, this.cfg, {
+        ground: CAT_GROUND, chassis: CAT_CHASSIS, head: CAT_HEAD, sensor: CAT_SENSOR,
+      });
+      this.rearJoint = this.suspension.rearMotor;
+      this.frontJoint = this.suspension.frontMotor;
+      return;
+    }
 
     const rearAnchor = this.rearWheel.getPosition();
     const rearAxis = Vec2(sCfg.axisX, sCfg.axisY);
@@ -459,6 +494,18 @@ export class PhysicsWorld {
       const rear = other === 'rear-wheel';
       const wheel = rear ? this.rearWheel : this.frontWheel;
       const surface = roadSurfaceAt(this.track, wheel.getPosition().x);
+      if (this.rider) {
+        const normal = contact.getWorldManifold(null)?.normal;
+        if (normal && rear) {
+          const sign = normal.y < 0 ? -1 : 1;
+          this.rearRoadTangent = { x: normal.y * sign, y: -normal.x * sign };
+        }
+        const loose = surface === 'sand' ? 1 : surface === 'dirt' ? .34 : 0;
+        const base = surface === 'wood' ? .99 : surface === 'cobble' ? 1.08 : .93 - .19 * loose;
+        const gain = base - (rear ? .60 * loose * this.sandBreakaway : 0);
+        contact.setFriction(roadGrip * gain);
+        return;
+      }
       const gain = surface === 'wood' ? 1.04 : surface === 'sand' ? .88 : .97;
       const grip = gain - (rear ? launchGripLoss * this.sandBreakaway *
         (surface === 'sand' ? 1 : surface === 'dirt' ? .42 : 0) : 0);
@@ -532,6 +579,7 @@ export class PhysicsWorld {
     this.currChassis = { x: cPos.x, y: cPos.y, angle: this.chassis.getAngle() };
     this.currRear = { x: rPos.x, y: rPos.y, angle: this.rearWheel.getAngle() };
     this.currFront = { x: fPos.x, y: fPos.y, angle: this.frontWheel.getAngle() };
+    this.currentRider = this.rider?.capturePose();
     for (const [body, p] of this.propBodies) {
       const bp = body.getPosition();
       p.currPose = { x: bp.x, y: bp.y, angle: body.getAngle() };
@@ -544,6 +592,7 @@ export class PhysicsWorld {
       this.prevChassis = { ...this.currChassis };
       this.prevRear = { ...this.currRear };
       this.prevFront = { ...this.currFront };
+      this.previousRider = this.currentRider;
     }
   }
 
@@ -558,6 +607,7 @@ export class PhysicsWorld {
       this.prevChassis = { ...this.currChassis };
       this.prevRear = { ...this.currRear };
       this.prevFront = { ...this.currFront };
+      this.previousRider = this.currentRider;
       for (const p of this.propBodies.values()) {
         p.prevPose = { ...p.currPose };
       }
@@ -601,8 +651,10 @@ export class PhysicsWorld {
     const motorcycleLanding = this.landingEvent;
     this.landingEvent = undefined;
 
-    const rearCompression = this.rearJoint instanceof WheelJoint ? this.rearJoint.getJointTranslation() : 0;
-    const frontCompression = this.frontJoint.getJointTranslation();
+    const rearCompression = this.suspension?.rearTravel ??
+      (this.rearJoint instanceof WheelJoint ? this.rearJoint.getJointTranslation() : 0);
+    const frontCompression = this.suspension?.frontTravel ??
+      (this.frontJoint instanceof WheelJoint ? this.frontJoint.getJointTranslation() : 0);
     const rearSlipMps = this.rearGroundContacts > 0
       ? Math.max(0, -this.rearWheel.getAngularVelocity() * this.cfg.wheels.radius - this.rearRollingSpeed())
       : 0;
@@ -635,6 +687,8 @@ export class PhysicsWorld {
       progressRatio,
       suspensionCompressionRear: rearCompression,
       suspensionCompressionFront: frontCompression,
+      riderPose: this.previousRider && this.currentRider
+        ? interpolateRider(this.previousRider, this.currentRider, alpha) : undefined,
     };
   }
 
@@ -644,10 +698,14 @@ export class PhysicsWorld {
    * along the joint axis whenever travel exceeds [ -maxExtension, +maxCompression ].
    */
   private applySuspensionBumpStops(): void {
+    if (this.suspension) {
+      this.suspension.step();
+      return;
+    }
     if (this.rearJoint instanceof WheelJoint) {
       this.enforceSingleSuspensionStop(this.rearJoint, this.rearWheel);
     }
-    this.enforceSingleSuspensionStop(this.frontJoint, this.frontWheel);
+    if (this.frontJoint instanceof WheelJoint) this.enforceSingleSuspensionStop(this.frontJoint, this.frontWheel);
   }
 
   private enforceSingleSuspensionStop(joint: WheelJoint, wheel: Body): void {
@@ -706,9 +764,12 @@ export class PhysicsWorld {
   }
 
   private rearRollingSpeed(): number {
+    const velocity = this.rearWheel.getLinearVelocity();
+    if (this.rearRoadTangent && this.rearGroundContacts > 0) {
+      return Vec2.dot(this.rearRoadTangent, velocity);
+    }
     const x = this.rearWheel.getPosition().x;
     const rise = sampleTrackHeight(this.track, x + .3) - sampleTrackHeight(this.track, x - .3);
-    const velocity = this.rearWheel.getLinearVelocity();
     return (.6 * velocity.x + rise * velocity.y) / Math.hypot(.6, rise);
   }
 
@@ -739,6 +800,16 @@ export class PhysicsWorld {
     this.brakePressure = braking ? Math.min(1, this.brakePressure + dt / .29) : 0;
     const throttlePower = progressive ? .30 + .70 * this.throttlePressure : 1;
     const brakePower = progressive ? .19 + .81 * this.brakePressure : 1;
+    const manualShift = Number(controls.leanRight) - Number(controls.leanLeft);
+    if (this.rider) {
+      const acceleration = (vel.x - this.lastForwardSpeed) / dt;
+      this.lastForwardSpeed = vel.x;
+      this.forwardAcceleration += (Math.max(-18, Math.min(18, acceleration)) - this.forwardAcceleration) *
+        (1 - Math.exp(-13 * dt));
+      const pedalShift = braking ? -.50 : driving ? .54 : 0;
+      const shift = canDrive ? manualShift || pedalShift * (grounded ? .88 : 1) : 0;
+      this.rider.step(dt, shift, this.forwardAcceleration, grounded ? slope : 0);
+    }
     if (!canDrive) {
       this.rearJoint.enableMotor(true);
       this.rearJoint.setMotorSpeed(0);
@@ -749,7 +820,7 @@ export class PhysicsWorld {
       return;
     }
 
-    if (grade !== 0) {
+    if (grade !== 0 && !this.rider) {
       // Enhance gravity along the contact tangent, independently of jumping and landing.
       const mass = this.chassis.getMass() + this.rearWheel.getMass() + this.frontWheel.getMass();
       const force = mass * this.cfg.world.gravityY * tune.extraGradeGravity * Math.max(-.6, Math.min(.6, grade));
@@ -787,7 +858,8 @@ export class PhysicsWorld {
       const overrunning = rearGrounded && descent > .035 &&
         rollingSpeed > drive.targetWheelOmega * this.cfg.wheels.radius + .08;
       this.rearJoint.enableMotor(!overrunning);
-      const launchSlip = (motorcycle ? tune.launchSlipMps : 1.05) * (surface === 'dirt' ? .48 : 1);
+      const launchSlip = (motorcycle ? tune.launchSlipMps : 1.05) *
+        (surface === 'dirt' ? .48 : this.rider && surface === 'cobble' ? .13 : 1);
       const looseTarget = looseGround
         ? (Math.max(0, rollingSpeed) + .65 + launchSlip * this.sandBreakaway) / this.cfg.wheels.radius
           + this.chassis.getAngularVelocity()
@@ -815,8 +887,12 @@ export class PhysicsWorld {
         this.chassis.applyTorque(-leanStrength, true);
       }
     } else {
+      // The game keeps limited pitch help for two-pedal play. Landings and
+      // contacts still resolve in Planck, and the rider reacts through joints.
+      const torqueScale = this.rider ? (grounded ? 4.7 : 3.75) : 1;
+      const effectiveInertia = this.chassis.getInertia() * (this.rider ? torqueScale / 5 : 1);
       const torque = pedalPitchTorque(controls.throttle, controls.brake, grounded, this.chassis.getAngle(),
-        slope, omega, this.chassis.getInertia(), controls.brake ? brakePower : throttlePower);
+        slope, omega, effectiveInertia, controls.brake ? brakePower : throttlePower, torqueScale);
       this.chassis.applyTorque(torque, true);
     }
   }
@@ -850,7 +926,9 @@ export class PhysicsWorld {
         this.landingEvent = { x: pos.x, quality: clean ? 'clean' : 'rough' };
         if (!clean && error < .86 && this.headGroundContacts === 0) {
           const retained = .92 - Math.min(.12, Math.max(0, error - .28) * .22);
-          for (const body of [this.chassis, this.rearWheel, this.frontWheel]) {
+          const bodies = [this.chassis, this.rearWheel, this.frontWheel];
+          if (this.suspension && this.rider) bodies.push(this.suspension.arm, this.suspension.fork, ...this.rider.bodies);
+          for (const body of bodies) {
             const speed = body.getLinearVelocity();
             body.setLinearVelocity(Vec2(speed.x * retained, speed.y));
           }

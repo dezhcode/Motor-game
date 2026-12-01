@@ -57,7 +57,7 @@ function splitFork(texture: Texture) {
 }
 
 export class MotorcycleFork {
-  readonly body: Sprite;
+  readonly bodyTexture: Texture;
   readonly shaft: Sprite;
   readonly slider: Sprite;
   // The fixed fender occludes the far side of the tire as it rises into the wheel well.
@@ -75,10 +75,9 @@ export class MotorcycleFork {
 
   constructor(texture: Texture) {
     const parts = splitFork(texture);
-    this.body = new Sprite(parts.body);
+    this.bodyTexture = parts.body;
     this.shaft = new Sprite(parts.shaft);
     this.slider = new Sprite(parts.slider);
-    this.body.label = 'motorcycle:body-no-scarf';
     this.shaft.label = 'motorcycle:front-fork-shaft';
     this.slider.label = 'motorcycle:front-fork-axle';
     this.shaft.anchor.y = .5;

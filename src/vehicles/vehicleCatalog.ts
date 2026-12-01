@@ -55,10 +55,10 @@ function baseVehiclePhysics(id: VehicleId): PhysicsConfig {
           ...base,
           suspension: {
             ...base.suspension,
-            rearFrequencyHz: 5.45,
-            frontFrequencyHz: 5.9,
-            rearDampingRatio: 0.8,
-            frontDampingRatio: 0.8,
+            rearFrequencyHz: 2.82,
+            frontFrequencyHz: 3.04,
+            rearDampingRatio: 0.72,
+            frontDampingRatio: 0.74,
             maxCompression: 0.21,
           },
           drive: {
@@ -68,17 +68,17 @@ function baseVehiclePhysics(id: VehicleId): PhysicsConfig {
         }
       : base;
   return {
-    ...base,
+    ...PHYSICS_CONFIG,
     vehicleShape: "jeep",
     chassis: {
-      ...base.chassis,
+      ...PHYSICS_CONFIG.chassis,
       massKg: 46,
       inertia: 22,
       centerOfMassY: 0.02,
       angularDamping: id === "buggy" ? 0.53 : 0.63,
     },
     wheels: {
-      ...base.wheels,
+      ...PHYSICS_CONFIG.wheels,
       radius: 0.43,
       rearOffsetX: id === "buggy" ? -1.125 : -1.02,
       frontOffsetX: id === "buggy" ? 1.125 : 1.02,
@@ -99,7 +99,7 @@ function baseVehiclePhysics(id: VehicleId): PhysicsConfig {
       bumpStopDamping: id === "buggy" ? 365 : 340,
     },
     drive: {
-      ...base.drive,
+      ...PHYSICS_CONFIG.drive,
       maxMotorTorque: 165,
       targetWheelOmega: 29,
       brakeTorque: 240,

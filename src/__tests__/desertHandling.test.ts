@@ -3,6 +3,7 @@ import type { ControlState } from '../input/InputManager';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { TrackDefinition } from '../track/desertTrackData';
 import { isCar, VEHICLE_IDS, vehiclePhysics } from '../vehicles/vehicleCatalog';
+import { motorcycleGeometry } from '../physics/motorcycleGeometry';
 
 const flat: TrackDefinition = {
   points: [{ x: -20, y: 0 }, { x: 360, y: 0 }],
@@ -47,12 +48,14 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
     expect(wood.breakaway).toBeLessThan(.15);
   });
 
-  it('compresses the sprung axles and keeps the motorcycle rear hub fixed on landing', () => {
+  it('compresses both suspension units and keeps the motorcycle hub on the swingarm arc', () => {
     const config = vehiclePhysics(vehicle);
     const car = isCar(vehicle);
     const world = new PhysicsWorld({ ...flat, startY: 2.8 }, config);
     let peakRear = 0;
     let peakFront = 0;
+    const pivot = motorcycleGeometry(config.wheels).swingarm;
+    const armLength = Math.hypot(config.wheels.rearOffsetX - pivot.x, config.wheels.rearOffsetY - pivot.y);
     let rotatedRear = false;
     let firstContact: number | undefined;
     let snap = world.step(0, coast, true);
@@ -70,7 +73,7 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
           return { x: dx * cos + dy * sin, y: dy * cos - dx * sin };
         };
         const rear = localOffset(snap.rearWheel);
-        const rearError = Math.hypot(rear.x - config.wheels.rearOffsetX, rear.y - config.wheels.rearOffsetY);
+        const rearError = Math.abs(Math.hypot(rear.x - pivot.x, rear.y - pivot.y) - armLength);
         const front = localOffset(snap.frontWheel);
         const axis = config.suspension.frontAxis!;
         const dx = front.x - config.wheels.frontOffsetX;
@@ -82,16 +85,12 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
         rotatedRear ||= Math.abs(snap.rearWheel.angle - snap.chassis.angle) > .025;
       }
     }
-    for (const peak of car ? [peakRear, peakFront] : [peakFront]) {
-      expect(peak).toBeGreaterThan(.15);
+    for (const peak of [peakRear, peakFront]) {
+      expect(peak).toBeGreaterThan(car ? .15 : .095);
       expect(peak).toBeLessThan(config.suspension.maxCompression + .04);
     }
-    if (car) {
-      expect(snap.suspensionCompressionRear).toBeLessThan(peakRear * .45);
-    } else {
-      expect(peakRear).toBe(0);
-      expect(rotatedRear).toBe(true);
-    }
+    expect(snap.suspensionCompressionRear).toBeLessThan(peakRear * .45);
+    if (!car) expect(rotatedRear).toBe(true);
     expect(snap.suspensionCompressionFront).toBeLessThan(peakFront * .45);
     expect(Math.abs(snap.chassisVelY)).toBeLessThan(.08);
   });
