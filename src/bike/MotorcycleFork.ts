@@ -24,7 +24,9 @@ function paintTexture(width: number, height: number, paint: (ctx: CanvasRenderin
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Unable to prepare motorcycle fork sprite');
   paint(ctx);
-  return new Texture({ source: new CanvasSource({ resource: canvas, transparent: true }) });
+  return new Texture({ source: new CanvasSource({
+    resource: canvas, transparent: true, autoGenerateMipmaps: true, scaleMode: 'linear',
+  }) });
 }
 
 function splitFork(texture: Texture) {

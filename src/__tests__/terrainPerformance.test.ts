@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { buildSmoothProfile, profileHeight, terrainProfile } from '../track/trackProfile';
 import { DESERT_TRACK, sampleTrackHeight } from '../track/desertTrackData';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
-import { renderResolution } from '../config/renderBudget';
+import { renderResolution, worldRenderResolution } from '../config/renderBudget';
 import { PickupFlightSystem } from '../effects/PickupFlightSystem';
 import type { GameArtwork } from '../artwork/GameArtwork';
 
@@ -51,6 +51,10 @@ describe('Phone rendering work',()=>{
       expect(w*h*resolution*resolution).toBeLessThan(w*h*4*.57);
     }
     expect(renderResolution(844,390,1)).toBe(1);
+    expect(worldRenderResolution(684,308,2.25)).toBe(2);
+    for (const [w,h] of [[684,308],[1280,720],[1920,1080]]) {
+      expect(w*h*worldRenderResolution(w,h,3)**2).toBeLessThanOrEqual(1_900_001);
+    }
   });
   it('does no idle effect redraws and clears only the previous flight bounds',()=>{
     const ctx={clearRect:vi.fn(),setTransform:vi.fn(),createRadialGradient:()=>({addColorStop:vi.fn()}),fillRect:vi.fn(),

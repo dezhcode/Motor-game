@@ -291,10 +291,9 @@ export class PhysicsWorld {
 
   private buildBike(override?: { startX?: number; startVx?: number }): void {
     const startX = override?.startX ?? this.track.startX;
-    const startY =
-      override?.startX !== undefined
-        ? sampleTrackHeight(this.track, startX) + 0.72
-        : this.track.startY;
+    const startY = (override?.startX !== undefined
+      ? sampleTrackHeight(this.track, startX) + 0.72
+      : this.track.startY) + (this.cfg.suspension.rideHeightExtension ?? 0);
     const startVx = override?.startVx ?? 0;
     const cCfg = this.cfg.chassis;
     const wCfg = this.cfg.wheels;

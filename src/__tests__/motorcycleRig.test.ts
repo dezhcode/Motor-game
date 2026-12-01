@@ -18,6 +18,33 @@ const gas = { ...idle, throttle: true, anyActive: true };
 const brake = { ...idle, brake: true, anyActive: true };
 
 describe('articulated motorcycle rider', () => {
+  it('drives the rear wheel only and keeps the weight close to the seat', () => {
+    const world = new PhysicsWorld({ ...flat, startY: 10 }, config);
+    const rest = motorcycleGeometry(config.wheels, config.suspension.rideHeightExtension);
+    expect(config.chassis.centerOfMassX).toBeLessThan(0);
+    expect(Math.abs(config.chassis.centerOfMassX - rest.hip.x)).toBeLessThan(.18);
+
+    let snap = world.step(0, idle, false);
+    for (let frame = 0; frame < 16; frame++) snap = world.step(dt, gas, true);
+    expect(snap.rearWheel.angle).toBeLessThan(-2);
+    expect(Math.abs(snap.frontWheel.angle)).toBeLessThan(.3);
+    expect(Math.abs(snap.chassisVelX)).toBeLessThan(.35);
+  });
+
+  it('leaves room below the footpeg and gets softer when the suspension is upgraded', () => {
+    const world = new PhysicsWorld(flat, config);
+    let snap = world.step(0, idle, false);
+    for (let frame = 0; frame < 100; frame++) snap = world.step(dt, idle, true);
+    const { peg } = motorcycleGeometry(config.wheels, config.suspension.rideHeightExtension);
+    const pegY = snap.chassis.y + peg.x * Math.sin(snap.chassis.angle) + peg.y * Math.cos(snap.chassis.angle);
+    expect(snap.frontGrounded && snap.rearGrounded).toBe(true);
+    expect(pegY - Math.max(snap.frontWheel.y, snap.rearWheel.y)).toBeGreaterThan(.13);
+    const tuned = vehiclePhysics('motorcycle', { suspension: 6 }).suspension;
+    expect(tuned.frontFrequencyHz).toBeLessThan(config.suspension.frontFrequencyHz);
+    expect(tuned.rearFrequencyHz).toBeLessThan(config.suspension.rearFrequencyHz);
+    expect(tuned.rearDampingRatio).toBeGreaterThan(config.suspension.rearDampingRatio);
+  });
+
   it('raises the front with gas and lowers it promptly when switching to brake mid-jump', () => {
     const world = new PhysicsWorld({ ...flat, startY: 15 }, vehiclePhysics('motorcycle', { engine: 2 }));
     let snap = world.step(0, idle, true);
@@ -107,7 +134,7 @@ describe('articulated motorcycle rider', () => {
 
   it('absorbs impact at the seat and restores its pose after reset', () => {
     const world = new PhysicsWorld({ ...flat, startY: 2.8 }, config);
-    const rest = motorcycleGeometry(config.wheels);
+    const rest = motorcycleGeometry(config.wheels, config.suspension.rideHeightExtension);
     let snap = world.step(0, idle, false);
     let lowestHip = snap.riderPose!.hip.y;
     for (let frame = 0; frame < 180; frame++) {

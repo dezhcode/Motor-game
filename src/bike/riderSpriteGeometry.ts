@@ -25,21 +25,16 @@ export const RAHA_HEAD = {
   offset: { x: 474, y: -5 },
 } as const;
 
-// Axle registration for the two independent illustrations on 800px canvases.
-export const RAHA_WHEELS = [
-  { x: 397, y: 405, radius: 385 },
-  { x: 398, y: 408, radius: 387 },
-] as const;
+// Authored side-on tire spans 488 pixels on a centered 512px canvas.
+export const RACE_WHEEL = { x: 256, y: 256, radius: 244 } as const;
 
 export const RIDER_SPRITE_FILES = {
   'rider-body': 'rider-v6/arash-bike-17-body.webp',
   'arash-head': 'rider-v6/arash-head.webp',
   'rider-head': 'rider-v6/head.png',
-  'rider-wheel': 'rider-v6/wheel.png',
+  'race-wheel': 'rider-v6/race-wheel-hd.webp',
   'raha-body': 'raha/bike-body.webp',
   'raha-head': 'raha/head.webp',
   'raha-scarf': 'raha/scarf.webp',
-  'raha-front-wheel': 'raha/front-wheel.webp',
-  'raha-rear-wheel': 'raha/rear-wheel.webp',
 } as const;
 export type RiderSpriteKey = keyof typeof RIDER_SPRITE_FILES;

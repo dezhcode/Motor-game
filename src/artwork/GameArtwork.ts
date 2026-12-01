@@ -30,6 +30,10 @@ export function loadGameArtwork(onProgress?: (ratio: number) => void): Promise<G
     const sprites = Object.entries(RIDER_SPRITE_FILES).map(async ([key, file]) => {
       const url = new URL(`./assets/art/${file}`, document.baseURI).href;
       const texture = await Assets.load<Texture>(url);
+      // Character sprites are much larger than their screen footprint. Trilinear
+      // minification prevents hair, wheel spokes and jacket details from shimmering.
+      texture.source.autoGenerateMipmaps = true;
+      texture.source.scaleMode = 'linear';
       report();
       return [key, texture] as const;
     });

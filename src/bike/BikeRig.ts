@@ -5,7 +5,7 @@ import type { PhysicsSnapshot } from '../physics/PhysicsWorld';
 import { HeadDynamics } from './HeadDynamics';
 import { MotorcycleFork } from './MotorcycleFork';
 import { MotorcyclePoseMesh } from './MotorcyclePoseMesh';
-import { ARASH_HEAD, RAHA_HEAD, RAHA_WHEELS, RIDER_SPRITE as R } from './riderSpriteGeometry';
+import { ARASH_HEAD, RAHA_HEAD, RACE_WHEEL, RIDER_SPRITE as R } from './riderSpriteGeometry';
 import { ScarfRig } from './ScarfRig';
 import { carSprite, isCar, vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 import { MOTO_POINTS as M, type RigPoint } from '../physics/motorcycleGeometry';
@@ -24,6 +24,7 @@ export class BikeRig {
   private readonly headPivot = new Container();
   private readonly headMotion = new HeadDynamics();
   private readonly wheels: ReturnType<typeof vehiclePhysics>['wheels'];
+  private readonly rearArtOffsetY: number;
   private readonly axleAngleOffset: number;
   private readonly nominalAxleAngle: number;
   private readonly fork?: MotorcycleFork;
@@ -35,6 +36,7 @@ export class BikeRig {
     const isRaha = !jeep && rider === 'raha';
     const cfg = vehiclePhysics(vehicleId);
     this.wheels = cfg.wheels;
+    this.rearArtOffsetY = this.wheels.rearOffsetY + (cfg.suspension.rideHeightExtension ?? 0);
     const geometry = jeep ? J : R;
     const nativeDx = geometry.frontAxle.x - geometry.rearAxle.x;
     const nativeDy = geometry.frontAxle.y - geometry.rearAxle.y;
@@ -47,13 +49,11 @@ export class BikeRig {
     this.chassisLayer.label = 'motorcycle:fixed-body-and-suspension';
     this.root.addChild(this.rearWheelLayer, this.frontWheelLayer, this.chassisLayer);
     for (const [index, layer] of [this.rearWheelLayer, this.frontWheelLayer].entries()) {
-      const wheelKey = index === 0 ? 'raha-rear-wheel' : 'raha-front-wheel';
-      const wheel = new Sprite(art[jeep ? 'jeep-wheel' : isRaha ? wheelKey : 'rider-wheel']);
+      const wheel = new Sprite(art[jeep ? 'jeep-wheel' : 'race-wheel']);
       wheel.label = `motorcycle:${index === 0 ? 'rear' : 'front'}-wheel`;
-      const registration = RAHA_WHEELS[index];
-      const center = jeep ? J.wheelCenter : isRaha ? registration : R.wheelCenter;
+      const center = jeep ? J.wheelCenter : RACE_WHEEL;
       wheel.pivot.set(center.x, center.y);
-      const radius = jeep ? J.wheelRadius : isRaha ? registration.radius : R.wheelRadius;
+      const radius = jeep ? J.wheelRadius : RACE_WHEEL.radius;
       wheel.scale.set(cfg.wheels.radius * PHYSICS_CONFIG.world.pixelsPerMeter / radius);
       layer.addChild(wheel);
     }
@@ -104,7 +104,7 @@ export class BikeRig {
     }
     let originX = rx, originY = ry;
     if (snapshot.riderPose) {
-      const { rearOffsetX: x, rearOffsetY: y } = this.wheels;
+      const x = this.wheels.rearOffsetX, y = this.rearArtOffsetY;
       const cos = Math.cos(chassis.angle), sin = Math.sin(chassis.angle);
       originX = (chassis.x + x * cos - y * sin) * ppm;
       originY = -(chassis.y + x * sin + y * cos) * ppm;
@@ -121,7 +121,7 @@ export class BikeRig {
       const angle = this.axleAngleOffset;
       const c = Math.cos(angle), s = Math.sin(angle);
       const toArt = ({ x, y }: RigPoint): RigPoint => {
-        const px = (x - this.wheels.rearOffsetX) * ppm, py = -(y - this.wheels.rearOffsetY) * ppm;
+        const px = (x - this.wheels.rearOffsetX) * ppm, py = -(y - this.rearArtOffsetY) * ppm;
         return { x: R.rearAxle.x + (px * c + py * s) / scale, y: R.rearAxle.y + (py * c - px * s) / scale };
       };
       const pose = snapshot.riderPose;

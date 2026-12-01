@@ -49,6 +49,7 @@ export interface PhysicsConfig {
     frontAxis?: Readonly<{ x: number; y: number }>;
     maxCompression: number;
     maxExtension: number;
+    rideHeightExtension?: number;
     bumpStopStiffness: number;
     bumpStopDamping: number;
     reboundStopStiffness: number;
@@ -153,27 +154,29 @@ export const FIRST_STAGE_PHYSICS_CONFIG: PhysicsConfig = {
     gravityY: -10.15,
     fixedDt: 1 / 120,
     velocityIterations: 12,
-    positionIterations: 7,
+    positionIterations: 10,
   },
   chassis: {
     ...PHYSICS_CONFIG.chassis,
     massKg: 108,
     inertia: 42,
-    centerOfMassX: 0.045,
-    centerOfMassY: 0.01,
+    centerOfMassX: -.16,
+    centerOfMassY: .025,
     angularDamping: .35,
   },
-  wheels: { ...PHYSICS_CONFIG.wheels, density: 19.5, friction: 2.95, angularDamping: .055 },
+  wheels: { ...PHYSICS_CONFIG.wheels, rearOffsetY: -.435, frontOffsetY: -.415,
+    density: 19.5, friction: 2.95, angularDamping: .055 },
   suspension: {
     ...PHYSICS_CONFIG.suspension,
     frontAxis: { x: -forkDx / forkLength, y: forkDy / forkLength },
-    rearFrequencyHz: 2.65,
-    frontFrequencyHz: 2.85,
+    rearFrequencyHz: 2.98,
+    frontFrequencyHz: 3.17,
     rearDampingRatio: 0.69,
     frontDampingRatio: 0.72,
     maxCompression: 0.22,
-    maxExtension: 0.085,
-    bumpStopStiffness: 42000,
+    maxExtension: .085,
+    rideHeightExtension: .095,
+    bumpStopStiffness: 62000,
   },
   drive: {
     ...PHYSICS_CONFIG.drive, maxMotorTorque: 444, targetWheelOmega: 31, brakeTorque: 300,

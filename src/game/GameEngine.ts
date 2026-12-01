@@ -4,7 +4,7 @@ import { loadGameArtwork, type GameArtwork } from '../artwork/GameArtwork';
 import { BikeRig } from '../bike/BikeRig';
 import { FollowCamera } from '../camera/FollowCamera';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
-import { renderResolution } from '../config/renderBudget';
+import { worldRenderResolution } from '../config/renderBudget';
 import { DesertAudio, DustSystem } from '../effects/DustAndAudio';
 import { HapticController, type HapticButtonKind } from '../effects/Haptics';
 import { PickupFlightSystem } from '../effects/PickupFlightSystem';
@@ -213,7 +213,7 @@ export class GameEngine {
       antialias: true,
       autoDensity: true,
       autoStart: false,
-      resolution: renderResolution(container.clientWidth,container.clientHeight,window.devicePixelRatio||1),
+      resolution: worldRenderResolution(container.clientWidth, container.clientHeight, window.devicePixelRatio || 1),
       backgroundColor: 0xbde0f5,
     });
 
@@ -291,7 +291,7 @@ export class GameEngine {
     const width = this.hostElement.clientWidth || window.innerWidth;
     const height = this.hostElement.clientHeight || window.innerHeight;
     if (width > 0 && height > 0) {
-      this.app.renderer.resize(width, height,renderResolution(width,height,window.devicePixelRatio||1));
+      this.app.renderer.resize(width, height, worldRenderResolution(width, height, window.devicePixelRatio || 1));
       this.camera.setViewport(width, height);
       this.pickupEffects.resize(width, height);
       // ResizeObserver may fire during initial scene setup. Render on the owned

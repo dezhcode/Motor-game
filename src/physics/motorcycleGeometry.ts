@@ -19,7 +19,7 @@ export const MOTO_POINTS = {
 } satisfies Record<string, RigPoint>;
 
 /** Same axle-to-axle registration used by BikeRig. Coordinates are in metres, Y up. */
-export function motorcycleGeometry(wheels: PhysicsConfig['wheels']) {
+export function motorcycleGeometry(wheels: PhysicsConfig['wheels'], rideHeight = 0) {
   const rear = RIDER_SPRITE.rearAxle, front = RIDER_SPRITE.frontAxle;
   const dx = wheels.frontOffsetX - wheels.rearOffsetX;
   const dy = wheels.frontOffsetY - wheels.rearOffsetY;
@@ -30,7 +30,7 @@ export function motorcycleGeometry(wheels: PhysicsConfig['wheels']) {
     const sx = (x - rear.x) * scale, sy = (rear.y - y) * scale;
     return {
       x: wheels.rearOffsetX + sx * cos - sy * sin,
-      y: wheels.rearOffsetY + sx * sin + sy * cos,
+      y: wheels.rearOffsetY + rideHeight + sx * sin + sy * cos,
     };
   };
   return {

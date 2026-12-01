@@ -201,13 +201,8 @@ export class TutorialController {
         this.completeCurrentStep('آفرین! کنترل سرعت عالی بود', snap);
       }
     } else if (step === 'balance') {
-      const inBalanceZoneOrAttitude =
-        snap.chassis.x >= 68 ||
-        Math.abs(snap.chassis.angle) >= 0.08 ||
-        !snap.rearGrounded ||
-        !snap.frontGrounded;
-
-      if (inBalanceZoneOrAttitude && snap.chassisVelX >= 2.0 && (throttleActive || brakeActive || leanDir !== 0)) {
+      // A wheelie at launch is possible now, but this exercise uses the ridge.
+      if (snap.chassis.x >= 68 && snap.chassisVelX >= 2.0 && (throttleActive || brakeActive || leanDir !== 0)) {
         this.balanceActiveSec += safeDt;
       }
 

@@ -23,7 +23,7 @@ export class MotorcycleSuspension {
 
   constructor(world: World, private readonly frame: Body, rear: Body, front: Body, private readonly cfg: PhysicsConfig) {
     const { suspension: s, wheels: w } = cfg;
-    const anchors = motorcycleGeometry(w);
+    const anchors = motorcycleGeometry(w, s.rideHeightExtension);
     const pivot = frame.getWorldPoint(anchors.swingarm);
     const rearAxle = rear.getPosition(), frontAxle = front.getPosition();
     const relativeRear = Vec2.sub(rearAxle, pivot);
@@ -49,7 +49,9 @@ export class MotorcycleSuspension {
     const stop = (travel: number) => rest - Math.asin(Math.max(-.99, Math.min(.99, (relativeRear.y + travel) / length)));
     this.armPivot = new RevoluteJoint({
       enableLimit: true,
-      lowerAngle: stop(s.maxCompression),
+      // The progressivity comes from the bump stop; reserve a little travel
+      // for solver compliance while the grounded tire takes a hard impact.
+      lowerAngle: stop(s.maxCompression - .025),
       upperAngle: stop(-s.maxExtension),
     }, frame, this.arm, pivot);
     this.rearMotor = new RevoluteJoint({}, this.arm, rear, rearAxle);
@@ -65,8 +67,8 @@ export class MotorcycleSuspension {
     const shockLever = Vec2.cross(this.shockArm, shockAxis);
     const motionRatio = Math.abs(shockLever / relativeRear.x);
     // Translate a wheel-rate target into the axial rate of the angled rear shock.
-    this.rearRate = springRates(supportedMass * .52 / (motionRatio * motionRatio), s.rearFrequencyHz, s.rearDampingRatio);
-    this.frontRate = springRates(supportedMass * .48, s.frontFrequencyHz, s.frontDampingRatio);
+    this.rearRate = springRates(supportedMass * .57 / (motionRatio * motionRatio), s.rearFrequencyHz, s.rearDampingRatio);
+    this.frontRate = springRates(supportedMass * .43, s.frontFrequencyHz, s.frontDampingRatio);
   }
 
   get frontTravel(): number {
@@ -96,10 +98,12 @@ export class MotorcycleSuspension {
     const rearSpeed = Vec2.dot(Vec2.sub(this.arm.getLinearVelocityFromWorldPoint(rearB),
       this.frame.getLinearVelocityFromWorldPoint(rearA)), shock);
     const shockCompression = this.shockLength - length;
-    const rearBump = Math.max(0, this.rearTravel - s.maxCompression * .65);
+    const rearBump = Math.max(0, this.rearTravel - s.maxCompression * .54);
+    const rearBumpRatio = rearBump / s.maxCompression;
     const rearForce = this.rearRate.stiffness * shockCompression -
       this.rearRate.damping * (rearSpeed < 0 ? .69 : 1) * rearSpeed +
-      s.bumpStopStiffness * rearBump * rearBump / s.maxCompression;
+      s.bumpStopStiffness * rearBump * rearBumpRatio +
+      Math.max(0, -rearSpeed) * s.bumpStopDamping * rearBumpRatio * 6;
     this.applyPair(this.arm, rearA, rearB, shock, rearForce);
   }
 

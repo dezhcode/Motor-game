@@ -1,5 +1,7 @@
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 
+const RIDING_ZOOM = 2.27;
+
 export interface CameraTransform {
   worldX: number;
   worldY: number;
@@ -28,10 +30,10 @@ export class FollowCamera {
 
   public reset(targetX: number, targetY: number): void {
     this.finishX = undefined;
-    this.lookAheadX = Math.min(4.8, this.viewportWidth * .225 / (44 * Math.max(.45, Math.min(this.viewportHeight / 720, this.viewportWidth / 1120)) * 2.15));
+    this.dynamicZoom = 1;
+    this.lookAheadX = Math.min(4.8, this.viewportWidth * .225 / (PHYSICS_CONFIG.world.pixelsPerMeter * this.scale()));
     this.smoothVx = 0;
     this.smoothVy = 0;
-    this.dynamicZoom = 1;
     this.camX = targetX + this.lookAheadX;
     this.camY = targetY + 0.7;
     this.landingPulse = 0;
@@ -123,6 +125,6 @@ export class FollowCamera {
 
   private scale(): number {
     const refScale = Math.min(this.viewportHeight / 720, this.viewportWidth / 1120);
-    return Math.max(.45, refScale) * 2.15 * this.dynamicZoom * (PHYSICS_CONFIG.world.pixelsPerMeter / 44);
+    return Math.max(.45, refScale) * RIDING_ZOOM * this.dynamicZoom * (PHYSICS_CONFIG.world.pixelsPerMeter / 44);
   }
 }

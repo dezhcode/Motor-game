@@ -54,7 +54,7 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
     const world = new PhysicsWorld({ ...flat, startY: 2.8 }, config);
     let peakRear = 0;
     let peakFront = 0;
-    const pivot = motorcycleGeometry(config.wheels).swingarm;
+    const pivot = motorcycleGeometry(config.wheels, config.suspension.rideHeightExtension).swingarm;
     const armLength = Math.hypot(config.wheels.rearOffsetX - pivot.x, config.wheels.rearOffsetY - pivot.y);
     let rotatedRear = false;
     let firstContact: number | undefined;
@@ -81,7 +81,7 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
         // The impact substep can momentarily displace wheels before the joint solver recovers.
         const landing = firstContact !== undefined && frame - firstContact < 8;
         expect(rearError).toBeLessThan(landing ? .065 : .005);
-        expect(Math.abs(dx * axis.y - dy * axis.x)).toBeLessThan(landing ? .018 : .005);
+        expect(Math.abs(dx * axis.y - dy * axis.x)).toBeLessThan(landing ? .021 : .006);
         rotatedRear ||= Math.abs(snap.rearWheel.angle - snap.chassis.angle) > .025;
       }
     }

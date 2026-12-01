@@ -55,10 +55,10 @@ function baseVehiclePhysics(id: VehicleId): PhysicsConfig {
           ...base,
           suspension: {
             ...base.suspension,
-            rearFrequencyHz: 2.82,
-            frontFrequencyHz: 3.04,
+            rearFrequencyHz: 3.08,
+            frontFrequencyHz: 3.22,
             rearDampingRatio: 0.72,
-            frontDampingRatio: 0.74,
+            frontDampingRatio: 0.70,
             maxCompression: 0.21,
           },
           drive: {
@@ -127,6 +127,7 @@ export function vehiclePhysics(
 ): PhysicsConfig {
   const base = baseVehiclePhysics(id),
     l = normalizeUpgradeLevels(rawLevels);
+  const suspensionRate = 1 + (base.motorcycle ? -.031 : .025) * (l.suspension - 1);
   return {
     ...base,
     ...(base.motorcycle && {
@@ -134,7 +135,7 @@ export function vehiclePhysics(
         ...base.motorcycle,
         looseGrip: 1 + .055 * (l.tires - 1),
         landingControl: Math.min(.38, .065 * (l.suspension - 1)),
-        terrainFollow: .041 * (l.suspension - 1),
+        terrainFollow: .155 * Math.sqrt(l.suspension - 1),
         engineResponse: 1 + .07 * (l.engine - 1) + (id === "sport" ? .045 : 0),
       },
     }),
@@ -157,10 +158,8 @@ export function vehiclePhysics(
     },
     suspension: {
       ...base.suspension,
-      rearFrequencyHz:
-        base.suspension.rearFrequencyHz * (1 + 0.025 * (l.suspension - 1)),
-      frontFrequencyHz:
-        base.suspension.frontFrequencyHz * (1 + 0.025 * (l.suspension - 1)),
+      rearFrequencyHz: base.suspension.rearFrequencyHz * suspensionRate,
+      frontFrequencyHz: base.suspension.frontFrequencyHz * suspensionRate,
       rearDampingRatio: Math.min(
         0.98,
         base.suspension.rearDampingRatio + (base.motorcycle ? .029 : .01) * (l.suspension - 1),

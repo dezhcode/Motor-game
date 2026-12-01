@@ -45,7 +45,7 @@ export class MotorcycleRider {
     collision: { ground: number; chassis: number; head: number; sensor: number },
   ) {
     const { riderMassKg } = cfg.motorcycle!;
-    this.rest = motorcycleGeometry(cfg.wheels);
+    this.rest = motorcycleGeometry(cfg.wheels, cfg.suspension.rideHeightExtension);
     const p = this.rest;
     this.pelvis = this.link(p.hip, 0, riderMassKg * .14, .025);
     this.torso = this.link(p.hip, 0, riderMassKg * .37, .16, Vec2.mul(.43, Vec2.sub(Vec2(p.neck), Vec2(p.hip))));
