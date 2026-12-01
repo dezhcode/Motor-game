@@ -1,5 +1,6 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
+import { projectTirePatch, sampleTrackSlopeRad, type TirePatch } from '../effects/RideFeedback';
 import type { PhysicsSnapshot } from '../physics/PhysicsWorld';
 import { sampleTrackHeight, type TrackDefinition } from './desertTrackData';
 
@@ -11,12 +12,6 @@ export interface ContactShadowState {
   alpha: number;
   scaleX: number;
   scaleY: number;
-}
-
-export function sampleTrackSlopeRad(track: TrackDefinition, worldX: number, spanHalf = 0.52): number {
-  const yLeft = sampleTrackHeight(track, worldX - spanHalf);
-  const yRight = sampleTrackHeight(track, worldX + spanHalf);
-  return Math.atan2(yRight - yLeft, spanHalf * 2);
 }
 
 /**
@@ -92,19 +87,19 @@ export function computeContactShadow(
     slopeRad,
     alpha,
     scaleX: (1.0 + Math.min(0.24, perpClearance * 0.05)) * (0.94 + 0.06 * tiltFactor),
-    scaleY: Math.max(0.55, 1.0 - perpClearance * 0.11),
+    scaleY: 1 + Math.min(.60, perpClearance * .17),
   };
 }
 
 /** One soft painted body shadow and two smaller patches for the tire contact points. */
 export class ContactShadowSprite {
   public readonly graphic = new Container({ label: 'motorcycle:contact-shadow' });
-  private readonly body = new Sprite({ label: 'shadow:body' });
+  private readonly body = [-1, 0, 1].map(() => new Sprite({ label: 'shadow:body' }));
   private readonly rear = new Sprite({ label: 'shadow:rear-tire' });
   private readonly front = new Sprite({ label: 'shadow:front-tire' });
 
   constructor() {
-    for (const sprite of [this.body, this.rear, this.front]) {
+    for (const sprite of [...this.body, this.rear, this.front]) {
       sprite.anchor.set(.5);
       sprite.alpha = 0;
       this.graphic.addChild(sprite);
@@ -112,28 +107,38 @@ export class ContactShadowSprite {
   }
 
   public setTexture(texture: Texture): void {
-    this.body.texture = texture;
+    for (const sprite of this.body) sprite.texture = texture;
     this.rear.texture = texture;
     this.front.texture = texture;
   }
 
-  public update(track: TrackDefinition, snap: PhysicsSnapshot, wheelRadius: number, dt: number): void {
+  public update(track: TrackDefinition, snap: PhysicsSnapshot, wheelRadius: number, dt: number,
+    rearPatch?: TirePatch, frontPatch?: TirePatch): void {
     const { chassis, rearWheel, frontWheel, rearGrounded, frontGrounded } = snap;
-    const body = computeContactShadow(track, chassis.x, chassis.y, chassis.angle);
-    this.body.visible = body.visible;
-    if (body.visible) {
-      const wheelbase = Math.hypot(frontWheel.x - rearWheel.x, frontWheel.y - rearWheel.y);
-      this.place(this.body, body.worldX, body.worldY, body.slopeRad,
-        (wheelbase + 2 * wheelRadius) * body.scaleX, .34 * body.scaleY);
-      this.body.alpha = body.alpha * .78;
+    const rear = rearPatch ?? projectTirePatch(track, rearWheel, wheelRadius, rearGrounded);
+    const front = frontPatch ?? projectTirePatch(track, frontWheel, wheelRadius, frontGrounded);
+    const clearance = (Math.max(0, rear.clearance) + Math.max(0, front.clearance)) * .5;
+    const span = Math.hypot(frontWheel.x - rearWheel.x, frontWheel.y - rearWheel.y) + 2 * wheelRadius;
+    for (let i = 0; i < this.body.length; i++) {
+      const sprite = this.body[i];
+      const x = chassis.x + (i - 1) * span * .26;
+      const slope = sampleTrackSlopeRad(track, x);
+      const projectedY = sampleTrackHeight(track, x) + (.70 + clearance) / Math.max(.60, Math.cos(slope));
+      const patch = computeContactShadow(track, x, projectedY, chassis.angle);
+      sprite.visible = patch.visible;
+      if (patch.visible) {
+        this.place(sprite, patch.worldX, patch.worldY, patch.slopeRad,
+          span * .54 * patch.scaleX, .33 * patch.scaleY);
+        sprite.alpha = patch.alpha * (i === 1 ? .66 : .43);
+      }
     }
-
-    this.updateTire(this.rear, track, rearWheel, wheelRadius, rearGrounded, dt);
-    this.updateTire(this.front, track, frontWheel, wheelRadius, frontGrounded, dt);
+    this.updateTire(this.rear, rear, wheelRadius, dt);
+    this.updateTire(this.front, front, wheelRadius, dt);
   }
 
   public reset(): void {
-    this.body.alpha = this.rear.alpha = this.front.alpha = 0;
+    for (const sprite of this.body) sprite.alpha = 0;
+    this.rear.alpha = this.front.alpha = 0;
   }
 
   private place(sprite: Sprite, x: number, y: number, slope: number, width: number, height: number): void {
@@ -144,16 +149,10 @@ export class ContactShadowSprite {
     sprite.height = height * ppm;
   }
 
-  private updateTire(sprite: Sprite, track: TrackDefinition, wheel: PhysicsSnapshot['rearWheel'],
-    radius: number, grounded: boolean, dt: number): void {
-    const slope = sampleTrackSlopeRad(track, wheel.x, radius);
-    const x = wheel.x + Math.sin(slope) * radius;
-    const y = sampleTrackHeight(track, x);
-    const clearance = (wheel.y - y) * Math.cos(slope) - radius;
-    const onSurface = grounded && Math.abs(slope) < 1.05 && Math.abs(clearance) < radius * .65;
-    const target = onSurface ? .68 : 0;
+  private updateTire(sprite: Sprite, patch: TirePatch, radius: number, dt: number): void {
+    const target = patch.surface ? Math.max(.29, .79 - Math.max(0, patch.clearance) * 2) : 0;
     sprite.alpha += (target - sprite.alpha) * (1 - Math.exp(-dt * 35));
     sprite.visible = sprite.alpha > .01;
-    if (sprite.visible) this.place(sprite, x, y + .01, slope, radius * 2.1, radius * .52);
+    if (sprite.visible) this.place(sprite, patch.x, patch.y + .012, patch.slope, radius * 2.0, radius * .47);
   }
 }

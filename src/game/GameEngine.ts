@@ -1,11 +1,12 @@
 import { fuelCapacityMultiplier } from "../vehicles/vehicleUpgrades";
-import { Application, Container, Text } from 'pixi.js';
+import { Application, Container, Text, Texture } from 'pixi.js';
 import { loadGameArtwork, type GameArtwork } from '../artwork/GameArtwork';
 import { BikeRig } from '../bike/BikeRig';
 import { FollowCamera } from '../camera/FollowCamera';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { worldRenderResolution } from '../config/renderBudget';
-import { DesertAudio, DustSystem } from '../effects/DustAndAudio';
+import { createDustPuffTexture, DesertAudio, DustSystem } from '../effects/DustAndAudio';
+import { isLooseSurface, landingFeedback, projectTirePatch, sampleRideWind, type RideWind, type TirePatch } from '../effects/RideFeedback';
 import { HapticController, type HapticButtonKind } from '../effects/Haptics';
 import { PickupFlightSystem } from '../effects/PickupFlightSystem';
 import type { PickupTargets } from '../effects/PickupFlightModel';
@@ -21,8 +22,8 @@ import {
   type GameSettings,
   type TutorialProgress,
 } from '../storage/settingsStorage';
-import { ContactShadowSprite, sampleTrackSlopeRad } from '../track/contactShadow';
-import { DESERT_TRACK, roadSurfaceAt, type TrackDefinition } from '../track/desertTrackData';
+import { ContactShadowSprite } from '../track/contactShadow';
+import { DESERT_TRACK, type TrackDefinition } from '../track/desertTrackData';
 import { LOW_FUEL_THRESHOLD, RideCollectibles } from '../track/RideCollectibles';
 import { canEnterWindcatcher, creditRideCoins, finishBridgeRace, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
@@ -79,6 +80,8 @@ export interface HudSnapshot {
   windcatcherResult?: { entryKmh: number | null; cleanJump: boolean; prize: number };
 }
 
+const RIVAL_WHEEL_RADIUS = vehiclePhysics('sport').wheels.radius;
+
 export class GameEngine {
   private readonly input: InputManager;
   private activeTrack: TrackDefinition = DESERT_TRACK;
@@ -86,6 +89,9 @@ export class GameEngine {
   private readonly camera = new FollowCamera();
   private readonly audio = new DesertAudio();
   private readonly dust = new DustSystem(64);
+  private readonly rivalDust = new DustSystem(24, false);
+  private dustTexture: Texture | null = null;
+  private reducedMotion = false;
   private readonly haptics: HapticController;
   private readonly tutorial = new TutorialController();
 
@@ -117,6 +123,7 @@ export class GameEngine {
   private renderedConfig = vehiclePhysics(this.renderedVehicle,garageLevels(loadGarage(),this.renderedVehicle));
   private trackRenderer: TrackRenderer | null = null;
   private readonly contactShadow = new ContactShadowSprite();
+  private readonly rivalShadow = new ContactShadowSprite();
 
   private app: Application | null = null;
   private readonly cameraWorldLayer = new Container();
@@ -227,6 +234,12 @@ export class GameEngine {
     this.app = app;
     this.artwork = artwork;
     this.contactShadow.setTexture(artwork.groundContact);
+    this.rivalShadow.setTexture(artwork.groundContact);
+    this.rivalShadow.graphic.visible = false;
+    this.dustTexture = createDustPuffTexture();
+    this.dust.setPuffTexture(this.dustTexture);
+    this.rivalDust.setPuffTexture(this.dustTexture);
+    this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.bikeRig = new BikeRig(artwork, this.renderedVehicle);
     this.mountTrackRenderer(this.activeTrack);
 
@@ -256,6 +269,7 @@ export class GameEngine {
 
     this.cameraWorldLayer.removeChildren();
     this.app.stage.removeChildren();
+    this.trackRenderer?.rideEffectLayer.removeChildren();
     this.trackRenderer?.dispose();
     this.trackRenderer?.backgroundContainer.destroy({ children: true });
     this.trackRenderer?.worldContainer.destroy({ children: true });
@@ -263,12 +277,10 @@ export class GameEngine {
     this.trackRenderer = new TrackRenderer(track, this.artwork);
     this.collectibles = new RideCollectibles(track);
     this.trackRenderer.setPickups(this.collectibles.pickups);
-    this.cameraWorldLayer.addChild(
-      this.trackRenderer.worldContainer,
-      this.contactShadow.graphic,
-      this.dust.container,
-      this.bikeRig.root
+    this.trackRenderer.rideEffectLayer.addChild(
+      this.rivalShadow.graphic, this.contactShadow.graphic, this.rivalDust.container, this.dust.container
     );
+    this.cameraWorldLayer.addChild(this.trackRenderer.worldContainer, this.bikeRig.root);
     this.pickupEffects.clear();
     this.app.stage.addChild(this.trackRenderer.backgroundContainer, this.cameraWorldLayer);
   }
@@ -548,6 +560,7 @@ export class GameEngine {
       rig.root.addChild(name);
       this.cameraWorldLayer.addChildAt(rig.root, this.cameraWorldLayer.getChildIndex(this.bikeRig.root));
       this.storyRival = { rider: new FridayRival(this.activeTrack), rig, name };
+      this.rivalShadow.graphic.visible = true;
     }
     if (spawnOverride) this.physics.reset(spawnOverride);
     this.collectibles.reset();
@@ -575,13 +588,6 @@ export class GameEngine {
     this.isNewRecord = false;
     this.crashReason = null;
     this.progressRatio = 0;
-
-    const camStartX = spawnOverride?.startX ?? this.activeTrack.startX;
-    const camStartY =
-      spawnOverride?.startX !== undefined
-        ? sampleTrackSlopeRad(this.activeTrack, camStartX) * 0 + this.activeTrack.startY
-        : this.activeTrack.startY;
-    this.camera.reset(camStartX, camStartY);
 
     const snap = this.physics.step(0, this.input.getState(), false);
     this.chassisX = snap.chassis.x;
@@ -639,9 +645,10 @@ export class GameEngine {
         };
       }
       this.chassisX = snap.chassis.x;
+      const wind = this.windAt(this.chassisX);
       const collected = this.collectibles.update(clampedDt, snap.chassis.x, snap.chassis.y, resolveEffectiveControls(controls).throttleActive, isRace && this.timerStarted);
       if (isRace) {
-        this.updateRaceAmbience(snap, this.timerStarted && this.collectibles.fuel < LOW_FUEL_THRESHOLD);
+        this.updateRaceAmbience(snap, this.timerStarted && this.collectibles.fuel < LOW_FUEL_THRESHOLD, wind);
       }
       const earnedCoins = isRace ? collected.filter(pickup => pickup.kind === 'coin').length : 0;
       if (earnedCoins) {
@@ -666,18 +673,12 @@ export class GameEngine {
         this.lastHudPushTime = now;
       }
 
-      const rWheel = this.renderedConfig.wheels.radius;
-      const rearSlope = snap.rearGrounded ? sampleTrackSlopeRad(this.activeTrack, snap.rearWheel.x) : 0;
-      const frontSlope = snap.frontGrounded ? sampleTrackSlopeRad(this.activeTrack, snap.frontWheel.x) : 0;
-      const rearContactX = snap.rearWheel.x + Math.sin(rearSlope) * rWheel;
-      const rearContactY = snap.rearWheel.y - Math.cos(rearSlope) * rWheel;
-      const frontContactX = snap.frontWheel.x + Math.sin(frontSlope) * rWheel;
-      const frontContactY = snap.frontWheel.y - Math.cos(frontSlope) * rWheel;
-      const rearSurface = snap.rearGrounded ? roadSurfaceAt(this.activeTrack, rearContactX) : undefined;
-      const frontSurface = snap.frontGrounded ? roadSurfaceAt(this.activeTrack, frontContactX) : undefined;
-      const rearOnSand = rearSurface === 'sand' || rearSurface === 'dirt';
-      const frontOnSand = frontSurface === 'sand' || frontSurface === 'dirt';
-      const looseSand = rearSurface === 'sand' || frontSurface === 'sand';
+      const radius = this.renderedConfig.wheels.radius;
+      const rear = projectTirePatch(this.activeTrack, snap.rearWheel, radius, snap.rearGrounded);
+      const front = projectTirePatch(this.activeTrack, snap.frontWheel, radius, snap.frontGrounded);
+      const rearOnSand = isLooseSurface(rear.surface);
+      const frontOnSand = isLooseSurface(front.surface);
+      const looseSand = rear.surface === 'sand' || front.surface === 'sand';
 
       if (this.mode === 'windcatcher' && this.timerStarted) this.updateWindcatcherDialogue(snap);
       const landing = snap.motorcycleLanding;
@@ -695,20 +696,12 @@ export class GameEngine {
         }
       }
 
-      if (snap.justLandedStrength > 0) {
-        this.camera.triggerLandingFeedback(snap.justLandedStrength);
-        this.audio.playLandingThud(snap.justLandedStrength);
-        this.haptics.onLanding(snap.justLandedStrength);
-        this.dust.emitLandingSplash(
-          rearContactX,
-          rearContactY,
-          frontContactX,
-          frontContactY,
-          snap.chassisVelX,
-          snap.justLandedStrength,
-          rearOnSand,
-          frontOnSand
-        );
+      if (landing || snap.justLandedStrength > 0) {
+        const response = landingFeedback(snap.justLandedStrength, landing?.quality);
+        if (!this.reducedMotion && response.shake) this.camera.triggerLandingFeedback(response.shake);
+        this.audio.playLandingThud(response.strength, response.rough, rear.surface ?? front.surface);
+        this.haptics.onLanding(response.haptics);
+        this.dust.emitLandingSplash(rear, front, snap.chassisVelX, response.dust, response.rough);
       }
 
       if (snap.justHitObstacleStrength > 0) {
@@ -722,21 +715,10 @@ export class GameEngine {
         || (rearOnSand && throttleActive && snap.rearSlipMps > .22);
 
       this.dust.maybeEmitRollingDust({
-        dt: clampedDt,
-        rearOnSand,
-        frontOnSand,
-        rearSlipMps: snap.rearSlipMps,
-        looseSand,
-        rearX: rearContactX,
-        rearY: rearContactY,
-        frontX: frontContactX,
-        frontY: frontContactY,
-        speedX: snap.chassisVelX,
-        throttle: throttleActive,
-        brake: brakeActive,
-        leanInput: leanDir,
+        dt: clampedDt, rear, front, rearSlipMps: snap.rearSlipMps, speedX: snap.chassisVelX,
+        throttle: throttleActive, brake: brakeActive, leanInput: leanDir,
       });
-      this.dust.update(clampedDt);
+      if (!this.reducedMotion) this.dust.emitWindDrift(clampedDt, rear.surface ? rear : front, wind);
       const audioFeedback = this.audio.updateEngine(
         throttleActive,
         brakeActive,
@@ -750,17 +732,16 @@ export class GameEngine {
         {
           onSand: rearOnSand || frontOnSand,
           looseSand,
-          onWood: rearSurface === 'wood' || frontSurface === 'wood',
+          onWood: rear.surface === 'wood' || front.surface === 'wood',
+          onCobble: rear.surface === 'cobble' || front.surface === 'cobble',
           rearSlip: snap.rearSlipMps,
           tilted: this.speedKmh > 8 && !snap.crashedReason && Math.cos(snap.chassis.angle) < .5,
         }
       );
-      if (audioFeedback.justShiftedUp) {
-        this.haptics.onUpshift(audioFeedback.gear);
-        const tailX = snap.chassis.x - Math.cos(snap.chassis.angle) * 0.68;
-        const tailY = snap.chassis.y - Math.sin(snap.chassis.angle) * 0.68 + 0.25;
-        this.dust.emitExhaustPuff(tailX, tailY, snap.chassisVelX);
-      }
+      if (audioFeedback.justShiftedUp) this.haptics.onUpshift(audioFeedback.gear);
+      this.updateRideExhaust(this.dust, clampedDt, snap, rear, throttleActive,
+        audioFeedback.justShiftedUp, this.renderedConfig.vehicleShape === 'jeep');
+      this.dust.update(clampedDt, wind);
 
       this.haptics.updateRideFeedback({
         nowMs: now,
@@ -857,7 +838,7 @@ export class GameEngine {
         this.lastHudPushTime = now;
       }
 
-      this.renderSnapshot(snap, controls, clampedDt);
+      this.renderSnapshot(snap, controls, clampedDt, wind, rear, front);
     }
     this.app?.renderer.render(this.app.stage);
     this.needsStaticRedraw=false;
@@ -893,12 +874,30 @@ export class GameEngine {
     return WINDCATCHER_RIDE_LINES[cue].dialogue.find(line => time >= line.start && time <= line.end);
   }
 
-  private updateRaceAmbience(pose: PhysicsSnapshot, lowFuel: boolean): void {
+  private windAt(x: number): RideWind {
+    const exposure = this.trackRenderer?.windExposureAt(x) ?? 1;
+    return this.mode === 'windcatcher'
+      ? sampleRideWind(x, this.animSec, exposure, 192, 390)
+      : sampleRideWind(x, this.animSec, exposure);
+  }
+
+  private updateRideExhaust(dust: DustSystem, dt: number, pose: PhysicsSnapshot, rear: TirePatch,
+    throttle: boolean, shifted = false, jeep = false): void {
+    const { x, y, angle } = pose.chassis;
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    const tailX = jeep ? -1.10 : -.65, tailY = jeep ? -.09 : -.32;
+    const load = rear.surface ? Math.min(1, Math.max(0, rear.slope * 1.35)) : 0;
+    dust.updateExhaust(dt, x + tailX * cos - tailY * sin, y + tailX * sin + tailY * cos,
+      angle, pose.chassisVelX, throttle && !pose.crashedReason, load, shifted);
+  }
+
+  private updateRaceAmbience(pose: PhysicsSnapshot, lowFuel: boolean, wind: RideWind): void {
     const x = pose.chassis.x;
     this.audio.updateRaceAmbience({
       lowFuel,
       crowdIntensity: this.trackRenderer?.crowdIntensityAt(x) ?? 0,
       windExposure: this.trackRenderer?.windExposureAt(x) ?? 1,
+      gust: wind.gust,
       speedMps: pose.chassisVelX,
       elevation: pose.chassis.y,
     });
@@ -913,9 +912,10 @@ export class GameEngine {
     }
     rival?.step(dt, true);
     const pose = runoff.pose;
-    this.updateRaceAmbience(pose, false);
-    this.dust.update(dt);
-    const camera = this.renderSnapshot(pose, fridayRunoffControls, dt);
+    const wind = this.windAt(pose.chassis.x);
+    this.updateRaceAmbience(pose, false, wind);
+    this.dust.update(dt, wind);
+    const camera = this.renderSnapshot(pose, fridayRunoffControls, dt, wind);
     this.app?.renderer.render(this.app.stage);
     this.needsStaticRedraw = false;
 
@@ -937,15 +937,17 @@ export class GameEngine {
     }
   }
 
-  private renderSnapshot(snap: PhysicsSnapshot, controls: ControlState, dt: number) {
+  private renderSnapshot(snap: PhysicsSnapshot, controls: ControlState, dt: number,
+    wind = this.windAt(snap.chassis.x), rear?: TirePatch, front?: TirePatch) {
     if (!this.bikeRig || !this.trackRenderer) return;
     const { throttleActive, brakeActive, leanDir } = resolveEffectiveControls(controls);
 
     this.bikeRig.sync(snap, leanDir, dt, {
       throttle: throttleActive,
       brake: brakeActive,
+      windX: wind.x, gust: wind.gust,
     });
-    this.contactShadow.update(this.activeTrack, snap, this.renderedConfig.wheels.radius, dt);
+    this.contactShadow.update(this.activeTrack, snap, this.renderedConfig.wheels.radius, dt, rear, front);
 
     const cam = this.camera.update(
       snap.chassis.x,
@@ -961,8 +963,27 @@ export class GameEngine {
     if (rival) {
       const { rider, rig, name } = rival;
       const { throttle, brake } = rider.controls;
-      rig.sync(rider.pose, 0, dt, { throttle, brake });
-      name.position.set(rider.pose.chassis.x * ppm, -rider.pose.chassis.y * ppm - 57);
+      const pose = rider.pose;
+      const rivalWind = this.windAt(pose.chassis.x);
+      rig.sync(pose, 0, dt, { throttle, brake, windX: rivalWind.x, gust: rivalWind.gust });
+      name.position.set(pose.chassis.x * ppm, -pose.chassis.y * ppm - 57);
+
+      const rivalRear = projectTirePatch(this.activeTrack, pose.rearWheel, RIVAL_WHEEL_RADIUS, pose.rearGrounded);
+      const rivalFront = projectTirePatch(this.activeTrack, pose.frontWheel, RIVAL_WHEEL_RADIUS, pose.frontGrounded);
+      this.rivalShadow.update(this.activeTrack, pose, RIVAL_WHEEL_RADIUS, dt, rivalRear, rivalFront);
+      if (dt > 0 && this.timerStarted && !pose.crashedReason && Math.abs(pose.chassis.x - snap.chassis.x) < 14) {
+        const speed = pose.chassisVelX;
+        const landing = pose.motorcycleLanding;
+        if (landing || pose.justLandedStrength > 0) {
+          const response = landingFeedback(pose.justLandedStrength, landing?.quality);
+          this.rivalDust.emitLandingSplash(rivalRear, rivalFront, speed, response.dust * .75, response.rough);
+        }
+        this.rivalDust.maybeEmitRollingDust({
+          dt, rear: rivalRear, front: rivalFront, rearSlipMps: pose.rearSlipMps, speedX: speed, throttle, brake, leanInput: 0,
+        });
+        this.updateRideExhaust(this.rivalDust, dt, pose, rivalRear, throttle);
+      }
+      this.rivalDust.update(dt, rivalWind);
     }
 
     this.cameraWorldLayer.scale.set(cam.scale);
@@ -1058,10 +1079,17 @@ export class GameEngine {
       this.app.destroy(true);
       this.app = null;
     }
+    for (const effect of [this.contactShadow, this.rivalShadow]) effect.graphic.destroy({ children: true });
+    for (const particles of [this.dust, this.rivalDust]) particles.container.destroy({ children: true });
+    if (this.dustTexture && this.dustTexture !== Texture.WHITE) this.dustTexture.destroy(true);
+    this.dustTexture = null;
   }
 
   private clearStoryRival(): void {
     this.storyRival?.rig.root.destroy({ children: true });
     this.storyRival = null;
+    this.rivalShadow.reset();
+    this.rivalShadow.graphic.visible = false;
+    this.rivalDust.reset();
   }
 }

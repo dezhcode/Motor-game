@@ -11,6 +11,7 @@ import {
   SHIFT_BARK_SEGMENTS,
   stepEngineAudioMix,
 } from '../effects/DustAndAudio';
+import { landingFeedback, projectTirePatch, sampleRideWind } from '../effects/RideFeedback';
 import { HapticController } from '../effects/Haptics';
 import { RIDER_BONES, riderPose } from '../artwork/rigGeometry';
 import { computeContactShadow } from '../track/contactShadow';
@@ -611,7 +612,8 @@ describe('Stage 1 - Rider Kinematics, Contact Shadow & Camera Sightlines', () =>
 
   it('emits landing dust only from grounded wheels and keeps airborne wheels dry', () => {
     const dust = new DustSystem(32);
-    dust.emitLandingSplash(10, 0, 50, 0, 8, 6.0, true, false);
+    const rear = { x: 10, y: 0, slope: 0, clearance: 0, surface: 'sand' } as const;
+    dust.emitLandingSplash(rear, { ...rear, x: 50, surface: undefined }, 8, 1.35, true);
     dust.update(1 / 60);
 
     const visibleChildren = dust.container.children.filter((c) => c.visible);
@@ -619,6 +621,51 @@ describe('Stage 1 - Rider Kinematics, Contact Shadow & Camera Sightlines', () =>
     for (const child of visibleChildren) {
       expect(child.position.x).toBeLessThan(25 * 44);
     }
+  });
+
+  it('projects tire feedback onto the surface under a grounded wheel', () => {
+    const x = DESERT_TRACK.startX;
+    const y = sampleTrackHeight(DESERT_TRACK, x);
+    const track: TrackDefinition = { ...DESERT_TRACK, cobbleRanges: [[x - 2, x + 2]] };
+    const grounded = projectTirePatch(track, { x, y: y + .37, angle: 0 }, .37, true);
+    expect(grounded.surface).toBe('cobble');
+    expect(grounded.y).toBeCloseTo(y, 1);
+    expect(projectTirePatch(track, { x, y: y + .8, angle: 0 }, .37, false).surface).toBeUndefined();
+  });
+
+  it('distinguishes clean landings from rough landings and keeps wooden decks free of dust clouds', () => {
+    const dust = new DustSystem(64, false);
+    const sand = { x: 10, y: 0, slope: 0, clearance: 0, surface: 'sand' } as const;
+    const wood = { ...sand, x: 12, surface: 'wood' } as const;
+    const clean = landingFeedback(6, 'clean');
+    const rough = landingFeedback(6, 'rough');
+    expect(clean.shake).toBe(0);
+    expect(rough.shake).toBeGreaterThan(0);
+    dust.emitLandingSplash(sand, wood, 8, clean.dust, clean.rough);
+    expect(dust.container.children.filter(child => child.visible)).toHaveLength(3);
+    dust.reset();
+    dust.emitLandingSplash(sand, wood, 8, rough.dust, rough.rough);
+    const visible = dust.container.children.filter(child => child.visible);
+    expect(visible).toHaveLength(7);
+    expect(visible.filter(child => child.position.x > 11 * 44).map(child => child.label))
+      .toEqual(['particle:grit', 'particle:grit']);
+  });
+
+  it('limits exhaust between throttle changes and makes ridge wind stronger than sheltered wind', () => {
+    const dust = new DustSystem(24, false);
+    const exposed = sampleRideWind(280, 4, 1, 192, 390);
+    const sheltered = sampleRideWind(280, 4, .18, 192, 390);
+    expect(exposed.x).toBeLessThan(sheltered.x);
+    expect(exposed.gust).toBeGreaterThan(.53);
+    expect(sheltered.gust).toBeLessThan(.2);
+    for (let frame = 0; frame < 5; frame++) {
+      dust.updateExhaust(1 / 60, 10, 2, 0, 5, true, .65);
+      dust.update(1 / 60, exposed);
+    }
+    expect(dust.container.children.filter(child => child.visible && child.label === 'particle:exhaust')).toHaveLength(1);
+    dust.reset();
+    dust.updateExhaust(1 / 60, 10, 2, 0, 5, false, .65);
+    expect(dust.container.children.some(child => child.visible)).toBe(false);
   });
 
   it('emits bounded wood fragments at the broken crate and clears them after the burst', () => {

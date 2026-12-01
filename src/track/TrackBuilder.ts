@@ -22,6 +22,7 @@ const ESCARPMENT = { startX: 257, widthM: 55, parallax: .62, lastX: 404 };
 export class TrackRenderer {
   readonly backgroundContainer = new Container();
   readonly worldContainer = new Container();
+  readonly rideEffectLayer = new Container({ label: 'road:ride-effects' });
   private readonly sky: Sprite;
   private readonly villageHillside?: { village: Sprite; sand: Sprite };
   private readonly layers: Array<{ sprite: Sprite; factor: number; height: number; bottom: number }> = [];
@@ -81,7 +82,7 @@ export class TrackRenderer {
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     if (this.windcatcherScenery) this.worldContainer.addChild(this.windcatcherScenery.foreground);
-    this.worldContainer.addChild(this.obstacleLayer, this.pickupLayer);
+    this.worldContainer.addChild(this.obstacleLayer, this.rideEffectLayer, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
   }
 

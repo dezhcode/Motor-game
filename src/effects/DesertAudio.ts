@@ -1,3 +1,4 @@
+import type { RoadSurface } from '../track/desertTrackData';
 import type { WindcatcherRideLine } from '../story/windcatcherDialogue';
 import {
   createInitialEngineAudioState,
@@ -203,6 +204,7 @@ export class DesertAudio {
   private nearCrash = false;
   private lastSkidCue = -10;
   private lastWoodRoll = -10;
+  private lastCobbleRoll = -10;
   private lastRideVoice = -10;
   private lowFuelAlert = false;
   private nextFuelTick = 0;
@@ -532,14 +534,15 @@ export class DesertAudio {
     this.pause();
     this.readiedEngine = false;
     this.brakingOnSand = this.skidding = this.nearCrash = false;
-    this.lastSkidCue = this.lastRideVoice = this.lastWoodRoll = -10;
+    this.lastSkidCue = this.lastRideVoice = this.lastWoodRoll = this.lastCobbleRoll = -10;
     this.engineState = createInitialEngineAudioState();
   }
 
-  public updateRaceAmbience({ lowFuel, crowdIntensity, windExposure, speedMps, elevation }: {
+  public updateRaceAmbience({ lowFuel, crowdIntensity, windExposure, gust = 0, speedMps, elevation }: {
     lowFuel: boolean;
     crowdIntensity: number;
     windExposure: number;
+    gust?: number;
     speedMps: number;
     elevation: number;
   }): void {
@@ -551,9 +554,9 @@ export class DesertAudio {
     const now = this.ctx.currentTime;
     const speed = Math.min(1, Math.abs(speedMps) / 14);
     const exposure = Math.max(0, Math.min(1, (elevation - 5) / 13));
-    const wind = windExposure * (.82 + .10 * speed + .08 * exposure);
+    const wind = Math.min(1, windExposure * (.59 + .16 * speed + .09 * exposure) + gust * .36);
     this.samples.setAmbienceVolume('wind', wind * (lowFuel ? .40 : 1));
-    this.samples.setAmbienceVolume('crowd', crowdIntensity * (lowFuel ? .28 : .44));
+    this.samples.setAmbienceVolume('crowd', crowdIntensity * (lowFuel ? .28 : .52));
 
     if (this.nextBirdAt === 0) this.nextBirdAt = now + 8 + 4 * Math.random();
     if (!lowFuel && crowdIntensity < .22 && now >= this.nextBirdAt) {
@@ -632,7 +635,7 @@ export class DesertAudio {
     frontGrounded = true,
     verticalVelY = 0,
     carvingOnSand = false,
-    surface?: { onSand: boolean; looseSand?: boolean; onWood?: boolean; rearSlip: number; tilted: boolean }
+    surface?: { onSand: boolean; looseSand?: boolean; onWood?: boolean; onCobble?: boolean; rearSlip: number; tilted: boolean }
   ): EngineUpdateFeedback {
     const wasThrottling = this.engineState.wasThrottling;
     const mix = stepEngineAudioMix(
@@ -671,6 +674,10 @@ export class DesertAudio {
     const speed = Math.abs(speedMetersPerSec);
     if (surface?.onWood && speed > 2 && now - this.lastWoodRoll > Math.max(.19, 1.65 / speed)) {
       if (this.samples?.play('wood', .14)) this.lastWoodRoll = now;
+    }
+    if (surface?.onCobble && speed > 1.8 && now - this.lastCobbleRoll > Math.max(.105, 1.2 / speed)) {
+      this.playContactNoise(500 + Math.random() * 180, Math.min(.09, .031 + speed * .0035), .06);
+      this.lastCobbleRoll = now;
     }
     const braking = brake && speedMetersPerSec > 1.6 && !!surface?.onSand;
     const skid = !!surface?.onSand && speed > 2 && Math.abs(surface.rearSlip) > (brake ? .85 : 1.15);
@@ -723,60 +730,43 @@ export class DesertAudio {
     return { justShiftedUp: mix.justShiftedUp, gear: mix.gear, rpm: mix.rpm };
   }
 
-  public playLandingThud(intensity: number): void {
+  private playContactNoise(frequency: number, volume: number, duration: number): void {
+    if (!this.ctx || !this.noiseBuffer || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = frequency;
+    filter.Q.value = .85;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+    source.connect(filter).connect(gain).connect(this.compressor ?? this.ctx.destination);
+    source.start(now, Math.random() * Math.max(0, this.noiseBuffer.duration - duration));
+    source.stop(now + duration);
+  }
+
+  public playLandingThud(intensity: number, rough: boolean, surface?: RoadSurface): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    if (intensity >= 5.5) this.playRideVoice('voiceLanding');
-    if (this.samples?.play('landing', Math.min(.72, .20 + intensity * .062))) return;
-    try {
-      const now = this.ctx.currentTime;
-      const dest = this.compressor ?? this.ctx.destination;
-      const norm = Math.min(1.5, Math.max(0.3, intensity / 7));
-
-      // Layer 1: deep suspension compression thump
-      const thumpOsc = this.ctx.createOscillator();
-      const thumpGain = this.ctx.createGain();
-      thumpOsc.type = 'triangle';
-      thumpOsc.frequency.setValueAtTime(112, now);
-      thumpOsc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
-      thumpGain.gain.setValueAtTime(0.06 + norm * 0.08, now);
-      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-      thumpOsc.connect(thumpGain);
-      thumpGain.connect(dest);
-      thumpOsc.start(now);
-      thumpOsc.stop(now + 0.17);
-
-      // Layer 2: short fork/chain mechanical clack
-      const clackOsc = this.ctx.createOscillator();
-      const clackGain = this.ctx.createGain();
-      clackOsc.type = 'sine';
-      clackOsc.frequency.setValueAtTime(240, now);
-      clackOsc.frequency.exponentialRampToValueAtTime(92, now + 0.045);
-      clackGain.gain.setValueAtTime(0.025 + norm * 0.03, now);
-      clackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-      clackOsc.connect(clackGain);
-      clackGain.connect(dest);
-      clackOsc.start(now);
-      clackOsc.stop(now + 0.055);
-
-      // Layer 3: desert sand tire splash burst
-      if (this.noiseBuffer) {
-        const splashSrc = this.ctx.createBufferSource();
-        splashSrc.buffer = this.noiseBuffer;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(460, now);
-        bp.Q.value = 0.85;
-        const splashGain = this.ctx.createGain();
-        splashGain.gain.setValueAtTime(0.05 + norm * 0.09, now);
-        splashGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-        splashSrc.connect(bp);
-        bp.connect(splashGain);
-        splashGain.connect(dest);
-        splashSrc.start(now);
-        splashSrc.stop(now + 0.16);
-      }
-    } catch {
-      // Ignore audio errors
+    if (rough && intensity >= 5.5) this.playRideVoice('voiceLanding');
+    const samplePlayed = rough && this.samples?.play('landing', Math.min(.58, .16 + intensity * .046));
+    const now = this.ctx.currentTime;
+    const duration = rough ? .13 : .055;
+    const impact = this.ctx.createOscillator();
+    impact.type = rough ? 'triangle' : 'sine';
+    impact.frequency.setValueAtTime(rough ? 112 : 292, now);
+    impact.frequency.exponentialRampToValueAtTime(rough ? 42 : 106, now + duration * .9);
+    const gain = this.ctx.createGain();
+    const volume = rough ? (samplePlayed ? .049 : .075) + intensity * .005 : .025 + intensity * .003;
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+    impact.connect(gain).connect(this.compressor ?? this.ctx.destination);
+    impact.start(now);
+    impact.stop(now + duration);
+    if (surface) {
+      this.playContactNoise(surface === 'cobble' ? 840 : surface === 'wood' ? 640 : 460,
+        rough ? .085 : .036, rough ? .11 : .04);
     }
   }
 

@@ -13,6 +13,8 @@ import { MOTO_POINTS as M, type RigPoint } from '../physics/motorcycleGeometry';
 export interface BikeSyncControls {
   throttle: boolean;
   brake: boolean;
+  windX?: number;
+  gust?: number;
 }
 
 /** Sprite rig shared by the motorcycle and jeep; road wheels rotate independently. */
@@ -139,7 +141,7 @@ export class BikeRig {
           y: ((ry - originY) * cos - (rx - originX) * sin) / scale,
         },
       });
-      this.scarf?.update(snapshot.chassisVelX, dt, neck);
+      this.scarf?.update(snapshot.chassisVelX, dt, neck, controls?.windX, controls?.gust);
       return;
     }
     this.headPivot.rotation = this.headMotion.update({
@@ -153,7 +155,7 @@ export class BikeRig {
       throttle: controls?.throttle ?? false,
       brake: controls?.brake ?? false,
     }, dt);
-    this.scarf?.update(snapshot.chassisVelX, dt);
+    this.scarf?.update(snapshot.chassisVelX, dt, undefined, controls?.windX, controls?.gust);
   }
 
   private syncCarChassis(
