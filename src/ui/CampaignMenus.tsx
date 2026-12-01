@@ -5,7 +5,7 @@ import { BRIDGE_TITLE, bridgeArt } from '../story/bridgeDialogue';
 import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { WINDCATCHER_TITLE, windcatcherArt } from '../story/windcatcherDialogue';
-import { WINDCATCHER_TARGET_MS, WINDCATCHER_TRACK } from '../story/windcatcherTrack';
+import { WINDCATCHER_RECOMMENDED, WINDCATCHER_TARGET_MS, WINDCATCHER_TRACK, WINDCATCHER_VILLAGE_ENTRY } from '../story/windcatcherTrack';
 import { formatTimeEnglish, loadBestTimeMs } from '../storage/bestTimeStorage';
 import { canEnterWindcatcher, type GarageProgress } from '../storage/garageStorage';
 import { VEHICLES } from '../vehicles/vehicleCatalog';
@@ -19,7 +19,8 @@ interface CampaignActions {
 const stages = [
   { title: 'مسابقهٔ آبادی', art: fridayArt('06-start-line'), description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
   { title: BRIDGE_TITLE, art: bridgeArt('04'), description: 'از پل چوبی رد شو، از دامنهٔ کوه بالا برو و با رها تا آبادی بعدی مسابقه بده.' },
-  { title: WINDCATCHER_TITLE, art: windcatcherArt('05'), description: 'با رها تمرین کن، از قنات بگذر و زمان ورودی جام شهر را ثبت کن.' },
+  { title: WINDCATCHER_TITLE, art: windcatcherArt('05'),
+    description: `از قنات بگذر و با حداکثر ${menuNumber.format(WINDCATCHER_VILLAGE_ENTRY.limitKmh)} کیلومتر بر ساعت وارد آبادی شو.` },
 ];
 
 export function ModeMenu({ onBack, onGarage, onStory, onStart }: CampaignActions & {
@@ -134,6 +135,8 @@ export function StageMenu({ progress, onBack, onGarage, onStory, onReplay, onBri
               {selected === 2 && <span>هدف <bdi>{formatTimeEnglish(WINDCATCHER_TARGET_MS)}</bdi></span>}
               {selected === 2 && windcatcherBest !== null && <span>بهترین <bdi>{formatTimeEnglish(windcatcherBest)}</bdi></span>}</>}
           </div>
+          {selected === 2 && !locked && <p>پیشنهاد گاراژ · موتور سطح {menuNumber.format(WINDCATCHER_RECOMMENDED.engine)}،
+            تایر سطح {menuNumber.format(WINDCATCHER_RECOMMENDED.tires)} و ترمز سطح {menuNumber.format(WINDCATCHER_RECOMMENDED.brakes)}</p>}
           {selected === 1 && !locked && (
             <ul className="front-bridge-goals" aria-label="هدف‌های مرحله">
               {BRIDGE_GOALS.map(goal => {

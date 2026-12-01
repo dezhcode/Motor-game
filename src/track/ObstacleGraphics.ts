@@ -155,6 +155,12 @@ export function drawRoadSign(
   target.rect(px - 2.4, py - 62, 4.8, 62).fill(0x5b6a73).stroke({ width: 1.3, color: INK });
   target.roundRect(px - 5, py - 6, 10, 6, 1.5).fill(0x88969e).stroke({ width: 1.2, color: INK });
 
+  if (signKind === 'speed') {
+    target.circle(px, py - 71, 23).fill(0xc45335).stroke({ width: 1.8, color: INK });
+    target.circle(px, py - 71, 18).fill(0xffedc8);
+    return;
+  }
+
   if (signKind === 'finish') {
     target.roundRect(px - 17, py - 84, 34, 24, 4).fill(0x14a89d).stroke({ width: 1.8, color: INK });
     for (let c = 0; c < 4; c++) {

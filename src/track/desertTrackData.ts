@@ -16,7 +16,8 @@ export interface RoadFeatureDef {
   kind: 'bridge' | 'culvert' | 'sign';
   startX: number;
   endX: number;
-  signKind?: 'jump' | 'bumps' | 'slope' | 'finish';
+  signKind?: 'jump' | 'bumps' | 'slope' | 'finish' | 'speed';
+  speedLimitKmh?: number;
 }
 
 export interface DynamicObstacleDef {

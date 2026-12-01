@@ -43,6 +43,7 @@ describe("Vehicle upgrade economy", () => {
     expect(state.selected).toBe("jeep");
     expect(garageLevels(state, "jeep")).toEqual({
       engine: 1,
+      brakes: 1,
       tires: 1,
       suspension: 1,
       fuel: 1,
@@ -62,6 +63,7 @@ describe("Vehicle upgrade economy", () => {
     expect(second.progress.coins).toBe(350);
     expect(garageLevels(loadGarage(), "motorcycle")).toEqual({
       engine: 2,
+      brakes: 1,
       tires: 1,
       suspension: 1,
       fuel: 2,
@@ -99,11 +101,13 @@ describe("Upgrade mechanics", () => {
     const base = vehiclePhysics("motorcycle"),
       up = vehiclePhysics("motorcycle", {
         engine: 3,
+        brakes: 3,
         tires: 2,
         suspension: 4,
         fuel: 1,
       });
     expect(up.drive.maxMotorTorque).toBeGreaterThan(base.drive.maxMotorTorque);
+    expect(up.drive.brakeTorque).toBeGreaterThan(base.drive.brakeTorque);
     expect(up.wheels.friction).toBeGreaterThan(base.wheels.friction);
     expect(up.suspension.rearDampingRatio).toBeGreaterThan(
       base.suspension.rearDampingRatio,

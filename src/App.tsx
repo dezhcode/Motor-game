@@ -467,7 +467,9 @@ export const App: React.FC = () => {
       {windcatcherFinished && !settingsOpen && (
         <WindcatcherChapter active={appActive && !showLoading && !isPortrait} muted={hud.muted}
           onToggleMute={handleToggleMute} onExit={handleExitWindcatcherResult} onRace={handleRestart}
-          result={{ elapsedMs: hud.elapsedMs, bestTimeMs: hud.bestTimeMs, isNewRecord: hud.isNewRecord }} />
+          result={{ elapsedMs: hud.elapsedMs, bestTimeMs: hud.bestTimeMs, isNewRecord: hud.isNewRecord,
+            entryKmh: hud.windcatcherResult?.entryKmh ?? null, cleanJump: hud.windcatcherResult?.cleanJump ?? false,
+            prize: hud.windcatcherResult?.prize ?? 0 }} />
       )}
 
       {hud.phase === 'finished' && hud.mode !== 'story' && !windcatcherFinished && !settingsOpen && (

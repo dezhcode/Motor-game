@@ -37,9 +37,11 @@ export function GarageSelection({ preview, progress, onPreview, onSelect, onPurc
               const maxed = level >= MAX_UPGRADE_LEVEL;
               return (
                 <div className="front-part" key={part}>
-                  {part === 'fuel' ? <img src={bitmapUrl('upgrade-tank')} alt="" /> : <BitmapIcon kind={info.icon} />}
+                  {info.icon === 'brakes' ? <MenuIcon name="brakes" /> :
+                    part === 'fuel' ? <img src={bitmapUrl('upgrade-tank')} alt="" /> : <BitmapIcon kind={info.icon} />}
                   <div>
                     <strong>{info.label}</strong>
+                    <small className="front-part-benefit">{info.benefit}</small>
                     <div className="front-part-level" role="meter" aria-label={`سطح ${info.label}`}
                       aria-valuemin={1} aria-valuemax={MAX_UPGRADE_LEVEL} aria-valuenow={level}>
                       {Array.from({ length: MAX_UPGRADE_LEVEL }, (_, i) => (

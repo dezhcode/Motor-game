@@ -4,6 +4,8 @@ export interface PhysicsConfig {
   vehicleShape?: 'motorcycle' | 'jeep';
   motorcycle?: {
     riderMassKg: number;
+    looseGrip?: number;
+    landingControl?: number;
   };
   world: {
     pixelsPerMeter: number;
@@ -146,7 +148,7 @@ export const FIRST_STAGE_PHYSICS_CONFIG: PhysicsConfig = {
   motorcycle: { riderMassKg: 68 },
   world: {
     ...PHYSICS_CONFIG.world,
-    gravityY: -9.81,
+    gravityY: -10.15,
     fixedDt: 1 / 120,
     velocityIterations: 12,
     positionIterations: 7,
@@ -172,8 +174,8 @@ export const FIRST_STAGE_PHYSICS_CONFIG: PhysicsConfig = {
     bumpStopStiffness: 42000,
   },
   drive: {
-    ...PHYSICS_CONFIG.drive, maxMotorTorque: 465, targetWheelOmega: 31, brakeTorque: 620,
-    coastDragTorque: 6.5, speedGovernorMps: 11.5, progressivePedals: true,
+    ...PHYSICS_CONFIG.drive, maxMotorTorque: 444, targetWheelOmega: 31, brakeTorque: 300,
+    coastDragTorque: 4.8, speedGovernorMps: 11.5, progressivePedals: true,
   },
   balance: { ...PHYSICS_CONFIG.balance, groundLeanTorque: 440, airLeanTorque: 300 },
   crash: { ...PHYSICS_CONFIG.crash, headCrashMinImpact: 8.5 },

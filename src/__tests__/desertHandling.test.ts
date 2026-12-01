@@ -129,3 +129,28 @@ describe('motorcycle grade response', () => {
     expect(speedOnGrade(-.25, false)).toBeGreaterThan(speedOnGrade(0, false) + 3);
   });
 });
+
+describe('physical effects of garage upgrades', () => {
+  it('lets better tires turn the launch into forward motion sooner', () => {
+    const stock = measureLaunch(new PhysicsWorld(flat, vehiclePhysics('motorcycle')));
+    const upgraded = measureLaunch(new PhysicsWorld(flat, vehiclePhysics('motorcycle', { tires: 3 })));
+    expect(upgraded.spinningFrames).toBeLessThan(stock.spinningFrames);
+    expect(upgraded.breakaway).toBeLessThan(stock.breakaway);
+  });
+
+  it('shortens the stopping distance with brake upgrades alone', () => {
+    const brake = { ...coast, brake: true, anyActive: true };
+    const stoppingDistance = (brakes: number) => {
+      const world = new PhysicsWorld(bridge, vehiclePhysics('motorcycle', { brakes }));
+      world.reset({ startX: flat.startX, startVx: 11 });
+      for (let frame = 0; frame < 180; frame++) {
+        const snap = world.step(dt, brake, true);
+        expect(snap.crashedReason).toBeNull();
+        if (snap.chassisVelX <= .6) return snap.chassis.x - flat.startX;
+      }
+      throw new Error('Bike did not stop');
+    };
+    const base = stoppingDistance(1);
+    expect(stoppingDistance(3)).toBeLessThan(base * .93);
+  });
+});

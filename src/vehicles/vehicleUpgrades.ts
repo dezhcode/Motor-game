@@ -1,4 +1,4 @@
-export const UPGRADE_PARTS = ["engine", "tires", "suspension", "fuel"] as const;
+export const UPGRADE_PARTS = ["engine", "brakes", "tires", "suspension", "fuel"] as const;
 export type UpgradePart = (typeof UPGRADE_PARTS)[number];
 export type UpgradeLevels = Record<UpgradePart, number>;
 export const MAX_UPGRADE_LEVEL = 8;
@@ -12,10 +12,19 @@ export const UPGRADE_INFO = {
     unit: "",
     benefit: "قدرت بیشتر",
   },
+  brakes: {
+    label: "ترمز",
+    icon: "brakes",
+    cost: 55,
+    base: 100,
+    step: 13,
+    unit: "٪",
+    benefit: "مسافت توقف کوتاه‌تر",
+  },
   tires: {
     label: "لاستیک‌ها",
     icon: "wheel",
-    cost: 250,
+    cost: 60,
     base: 155,
     step: 5,
     unit: "",

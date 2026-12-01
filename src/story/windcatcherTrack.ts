@@ -1,8 +1,16 @@
 import { kickerSegment, smoothSegment, type TrackDefinition, type TrackPoint } from '../track/desertTrackData';
 
-export const WINDCATCHER_TARGET_MS = 81_000;
-export function qualifiedForCityRace(elapsedMs: number): boolean {
-  return elapsedMs > 0 && elapsedMs <= WINDCATCHER_TARGET_MS;
+export const WINDCATCHER_TARGET_MS = 79_500;
+export const WINDCATCHER_VILLAGE_ENTRY = { x: 854, limitKmh: 32 } as const;
+export const WINDCATCHER_RECOMMENDED = { engine: 2, tires: 3, brakes: 3 } as const;
+
+export function qualifiedForCityRace(elapsedMs: number, entryKmh: number | null): boolean {
+  return elapsedMs > 0 && elapsedMs <= WINDCATCHER_TARGET_MS &&
+    entryKmh !== null && entryKmh <= WINDCATCHER_VILLAGE_ENTRY.limitKmh;
+}
+
+export function windcatcherPrize(qualified: boolean, cleanJump: boolean): number {
+  return 90 + (qualified ? 65 : 0) + (cleanJump ? 30 : 0);
 }
 
 export const WINDCATCHER_CUES = [
@@ -52,7 +60,7 @@ export const WINDCATCHER_TRACK: TrackDefinition = {
   startX: 4, startY: .72, finishX, minX: -18, maxX: 945,
   paintedFinish: true,
   cleanLandingImpactLimit: 10.5,
-  checkpointPoleXs: [-1.8, 186, 447, 659, 846],
+  checkpointPoleXs: [-1.8, 186, 447, 659],
   fuelRangeM: 112,
   fuelStops: [100, 193, 290, 390, QANAT.fuelX, 584, 684, 786, 881],
   coinGroupStarts: [31, 144, 249, 355, 486, 625, 746, 878],
@@ -62,7 +70,9 @@ export const WINDCATCHER_TRACK: TrackDefinition = {
     { kind: 'sign', startX: 183, endX: 183, signKind: 'slope' },
     { kind: 'sign', startX: 242, endX: 242, signKind: 'slope' },
     { kind: 'sign', startX: 432, endX: 432, signKind: 'jump' },
-    { kind: 'sign', startX: 839, endX: 839, signKind: 'bumps' },
+    { kind: 'sign', startX: 834, endX: 834, signKind: 'bumps' },
+    { kind: 'sign', startX: WINDCATCHER_VILLAGE_ENTRY.x, endX: WINDCATCHER_VILLAGE_ENTRY.x,
+      signKind: 'speed', speedLimitKmh: WINDCATCHER_VILLAGE_ENTRY.limitKmh },
     { kind: 'sign', startX: 890, endX: 890, signKind: 'finish' },
   ],
   hints: [
@@ -72,6 +82,7 @@ export const WINDCATCHER_TRACK: TrackDefinition = {
     { id: 'jump1', startX: 432, endX: 453, labelFa: 'قنات در پیشه · پرش از لبه یا عبور از کف' },
     { id: 'jump2', startX: 454, endX: 477, labelFa: 'برای پرش، شتاب رو تا لبه نگه دار' },
     { id: 'throttle', startX: 478, endX: 494, labelFa: 'قوطی بنزین بعد از گذرگاهه' },
-    { id: 'balance', startX: 840, endX: 885, labelFa: 'دو موج کوتاه تا خط پایان' },
+    { id: 'balance', startX: 824, endX: 854, labelFa: 'قبل از ورودی آبادی سرعت را به ۳۲ برسان' },
+    { id: 'balance', startX: 854, endX: 885, labelFa: 'دو موج کوتاه تا خط پایان' },
   ],
 };

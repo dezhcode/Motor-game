@@ -502,7 +502,9 @@ export class PhysicsWorld {
         }
         const loose = surface === 'sand' ? 1 : surface === 'dirt' ? .34 : 0;
         const base = surface === 'wood' ? .99 : surface === 'cobble' ? 1.08 : .93 - .19 * loose;
-        const gain = base - (rear ? .60 * loose * this.sandBreakaway : 0);
+        const tireGrip = this.cfg.motorcycle?.looseGrip ?? 1;
+        const gain = base * (1 + (tireGrip - 1) * loose) -
+          (rear ? .62 * loose * this.sandBreakaway / tireGrip : 0);
         contact.setFriction(roadGrip * gain);
         return;
       }
@@ -655,9 +657,11 @@ export class PhysicsWorld {
       (this.rearJoint instanceof WheelJoint ? this.rearJoint.getJointTranslation() : 0);
     const frontCompression = this.suspension?.frontTravel ??
       (this.frontJoint instanceof WheelJoint ? this.frontJoint.getJointTranslation() : 0);
-    const rearSlipMps = this.rearGroundContacts > 0
-      ? Math.max(0, -this.rearWheel.getAngularVelocity() * this.cfg.wheels.radius - this.rearRollingSpeed())
-      : 0;
+    const longitudinalSlip = this.rearGroundContacts > 0
+      ? -this.rearWheel.getAngularVelocity() * this.cfg.wheels.radius - this.rearRollingSpeed() : 0;
+    // Positive slip is a spinning tire. While braking, retain negative slip
+    // so the existing sand skid sound can react to an actual loss of grip.
+    const rearSlipMps = controls.brake && allowControl && this.rider ? longitudinalSlip : Math.max(0, longitudinalSlip);
 
     const progressSpan = Math.max(1, this.track.finishX - this.track.startX);
     const progressRatio = Math.max(
@@ -796,10 +800,12 @@ export class PhysicsWorld {
     this.throttleSeconds = driving ? Math.min(launchSeconds, this.throttleSeconds + dt) : 0;
 
     const braking = canDrive && controls.brake;
-    this.throttlePressure = driving ? Math.min(1, this.throttlePressure + dt / .25) : 0;
-    this.brakePressure = braking ? Math.min(1, this.brakePressure + dt / .29) : 0;
-    const throttlePower = progressive ? .30 + .70 * this.throttlePressure : 1;
-    const brakePower = progressive ? .19 + .81 * this.brakePressure : 1;
+    this.throttlePressure += (Number(driving) - this.throttlePressure) *
+      (1 - Math.exp(-dt / (driving ? .108 : .039)));
+    this.brakePressure += (Number(braking) - this.brakePressure) *
+      (1 - Math.exp(-dt / (braking ? .115 : .055)));
+    const throttlePower = progressive ? .25 + .75 * this.throttlePressure : 1;
+    const brakePower = progressive ? .23 + .77 * this.brakePressure : 1;
     const manualShift = Number(controls.leanRight) - Number(controls.leanLeft);
     if (this.rider) {
       const acceleration = (vel.x - this.lastForwardSpeed) / dt;
@@ -834,14 +840,14 @@ export class PhysicsWorld {
     }
 
     if (controls.brake) {
-      if (vel.x > 0.35) {
+      if (vel.x > 0.35 || (this.rider && !grounded)) {
         // Active braking while moving forward
         this.rearJoint.enableMotor(true);
         this.rearJoint.setMotorSpeed(0);
-        this.rearJoint.setMaxMotorTorque(drive.brakeTorque * brakePower);
+        this.rearJoint.setMaxMotorTorque(drive.brakeTorque * brakePower * (this.rider ? .64 : 1));
         this.frontJoint.enableMotor(true);
         this.frontJoint.setMotorSpeed(0);
-        this.frontJoint.setMaxMotorTorque(drive.brakeTorque * 0.72 * brakePower);
+        this.frontJoint.setMaxMotorTorque(drive.brakeTorque * brakePower * (this.rider ? 1.03 : .72));
       } else {
         // Gentle low-speed reverse to recover if needed
         this.rearJoint.enableMotor(true);
@@ -858,14 +864,17 @@ export class PhysicsWorld {
       const overrunning = rearGrounded && descent > .035 &&
         rollingSpeed > drive.targetWheelOmega * this.cfg.wheels.radius + .08;
       this.rearJoint.enableMotor(!overrunning);
-      const launchSlip = (motorcycle ? tune.launchSlipMps : 1.05) *
+      const launchSlip = (this.rider ? 2.23 : motorcycle ? tune.launchSlipMps : 1.05) *
         (surface === 'dirt' ? .48 : this.rider && surface === 'cobble' ? .13 : 1);
       const looseTarget = looseGround
         ? (Math.max(0, rollingSpeed) + .65 + launchSlip * this.sandBreakaway) / this.cfg.wheels.radius
           + this.chassis.getAngularVelocity()
         : drive.targetWheelOmega;
       this.rearJoint.setMotorSpeed(-Math.max(0, Math.min(drive.targetWheelOmega, looseTarget)));
-      this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * throttlePower);
+      // Wide pull at low RPM, then a soft rolloff before the speed limiter.
+      const speedFraction = Math.max(0, rollingSpeed) / (this.cfg.wheels.radius * drive.targetWheelOmega);
+      const powerBand = this.rider && rearGrounded ? 1 - .18 * Math.max(0, Math.min(1, (speedFraction - .63) / .37)) : 1;
+      this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * throttlePower * powerBand);
       this.frontJoint.enableMotor(false);
     } else {
       this.rearJoint.enableMotor(true);
@@ -922,10 +931,11 @@ export class PhysicsWorld {
         const roadAngle = this.roadAngleAt(pos.x);
         const error = Math.abs(normalizeAngle(this.chassis.getAngle() - roadAngle));
         const normalImpact = impactVy * Math.cos(roadAngle) + vel.x * Math.sin(roadAngle);
-        const clean = error <= .28 && normalImpact < (this.track.cleanLandingImpactLimit ?? 8);
+        const suspension = this.cfg.motorcycle?.landingControl ?? 0;
+        const clean = error <= .28 + suspension * .11 && normalImpact < (this.track.cleanLandingImpactLimit ?? 8) * (1 + suspension);
         this.landingEvent = { x: pos.x, quality: clean ? 'clean' : 'rough' };
         if (!clean && error < .86 && this.headGroundContacts === 0) {
-          const retained = .92 - Math.min(.12, Math.max(0, error - .28) * .22);
+          const retained = .92 - Math.min(.12, Math.max(0, error - .28) * .22) * (1 - suspension);
           const bodies = [this.chassis, this.rearWheel, this.frontWheel];
           if (this.suspension && this.rider) bodies.push(this.suspension.arm, this.suspension.fork, ...this.rider.bodies);
           for (const body of bodies) {

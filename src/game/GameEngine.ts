@@ -32,7 +32,7 @@ import { TutorialController, type TutorialSnapshot } from '../tutorial/TutorialC
 import type { BridgeGoalResult } from '../story/bridgeGoals';
 import { BRIDGE_JUMP, BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
-import { QANAT, WINDCATCHER_CUES, WINDCATCHER_TRACK, qualifiedForCityRace } from '../story/windcatcherTrack';
+import { QANAT, WINDCATCHER_CUES, WINDCATCHER_TRACK, WINDCATCHER_VILLAGE_ENTRY, qualifiedForCityRace, windcatcherPrize } from '../story/windcatcherTrack';
 import { WINDCATCHER_RIDE_LINES, type WindcatcherRideLine } from '../story/windcatcherDialogue';
 import type { StoryboardCue } from '../story/storyboard';
 import { FridayRival, fridayRunoffControls } from '../story/fridayRival';
@@ -76,6 +76,7 @@ export interface HudSnapshot {
   storyReplay?: boolean;
   bridgeGoals?: readonly BridgeGoalResult[];
   routeDialogue?: StoryboardCue;
+  windcatcherResult?: { entryKmh: number | null; cleanJump: boolean; prize: number };
 }
 
 export class GameEngine {
@@ -106,6 +107,9 @@ export class GameEngine {
   private bridgeCleanLanding = false;
   private windcatcherCueIndex = 0;
   private windcatcherRouteSpoken = false;
+  private windcatcherEntryKmh: number | null = null;
+  private windcatcherCleanJump = false;
+  private windcatcherPrize = 0;
   private windcatcherSpeech?: { cue: WindcatcherRideLine; start: number };
   private landingHint?: { text: string; until: number };
   private storyRunoff: { pose: PhysicsSnapshot; seconds: number } | null = null;
@@ -525,6 +529,9 @@ export class GameEngine {
     this.bridgeCleanLanding = false;
     this.windcatcherCueIndex = 0;
     this.windcatcherRouteSpoken = false;
+    this.windcatcherEntryKmh = null;
+    this.windcatcherCleanJump = false;
+    this.windcatcherPrize = 0;
     this.windcatcherSpeech = undefined;
     this.landingHint = undefined;
     this.storyRunoff = null;
@@ -623,6 +630,14 @@ export class GameEngine {
       rival?.step(clampedDt, this.timerStarted);
       this.progressRatio = snap.progressRatio;
       this.speedKmh = Math.hypot(snap.chassisVelX, snap.chassisVelY) * 3.6;
+      if (this.mode === 'windcatcher' && this.windcatcherEntryKmh === null &&
+        this.chassisX < WINDCATCHER_VILLAGE_ENTRY.x && snap.chassis.x >= WINDCATCHER_VILLAGE_ENTRY.x) {
+        this.windcatcherEntryKmh = Math.max(0, snap.chassisVelX) * 3.6;
+        this.landingHint = {
+          text: this.windcatcherEntryKmh <= WINDCATCHER_VILLAGE_ENTRY.limitKmh ? 'ورود کنترل‌شده به آبادی' : 'ورود به آبادی با سرعت بالا',
+          until: this.animSec + 2.2,
+        };
+      }
       this.chassisX = snap.chassis.x;
       const collected = this.collectibles.update(clampedDt, snap.chassis.x, snap.chassis.y, resolveEffectiveControls(controls).throttleActive, isRace && this.timerStarted);
       if (isRace) {
@@ -670,6 +685,8 @@ export class GameEngine {
         const challenge = this.mode === 'bridge' &&
           landing.x >= BRIDGE_JUMP.landingStartX && landing.x <= BRIDGE_JUMP.landingEndX;
         if (challenge && landing.quality === 'clean') this.bridgeCleanLanding = true;
+        if (this.mode === 'windcatcher' && landing.quality === 'clean' &&
+          landing.x >= QANAT.landingStartX && landing.x <= QANAT.landingEndX) this.windcatcherCleanJump = true;
         if (challenge || snap.justLandedStrength >= 3.5) {
           this.landingHint = {
             text: landing.quality === 'clean' ? 'فرود تمیز!' : 'فرود سنگین',
@@ -807,7 +824,11 @@ export class GameEngine {
           const place = rivalAlreadyFinished || aheadAtFinish ? 2 : 1;
           this.storyFinishPlace = place;
           if (this.mode === 'windcatcher') {
-            this.audio.playFinishChime(qualifiedForCityRace(this.elapsedMs), false);
+            const qualified = qualifiedForCityRace(this.elapsedMs, this.windcatcherEntryKmh);
+            this.windcatcherPrize = windcatcherPrize(qualified, this.windcatcherCleanJump);
+            const progress = creditRideCoins(this.windcatcherPrize);
+            this.onGarageSync?.(progress);
+            this.audio.playFinishChime(qualified, false);
           } else {
             this.audio.playFinishChime(place === 1);
           }
@@ -1012,6 +1033,9 @@ export class GameEngine {
       storyReplay: this.mode === 'story' && this.storyReplay,
       bridgeGoals: this.bridgeGoals,
       routeDialogue: this.currentWindcatcherDialogue(),
+      windcatcherResult: this.mode === 'windcatcher' && this.phase === 'finished' ? {
+        entryKmh: this.windcatcherEntryKmh, cleanJump: this.windcatcherCleanJump, prize: this.windcatcherPrize,
+      } : undefined,
       racePlace: this.mode === 'windcatcher' ? undefined : this.storyFinishPlace ?? (this.storyRival
         ? (this.storyRival.rider.pose.finished || this.storyRival.rider.pose.chassis.x > this.chassisX ? 2 : 1)
         : undefined),

@@ -123,27 +123,35 @@ export const garageAsset = (name: string) =>
 
 export function vehiclePhysics(
   id: VehicleId,
-  rawLevels?: UpgradeLevels,
+  rawLevels?: Partial<UpgradeLevels>,
 ): PhysicsConfig {
   const base = baseVehiclePhysics(id),
     l = normalizeUpgradeLevels(rawLevels);
   return {
     ...base,
+    ...(base.motorcycle && {
+      motorcycle: {
+        ...base.motorcycle,
+        looseGrip: 1 + .055 * (l.tires - 1),
+        landingControl: Math.min(.38, .065 * (l.suspension - 1)),
+      },
+    }),
     drive: {
       ...base.drive,
-      maxMotorTorque: base.drive.maxMotorTorque * (1 + 0.08 * (l.engine - 1)),
+      maxMotorTorque: base.drive.maxMotorTorque * (1 + (base.motorcycle ? .125 : .08) * (l.engine - 1)),
+      brakeTorque: base.drive.brakeTorque * (1 + .13 * (l.brakes - 1)),
       targetWheelOmega:
-        base.drive.targetWheelOmega * (1 + 0.025 * (l.engine - 1)),
+        base.drive.targetWheelOmega * (1 + (base.motorcycle ? .031 : .025) * (l.engine - 1)),
       ...(base.drive.speedGovernorMps
         ? {
             speedGovernorMps:
-              base.drive.speedGovernorMps * (1 + 0.025 * (l.engine - 1)),
+              base.drive.speedGovernorMps * (1 + (base.motorcycle ? .031 : .025) * (l.engine - 1)),
           }
         : {}),
     },
     wheels: {
       ...base.wheels,
-      friction: base.wheels.friction * (1 + 0.04 * (l.tires - 1)),
+      friction: base.wheels.friction * (1 + (base.motorcycle ? .065 : .04) * (l.tires - 1)),
     },
     suspension: {
       ...base.suspension,
@@ -153,11 +161,11 @@ export function vehiclePhysics(
         base.suspension.frontFrequencyHz * (1 + 0.025 * (l.suspension - 1)),
       rearDampingRatio: Math.min(
         0.98,
-        base.suspension.rearDampingRatio + 0.01 * (l.suspension - 1),
+        base.suspension.rearDampingRatio + (base.motorcycle ? .029 : .01) * (l.suspension - 1),
       ),
       frontDampingRatio: Math.min(
         0.98,
-        base.suspension.frontDampingRatio + 0.01 * (l.suspension - 1),
+        base.suspension.frontDampingRatio + (base.motorcycle ? .029 : .01) * (l.suspension - 1),
       ),
     },
   };

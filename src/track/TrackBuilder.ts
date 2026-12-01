@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { DESERT_PALETTE } from '../config/palette';
@@ -150,11 +150,19 @@ export class TrackRenderer {
       if (f.kind === 'sign') {
         if ((this.fridayVillage || this.track.bridgeRavine || this.windcatcherScenery) && f.signKind) {
           const sign = new Graphics();
-          sign.label = `friday:sign-${f.signKind}`;
-          sign.position.set(f.startX * ppm, this.roadsideBaseY(f.startX));
           drawRoadSign(sign, 0, 0, f.signKind);
-          this.scenery.addChild(sign);
-          this.decorations.push(sign);
+          const marker = new Container({ label: `road:sign-${f.signKind}` });
+          marker.position.set(f.startX * ppm, this.roadsideBaseY(f.startX));
+          marker.addChild(sign);
+          if (f.signKind === 'speed' && f.speedLimitKmh !== undefined) {
+            const number = new Text({ text: String(f.speedLimitKmh),
+              style: { fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 20, fill: INK } });
+            number.anchor.set(.5);
+            number.position.set(0, -71);
+            marker.addChild(number);
+          }
+          this.scenery.addChild(marker);
+          this.decorations.push(marker);
           continue;
         }
         const s = new Sprite(this.art.sign);s.anchor.set(.5, 1);s.height = 70;s.width = 70 * this.art.sign.width / this.art.sign.height;
