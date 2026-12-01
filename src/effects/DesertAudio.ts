@@ -218,14 +218,11 @@ export class DesertAudio {
   private samples: GameSamples | null = null;
   private useMotorcycleSamples = true;
   private readiedEngine = false;
-  private scriptedRide = false;
   private brakingOnSand = false;
   private skidding = false;
-  private nearCrash = false;
   private lastSkidCue = -10;
   private lastWoodRoll = -10;
   private lastCobbleRoll = -10;
-  private lastRideVoice = -10;
   private lowFuelAlert = false;
   private nextFuelTick = 0;
   private nextBirdAt = 0;
@@ -559,8 +556,8 @@ export class DesertAudio {
   public resetEngineState(): void {
     this.pause();
     this.readiedEngine = false;
-    this.brakingOnSand = this.skidding = this.nearCrash = false;
-    this.lastSkidCue = this.lastRideVoice = this.lastWoodRoll = this.lastCobbleRoll = -10;
+    this.brakingOnSand = this.skidding = false;
+    this.lastSkidCue = this.lastWoodRoll = this.lastCobbleRoll = -10;
     this.engineState = createInitialEngineAudioState();
   }
 
@@ -626,7 +623,6 @@ export class DesertAudio {
   }
 
   public startRide(motorcycle: boolean, retry: boolean, scripted = false): void {
-    this.scriptedRide = scripted;
     if (motorcycle !== this.useMotorcycleSamples) {
       this.useMotorcycleSamples = motorcycle;
       this.loadPromise = null;
@@ -646,11 +642,6 @@ export class DesertAudio {
     if (!scripted) this.samples?.play(retry ? 'voiceRetry' : 'voiceStart', .60, 'voice', .38, 550);
   }
 
-  private playRideVoice(cue: 'voiceJump' | 'voiceLanding' | 'voiceNearCrash' | 'voiceHit'): void {
-    if (this.scriptedRide || !this.ctx || this.ctx.currentTime - this.lastRideVoice < 4) return;
-    if (this.samples?.play(cue, .54, 'voice')) this.lastRideVoice = this.ctx.currentTime;
-  }
-
   public updateEngine(
     throttle: boolean,
     brake: boolean,
@@ -661,7 +652,7 @@ export class DesertAudio {
     frontGrounded = true,
     verticalVelY = 0,
     carvingOnSand = false,
-    surface?: { onSand: boolean; looseSand?: boolean; onWood?: boolean; onCobble?: boolean; rearSlip: number; tilted: boolean }
+    surface?: { onSand: boolean; looseSand?: boolean; onWood?: boolean; onCobble?: boolean; rearSlip: number }
   ): EngineUpdateFeedback {
     const wasThrottling = this.engineState.wasThrottling;
     const mix = stepEngineAudioMix(
@@ -713,13 +704,7 @@ export class DesertAudio {
     }
     this.brakingOnSand = braking;
     this.skidding = skid;
-    if (surface?.tilted && !this.nearCrash) this.playRideVoice('voiceNearCrash');
-    this.nearCrash = !!surface?.tilted;
-
-    if (mix.airLaunchStrength > 0) {
-      this.playAirLaunchWhoosh(mix.airLaunchStrength);
-      if (mix.airLaunchStrength > .34) this.playRideVoice('voiceJump');
-    }
+    if (mix.airLaunchStrength > 0) this.playAirLaunchWhoosh(mix.airLaunchStrength);
 
     if (this.useMotorcycleSamples) {
       // Keep the recorded loop running. Open up its volume and midrange as soon
@@ -781,7 +766,6 @@ export class DesertAudio {
 
   public playLandingThud(intensity: number, rough: boolean, surface?: RoadSurface): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    if (rough && intensity >= 5.5) this.playRideVoice('voiceLanding');
     const samplePlayed = rough && this.samples?.play('landing', Math.min(.58, .16 + intensity * .046));
     const now = this.ctx.currentTime;
     const duration = rough ? .13 : .055;
@@ -804,7 +788,6 @@ export class DesertAudio {
 
   public playObstacleCollision(strength: number, kind?: DynamicObstacleDef['kind']): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-    if (strength >= .55) this.playRideVoice('voiceHit');
     if (kind !== 'cone' && this.samples?.play(kind === 'crate' ? 'wood' : kind === 'barrel' ? 'metal' : 'rock',
       Math.min(.75, .27 + strength * .42))) return;
     try {
@@ -851,7 +834,6 @@ export class DesertAudio {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     this.samples?.stopRide();
     this.samples?.play('loss', .46, 'ride', .50, 350);
-    this.samples?.play('voiceHit', .58, 'voice', .06, 350);
     if (this.samples?.play(reason === 'hazard_impact' ? 'metal' : reason === 'out_of_bounds' ? 'rock' : 'rollover', .74)) return;
     try {
       const now = this.ctx.currentTime;

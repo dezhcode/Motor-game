@@ -7,6 +7,12 @@ from pathlib import Path
 from zipfile import ZipFile
 
 
+REMOVED_RIDE_VOICE_FILES = {
+    f'assets/audio/gameplay/voice/{clip}.mp3'
+    for clip in ('20-arash-jump', '21-arash-landing', '22-arash-near-crash', '23-arash-hit')
+}
+
+
 def verify(apk: Path, dist: Path) -> dict:
     expected = {p.relative_to(dist).as_posix(): p.read_bytes() for p in dist.rglob('*') if p.is_file()}
     if 'index.html' not in expected or 'build-info.json' not in expected:
@@ -19,6 +25,8 @@ def verify(apk: Path, dist: Path) -> dict:
         if len(names) != len(set(names)):
             raise ValueError('Duplicate ZIP entries in APK')
         public = {n.removeprefix('assets/public/'): n for n in names if n.startswith('assets/public/') and not n.endswith('/')}
+        if REMOVED_RIDE_VOICE_FILES.intersection(public):
+            raise ValueError('APK still contains removed rider reaction audio')
         for rel, data in expected.items():
             if rel not in public or archive.read(public[rel]) != data:
                 raise ValueError(f'Missing or changed web asset: {rel}')

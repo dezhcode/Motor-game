@@ -7,6 +7,7 @@ export interface PhysicsConfig {
     looseGrip?: number;
     landingControl?: number;
     terrainFollow?: number;
+    airborneGravityScale?: number;
     engineResponse?: number;
   };
   world: {
@@ -148,7 +149,7 @@ const forkLength = Math.hypot(forkDx, forkDy);
 /** Starter bike / first stage: calmer acceleration, roughly 41 km/h on a flat road. */
 export const FIRST_STAGE_PHYSICS_CONFIG: PhysicsConfig = {
   ...PHYSICS_CONFIG,
-  motorcycle: { riderMassKg: 68 },
+  motorcycle: { riderMassKg: 68, airborneGravityScale: .85 },
   world: {
     ...PHYSICS_CONFIG.world,
     gravityY: -10.15,

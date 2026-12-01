@@ -88,8 +88,8 @@ export class GameEngine {
   private physics: PhysicsWorld;
   private readonly camera = new FollowCamera();
   private readonly audio = new DesertAudio();
-  private readonly dust = new DustSystem(108);
-  private readonly rivalDust = new DustSystem(32, false);
+  private readonly dust = new DustSystem(156);
+  private readonly rivalDust = new DustSystem(48, false);
   private dustTexture: Texture | null = null;
   private reducedMotion = false;
   private readonly haptics: HapticController;
@@ -717,6 +717,7 @@ export class GameEngine {
       this.dust.maybeEmitRollingDust({
         dt: clampedDt, rear, front, rearSlipMps: snap.rearSlipMps, speedX: snap.chassisVelX,
         throttle: throttleActive, brake: brakeActive, leanInput: leanDir,
+        poweredMotorcycle: this.renderedConfig.motorcycle !== undefined,
       });
       if (!this.reducedMotion) this.dust.emitWindDrift(clampedDt, rear.surface ? rear : front, wind);
       const audioFeedback = this.audio.updateEngine(
@@ -735,7 +736,6 @@ export class GameEngine {
           onWood: rear.surface === 'wood' || front.surface === 'wood',
           onCobble: rear.surface === 'cobble' || front.surface === 'cobble',
           rearSlip: snap.rearSlipMps,
-          tilted: this.speedKmh > 8 && !snap.crashedReason && Math.cos(snap.chassis.angle) < .5,
         }
       );
       if (audioFeedback.justShiftedUp) this.haptics.onUpshift(audioFeedback.gear);
@@ -980,6 +980,7 @@ export class GameEngine {
         }
         this.rivalDust.maybeEmitRollingDust({
           dt, rear: rivalRear, front: rivalFront, rearSlipMps: pose.rearSlipMps, speedX: speed, throttle, brake, leanInput: 0,
+          poweredMotorcycle: true,
         });
         this.updateRideExhaust(this.rivalDust, dt, pose, rivalRear, throttle);
       }

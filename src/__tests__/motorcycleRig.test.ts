@@ -45,6 +45,30 @@ describe('articulated motorcycle rider', () => {
     expect(tuned.rearDampingRatio).toBeGreaterThan(config.suspension.rearDampingRatio);
   });
 
+  it('keeps the motorcycle airborne longer without increasing flat-road speed', () => {
+    const standard: typeof config = {
+      ...config, motorcycle: { ...config.motorcycle!, airborneGravityScale: 1 },
+    };
+    const contactFrame = (tune: typeof config) => {
+      const falling = new PhysicsWorld({ ...flat, startY: 3.8 }, tune);
+      for (let frame = 1; frame <= 180; frame++) {
+        const pose = falling.step(dt, idle, true);
+        if (pose.rearGrounded || pose.frontGrounded) return frame;
+      }
+      throw new Error('Bike did not land');
+    };
+    expect(contactFrame(config)).toBeGreaterThan(contactFrame(standard) + 2);
+
+    const groundSpeed = (tune: typeof config) => {
+      const ride = new PhysicsWorld(flat, tune);
+      for (let frame = 0; frame < 60; frame++) ride.step(dt, idle, true);
+      let pose = ride.step(dt, gas, true);
+      for (let frame = 0; frame < 300; frame++) pose = ride.step(dt, gas, true);
+      return pose.chassisVelX;
+    };
+    expect(groundSpeed(config)).toBeCloseTo(groundSpeed(standard), 2);
+  });
+
   it('raises the front with gas and lowers it promptly when switching to brake mid-jump', () => {
     const world = new PhysicsWorld({ ...flat, startY: 15 }, vehiclePhysics('motorcycle', { engine: 2 }));
     let snap = world.step(0, idle, true);
@@ -129,7 +153,7 @@ describe('articulated motorcycle rider', () => {
     expect(forward.riderPose!.shoulder.x).toBeGreaterThan(back.riderPose!.shoulder.x + .05);
     expect(back.chassis.angle - forward.chassis.angle).toBeGreaterThan(.5);
     expect(Math.abs(forward.chassisVelY - back.chassisVelY)).toBeLessThan(.35);
-    expect(forward.chassisVelY).toBeCloseTo(config.world.gravityY * 24 * dt, 0);
+    expect(forward.chassisVelY).toBeCloseTo(config.world.gravityY * (config.motorcycle?.airborneGravityScale ?? 1) * 24 * dt, 0);
   });
 
   it('absorbs impact at the seat and restores its pose after reset', () => {

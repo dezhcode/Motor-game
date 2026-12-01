@@ -784,16 +784,21 @@ export class PhysicsWorld {
 
   private applyTerrainFollow(): void {
     const strength = this.cfg.motorcycle?.terrainFollow ?? 0;
-    if (!strength) return;
+    const airborneScale = this.cfg.motorcycle?.airborneGravityScale ?? 1;
+    if (!strength && airborneScale === 1) return;
     const gap = (wheel: Body) => {
       const { x, y } = wheel.getPosition();
       return y - this.cfg.wheels.radius - sampleTrackHeight(this.track, x);
     };
     const gapAboveRoad = Math.min(gap(this.frontWheel), gap(this.rearWheel));
-    const proximity = 1 - Math.max(0, Math.min(1, (gapAboveRoad - .09) / .56));
-    // Apply the same effective gravity to every body, so this does not add pitch
-    // or pull the rig toward distant terrain during a full jump.
-    const gravityScale = 1 + strength * proximity * proximity * (3 - 2 * proximity);
+    const gapBlend = Math.max(0, Math.min(1, (gapAboveRoad - .065) / .42));
+    const airborne = !this.rearGroundContacts && !this.frontGroundContacts;
+    const jumpBlend = airborne ? gapBlend * gapBlend * (3 - 2 * gapBlend) : 0;
+    const nearRoad = 1 - Math.max(0, Math.min(1, (gapAboveRoad - .09) / .56));
+
+    // The full bike and rider share the same vertical acceleration. Blend back
+    // into the normal contact load near the ground to preserve tire traction.
+    const gravityScale = 1 + (airborneScale - 1) * jumpBlend + strength * nearRoad ** 2 * (3 - 2 * nearRoad);
     for (const body of this.articulatedBodies) body.setGravityScale(gravityScale);
   }
 

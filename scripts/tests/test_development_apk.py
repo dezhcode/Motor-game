@@ -11,12 +11,16 @@ spec.loader.exec_module(module)
 
 
 class DevelopmentApkVerificationTests(unittest.TestCase):
-    def fixture(self, root, altered=False, stale=False, server=False, app_id='com.aistudio.kavirsavar.qmxzpk.test'):
+    def fixture(self, root, altered=False, stale=False, server=False, reaction=False, app_id='com.aistudio.kavirsavar.qmxzpk.test'):
         dist = root / 'dist'
         (dist / 'assets').mkdir(parents=True)
         (dist / 'index.html').write_text('<script src="./assets/game.js"></script>')
         (dist / 'assets/game.js').write_text('window.gameVersion="painted-desert";')
         (dist / 'build-info.json').write_text(json.dumps({'commit': 'test-source'}))
+        if reaction:
+            audio = dist / 'assets/audio/gameplay/voice/20-arash-jump.mp3'
+            audio.parent.mkdir(parents=True)
+            audio.write_bytes(b'old voice')
         apk = root / 'test.apk'
         with ZipFile(apk, 'w') as z:
             for p in dist.rglob('*'):
@@ -42,3 +46,10 @@ class DevelopmentApkVerificationTests(unittest.TestCase):
                 apk, dist = self.fixture(Path(tmp), **options)
                 with self.assertRaises(ValueError):
                     module.verify(apk, dist)
+
+
+    def test_removed_reactions_are_rejected_even_when_in_the_source_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apk, dist = self.fixture(Path(tmp), reaction=True)
+            with self.assertRaisesRegex(ValueError, 'removed rider reaction audio'):
+                module.verify(apk, dist)

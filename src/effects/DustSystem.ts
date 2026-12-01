@@ -78,6 +78,7 @@ export interface RollingDustParams {
   throttle: boolean;
   brake: boolean;
   leanInput: -1 | 0 | 1;
+  poweredMotorcycle?: boolean;
 }
 
 export class DustSystem {
@@ -234,7 +235,7 @@ export class DustSystem {
     this.show(slot, -.07 - patch.slope);
   }
 
-  public maybeEmitRollingDust({ dt, rear, front, rearSlipMps, speedX, throttle, brake, leanInput }: RollingDustParams): void {
+  public maybeEmitRollingDust({ dt, rear, front, rearSlipMps, speedX, throttle, brake, leanInput, poweredMotorcycle }: RollingDustParams): void {
     this.rearCooldown -= dt;
     this.frontCooldown -= dt;
     this.skidCooldown -= dt;
@@ -249,12 +250,15 @@ export class DustSystem {
     if (rear.surface && this.rearCooldown <= 0) {
       const loose = isLooseSurface(rear.surface);
       const spin = throttle && loose ? Math.min(4.5, Math.max(0, rearSlipMps)) : 0;
-      if (spin > .30 || speed > 1.15) {
-        const power = .60 + Math.min(.33, speed * .038) + (loose && throttle ? .24 + spin * .23 : 0);
-        const count = loose ? (spin > 1.7 ? 7 : throttle && !fast ? 5 : 3) : 1;
-        this.emitSpray(rear, speedX, count, power, false, Math.max(speed, spin));
+      const poweredSpray = poweredMotorcycle && loose && throttle && !brake;
+      const forward = speed > (poweredSpray ? .4 : 1.15);
+      if (spin > (poweredSpray ? .13 : .30) || forward) {
+        const power = .60 + Math.min(.33, speed * .038) +
+          (loose && throttle ? .24 + spin * .23 : 0) + (poweredSpray ? .50 : 0);
         const pace = materials[rear.surface].pace;
-        this.rearCooldown = spin > 1.7 ? .048 : pace * (loose && fast ? .59 : 1);
+        const count = loose ? (spin > 1.7 ? 7 : throttle && !fast ? 5 : 3) : 1;
+        this.emitSpray(rear, speedX, count + (poweredSpray ? 3 : 0), power, false, Math.max(speed, spin));
+        this.rearCooldown = poweredSpray ? .040 : spin > 1.7 ? .048 : pace * (loose && fast ? .59 : 1);
       }
     }
 

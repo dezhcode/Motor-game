@@ -21,7 +21,9 @@ export interface BikeSyncControls {
 export class BikeRig {
   readonly root = new Container();
   readonly rearWheelLayer = new Container();
-  private readonly rearWheelSmear: Sprite[] = [];
+  private rearWheelImage?: Sprite;
+  private rearWheelBlur?: Sprite;
+  private rearSpinOffset = 0;
   private lastRearAngle?: number;
   readonly frontWheelLayer = new Container();
   readonly chassisLayer = new Container();
@@ -61,14 +63,12 @@ export class BikeRig {
       wheel.scale.set(cfg.wheels.radius * PHYSICS_CONFIG.world.pixelsPerMeter / radius);
       layer.addChild(wheel);
       if (!jeep && index === 0) {
-        for (let i = 0; i < 2; i++) {
-          const smear = new Sprite({ texture: wheel.texture, label: 'motorcycle:rear-wheel-motion' });
-          smear.pivot.copyFrom(wheel.pivot);
-          smear.scale.copyFrom(wheel.scale);
-          smear.visible = false;
-          this.rearWheelSmear.push(smear);
-          layer.addChild(smear);
-        }
+        this.rearWheelImage = wheel;
+        const blur = this.rearWheelBlur = new Sprite({ texture: art['race-wheel-spin'], label: 'motorcycle:rear-wheel-motion' });
+        blur.pivot.copyFrom(wheel.pivot);
+        blur.scale.copyFrom(wheel.scale);
+        blur.visible = false;
+        layer.addChild(blur);
       }
     }
     if (jeep) {
@@ -100,7 +100,9 @@ export class BikeRig {
     this.headMotion.reset();
     this.headPivot.rotation = 0;
     this.lastRearAngle = undefined;
-    for (const smear of this.rearWheelSmear) smear.visible = false;
+    this.rearSpinOffset = 0;
+    if (this.rearWheelBlur) this.rearWheelBlur.visible = false;
+    if (this.rearWheelImage) this.rearWheelImage.alpha = 1;
     this.scarf?.reset();
   }
 
@@ -110,8 +112,8 @@ export class BikeRig {
     const fx = snapshot.frontWheel.x * ppm, fy = -snapshot.frontWheel.y * ppm;
     this.rearWheelLayer.position.set(rx, ry);
     this.frontWheelLayer.position.set(fx, fy);
-    this.rearWheelLayer.rotation = -snapshot.rearWheel.angle;
-    this.updateRearWheelMotion(snapshot.rearWheel.angle, dt);
+    const powered = Boolean(controls?.throttle && !controls.brake && !snapshot.crashedReason);
+    this.updateRearWheelMotion(snapshot.rearWheel.angle, dt, powered);
     this.frontWheelLayer.rotation = -snapshot.frontWheel.angle;
     const chassis = snapshot.chassis;
     const sprungAngle = -chassis.angle + this.axleAngleOffset;
@@ -173,18 +175,25 @@ export class BikeRig {
     this.scarf?.update(snapshot.chassisVelX, dt, undefined, controls?.windX, controls?.gust);
   }
 
-  private updateRearWheelMotion(angle: number, dt: number): void {
+  private updateRearWheelMotion(angle: number, dt: number, powered: boolean): void {
     const delta = angle - (this.lastRearAngle ?? angle);
     this.lastRearAngle = angle;
-    const angularSpeed = dt > 0 ? Math.abs(delta) / dt : 0;
-    const strength = Math.min(1, Math.max(0, (angularSpeed - 8) / 22));
-    const trail = Math.max(-.54, Math.min(.54, delta));
-    for (const [i, smear] of this.rearWheelSmear.entries()) {
-      smear.visible = strength > .04;
-      smear.alpha = strength * (i === 0 ? .32 : .18);
-      // Offsets expose the spokes across the previous part of the actual rotation.
-      smear.rotation = trail * (i === 0 ? .42 : .82);
+    const blur = this.rearWheelBlur, wheel = this.rearWheelImage;
+    if (!blur || !wheel) {
+      this.rearWheelLayer.rotation = -angle;
+      return;
     }
+    const spinMultiplier = powered ? 10 : 1;
+    // The extra turns only affect the sprite. Never change wheel torque,
+    // ground speed, chassis position or the speedometer to create this effect.
+    this.rearSpinOffset = (this.rearSpinOffset + delta * (spinMultiplier - 1)) % (2 * Math.PI);
+    this.rearWheelLayer.rotation = -angle - this.rearSpinOffset;
+    if (dt <= 0) return;
+    const angularSpeed = Math.abs(delta) / dt * spinMultiplier;
+    const strength = Math.min(1, Math.max(0, (angularSpeed - 20) / 85));
+    blur.visible = strength > .02;
+    blur.alpha = strength * .95;
+    wheel.alpha = 1 - strength * .86;
   }
 
   private syncCarChassis(
