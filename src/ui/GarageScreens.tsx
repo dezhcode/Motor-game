@@ -37,8 +37,7 @@ export function GarageSelection({ preview, progress, onPreview, onSelect, onPurc
               const maxed = level >= MAX_UPGRADE_LEVEL;
               return (
                 <div className="front-part" key={part}>
-                  {info.icon === 'brakes' ? <MenuIcon name="brakes" /> :
-                    part === 'fuel' ? <img src={bitmapUrl('upgrade-tank')} alt="" /> : <BitmapIcon kind={info.icon} />}
+                  {part === 'fuel' ? <img src={bitmapUrl('upgrade-tank')} alt="" /> : <BitmapIcon kind={info.icon} />}
                   <div>
                     <strong>{info.label}</strong>
                     <small className="front-part-benefit">{info.benefit}</small>

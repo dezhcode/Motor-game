@@ -134,6 +134,8 @@ export function vehiclePhysics(
         ...base.motorcycle,
         looseGrip: 1 + .055 * (l.tires - 1),
         landingControl: Math.min(.38, .065 * (l.suspension - 1)),
+        terrainFollow: .041 * (l.suspension - 1),
+        engineResponse: 1 + .07 * (l.engine - 1) + (id === "sport" ? .045 : 0),
       },
     }),
     drive: {

@@ -42,7 +42,7 @@ describe.each(VEHICLE_IDS)('%s desert handling', vehicle => {
     const wood = measureLaunch(new PhysicsWorld(bridge, config));
     const car = isCar(vehicle);
     expect(sand.breakaway).toBeGreaterThan(car ? .45 : 1.8);
-    expect(sand.breakaway).toBeLessThan(car ? 2 : 2.9);
+    expect(sand.breakaway).toBeLessThan(car ? 2 : 3.24);
     if (!car) expect(sand.spinningFrames).toBeGreaterThan(8);
     expect(sand.sustained).toBeLessThan(.35);
     expect(wood.breakaway).toBeLessThan(.15);

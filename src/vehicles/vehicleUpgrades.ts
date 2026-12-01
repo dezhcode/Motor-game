@@ -37,7 +37,7 @@ export const UPGRADE_INFO = {
     base: 95,
     step: 5,
     unit: "",
-    benefit: "فرود نرم‌تر",
+    benefit: "چسبیدن بهتر به زمین",
   },
   fuel: {
     label: "باک بنزین",

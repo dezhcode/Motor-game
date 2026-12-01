@@ -11,7 +11,7 @@ import {
   type Fixture,
   type Contact,
 } from 'planck';
-import { pedalPitchTorque } from './pedalPitch';
+import { motorcycleAirPitch, motorcycleLaunchLift, pedalPitchTorque } from './pedalPitch';
 import { PHYSICS_CONFIG, type PhysicsConfig } from '../config/physicsConfig';
 import type { ControlState } from '../input/InputManager';
 import { roadSurfaceAt, sampleTrackHeight, type DynamicObstacleDef, type TrackDefinition } from '../track/desertTrackData';
@@ -131,6 +131,7 @@ export class PhysicsWorld {
   private frontJoint!: RevoluteJoint | WheelJoint;
   private suspension?: MotorcycleSuspension;
   private rider?: MotorcycleRider;
+  private articulatedBodies: Body[] = [];
   private previousRider?: RidingPose;
   private currentRider?: RidingPose;
   private rearRoadTangent?: { x: number; y: number };
@@ -193,6 +194,7 @@ export class PhysicsWorld {
     this.pendingLandingStrength = 0;
     this.throttleSeconds = 0;
     this.sandBreakaway = 0;
+    this.articulatedBodies = [];
     this.rearRoadTangent = undefined;
     this.lastForwardSpeed = override?.startVx ?? 0;
     this.forwardAcceleration = 0;
@@ -416,6 +418,8 @@ export class PhysicsWorld {
       });
       this.rearJoint = this.suspension.rearMotor;
       this.frontJoint = this.suspension.frontMotor;
+      this.articulatedBodies = [this.chassis, this.rearWheel, this.frontWheel,
+        this.suspension.arm, this.suspension.fork, ...this.rider.bodies];
       return;
     }
 
@@ -615,6 +619,7 @@ export class PhysicsWorld {
       }
 
       this.applyControls(controls, allowControl, fixedDt, allowRunoff);
+      this.applyTerrainFollow();
       this.applySuspensionBumpStops();
       this.world.step(fixedDt, this.cfg.world.velocityIterations, this.cfg.world.positionIterations);
       for (const [body, hit] of this.propBreaks) {
@@ -777,6 +782,21 @@ export class PhysicsWorld {
     return (.6 * velocity.x + rise * velocity.y) / Math.hypot(.6, rise);
   }
 
+  private applyTerrainFollow(): void {
+    const strength = this.cfg.motorcycle?.terrainFollow ?? 0;
+    if (!strength) return;
+    const gap = (wheel: Body) => {
+      const { x, y } = wheel.getPosition();
+      return y - this.cfg.wheels.radius - sampleTrackHeight(this.track, x);
+    };
+    const gapAboveRoad = Math.min(gap(this.frontWheel), gap(this.rearWheel));
+    const proximity = 1 - Math.max(0, Math.min(1, (gapAboveRoad - .09) / .56));
+    // Apply the same effective gravity to every body, so this does not add pitch
+    // or pull the rig toward distant terrain during a full jump.
+    const gravityScale = 1 + strength * proximity * proximity * (3 - 2 * proximity);
+    for (const body of this.articulatedBodies) body.setGravityScale(gravityScale);
+  }
+
   private applyControls(controls: ControlState, allowControl: boolean, dt: number, allowRunoff: boolean): void {
     const drive = this.cfg.drive;
     const balance = this.cfg.balance;
@@ -785,6 +805,8 @@ export class PhysicsWorld {
     const canDrive = allowControl && !this.crashedReason && (!this.finished || allowRunoff);
     const driving = canDrive && controls.throttle && !controls.brake;
     const motorcycle = this.cfg.vehicleShape !== 'jeep';
+    const tuneBike = this.cfg.motorcycle;
+    const engineResponse = tuneBike?.engineResponse ?? 1;
     const tune = MOTORCYCLE_TERRAIN_DRIVE;
     const launchSeconds = motorcycle ? tune.launchSeconds : .58;
     const launchSpeed = motorcycle ? tune.launchFadeSpeed : 5;
@@ -840,7 +862,12 @@ export class PhysicsWorld {
     }
 
     if (controls.brake) {
-      if (vel.x > 0.35 || (this.rider && !grounded)) {
+      if (tuneBike && !grounded) {
+        this.rearJoint.enableMotor(true);
+        this.rearJoint.setMotorSpeed(0);
+        this.rearJoint.setMaxMotorTorque(drive.brakeTorque * .30 * brakePower);
+        this.frontJoint.enableMotor(false);
+      } else if (vel.x > 0.35) {
         // Active braking while moving forward
         this.rearJoint.enableMotor(true);
         this.rearJoint.setMotorSpeed(0);
@@ -864,17 +891,28 @@ export class PhysicsWorld {
       const overrunning = rearGrounded && descent > .035 &&
         rollingSpeed > drive.targetWheelOmega * this.cfg.wheels.radius + .08;
       this.rearJoint.enableMotor(!overrunning);
-      const launchSlip = (this.rider ? 2.23 : motorcycle ? tune.launchSlipMps : 1.05) *
+      const launchSlip = (tuneBike ? Math.min(2.59, 2.48 + .18 * (engineResponse - 1)) : motorcycle ? tune.launchSlipMps : 1.05) *
         (surface === 'dirt' ? .48 : this.rider && surface === 'cobble' ? .13 : 1);
       const looseTarget = looseGround
         ? (Math.max(0, rollingSpeed) + .65 + launchSlip * this.sandBreakaway) / this.cfg.wheels.radius
           + this.chassis.getAngularVelocity()
         : drive.targetWheelOmega;
-      this.rearJoint.setMotorSpeed(-Math.max(0, Math.min(drive.targetWheelOmega, looseTarget)));
+      const targetOmega = tuneBike && !grounded
+        ? drive.targetWheelOmega * (1.035 + .105 * (engineResponse - 1))
+        : Math.max(0, Math.min(drive.targetWheelOmega, looseTarget));
+      this.rearJoint.setMotorSpeed(-targetOmega);
+      if (tuneBike && !grounded && this.rearJoint instanceof RevoluteJoint) {
+        // Opening the throttle must never slow an already faster wheel at takeoff.
+        this.rearJoint.enableMotor(this.rearJoint.getJointSpeed() > -targetOmega);
+      }
       // Wide pull at low RPM, then a soft rolloff before the speed limiter.
       const speedFraction = Math.max(0, rollingSpeed) / (this.cfg.wheels.radius * drive.targetWheelOmega);
       const powerBand = this.rider && rearGrounded ? 1 - .18 * Math.max(0, Math.min(1, (speedFraction - .63) / .37)) : 1;
-      this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * throttlePower * powerBand);
+      const pitchToRoad = normalizeAngle(this.chassis.getAngle() - slope);
+      const wheelieLoad = tuneBike && rearGrounded && !this.frontGroundContacts
+        ? Math.max(0, Math.min(1, (pitchToRoad - .16) / .20)) : 0;
+      this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * throttlePower * powerBand * (1 - .62 * wheelieLoad) *
+        (tuneBike && !grounded ? .44 : 1));
       this.frontJoint.enableMotor(false);
     } else {
       this.rearJoint.enableMotor(true);
@@ -895,14 +933,20 @@ export class PhysicsWorld {
       if (omega > -balance.maxAngularSpeed) {
         this.chassis.applyTorque(-leanStrength, true);
       }
+    } else if (tuneBike && !grounded) {
+      this.chassis.applyTorque(motorcycleAirPitch(driving, braking, omega,
+        braking ? brakePower : throttlePower, this.chassis.getInertia(), engineResponse), true);
     } else {
       // The game keeps limited pitch help for two-pedal play. Landings and
       // contacts still resolve in Planck, and the rider reacts through joints.
-      const torqueScale = this.rider ? (grounded ? 4.7 : 3.75) : 1;
+      const torqueScale = tuneBike ? 4.7 : 1;
       const effectiveInertia = this.chassis.getInertia() * (this.rider ? torqueScale / 5 : 1);
       const torque = pedalPitchTorque(controls.throttle, controls.brake, grounded, this.chassis.getAngle(),
         slope, omega, effectiveInertia, controls.brake ? brakePower : throttlePower, torqueScale);
-      this.chassis.applyTorque(torque, true);
+      const lift = tuneBike && driving && this.rearGroundContacts > 0
+        ? motorcycleLaunchLift(vel.x, this.chassis.getAngle(), slope, omega, throttlePower,
+          engineResponse, tuneBike.looseGrip ?? 1, tuneBike.terrainFollow ?? 0) : 0;
+      this.chassis.applyTorque(torque + lift, true);
     }
   }
 
@@ -934,10 +978,10 @@ export class PhysicsWorld {
         const suspension = this.cfg.motorcycle?.landingControl ?? 0;
         const clean = error <= .28 + suspension * .11 && normalImpact < (this.track.cleanLandingImpactLimit ?? 8) * (1 + suspension);
         this.landingEvent = { x: pos.x, quality: clean ? 'clean' : 'rough' };
-        if (!clean && error < .86 && this.headGroundContacts === 0) {
-          const retained = .92 - Math.min(.12, Math.max(0, error - .28) * .22) * (1 - suspension);
-          const bodies = [this.chassis, this.rearWheel, this.frontWheel];
-          if (this.suspension && this.rider) bodies.push(this.suspension.arm, this.suspension.fork, ...this.rider.bodies);
+        if (!clean && error < (this.rider ? 1.10 : .86) && this.headGroundContacts === 0) {
+          const retained = (this.rider ? .88 + .07 * suspension : .92) -
+            Math.min(.12, Math.max(0, error - .28) * .22) * (1 - suspension);
+          const bodies = this.articulatedBodies.length ? this.articulatedBodies : [this.chassis, this.rearWheel, this.frontWheel];
           for (const body of bodies) {
             const speed = body.getLinearVelocity();
             body.setLinearVelocity(Vec2(speed.x * retained, speed.y));

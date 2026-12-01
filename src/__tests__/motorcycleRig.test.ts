@@ -14,8 +14,79 @@ const idle: ControlState = {
   throttle: false, brake: false, leanLeft: false, leanRight: false, anyActive: false,
 };
 const dt = 1 / 60;
+const gas = { ...idle, throttle: true, anyActive: true };
+const brake = { ...idle, brake: true, anyActive: true };
 
 describe('articulated motorcycle rider', () => {
+  it('raises the front with gas and lowers it promptly when switching to brake mid-jump', () => {
+    const world = new PhysicsWorld({ ...flat, startY: 15 }, vehiclePhysics('motorcycle', { engine: 2 }));
+    let snap = world.step(0, idle, true);
+    for (let frame = 0; frame < 20; frame++) snap = world.step(dt, gas, true);
+    const raised = snap.frontWheel.y - snap.rearWheel.y;
+    expect(raised).toBeGreaterThan(.13);
+    expect(snap.chassisAngularVelocity).toBeGreaterThan(.3);
+    for (let frame = 0; frame < 10; frame++) snap = world.step(dt, brake, true);
+    expect(snap.chassisAngularVelocity).toBeLessThan(0);
+    for (let frame = 0; frame < 13; frame++) snap = world.step(dt, brake, true);
+    expect(snap.frontWheel.y - snap.rearWheel.y).toBeLessThan(raised - .04);
+    expect(snap.frontGrounded || snap.rearGrounded).toBe(false);
+    for (let frame = 0; frame < 10; frame++) snap = world.step(dt, gas, true);
+    expect(snap.chassisAngularVelocity).toBeGreaterThan(0);
+  });
+
+  it('spins the rear on launch and keeps a more powerful engine controllable', () => {
+    const launch = (engine: number) => {
+      const world = new PhysicsWorld(flat, vehiclePhysics('motorcycle', { engine }));
+      let snap = world.step(0, idle, true);
+      for (let frame = 0; frame < 90; frame++) snap = world.step(dt, idle, true);
+      let peakLift = 0, peakSlip = 0, angleAtLaunch = 0;
+      for (let frame = 0; frame < 12 * 60 && snap.chassis.x < 85; frame++) {
+        snap = world.step(dt, gas, true);
+        expect(snap.crashedReason).toBeNull();
+        if (frame < 55 && snap.rearGrounded) {
+          peakLift = Math.max(peakLift, snap.frontWheel.y - snap.rearWheel.y);
+          peakSlip = Math.max(peakSlip, snap.rearSlipMps);
+          angleAtLaunch = snap.rearWheel.angle;
+        }
+      }
+      expect(snap.chassis.x).toBeGreaterThanOrEqual(85);
+      return { peakLift, peakSlip, angleAtLaunch };
+    };
+    const stock = launch(1);
+    const tuned = launch(8);
+    expect(stock.peakLift).toBeGreaterThan(.06);
+    expect(stock.peakSlip).toBeGreaterThan(2.95);
+    expect(tuned.peakLift).toBeGreaterThan(stock.peakLift + .07);
+    expect(tuned.angleAtLaunch).toBeLessThan(stock.angleAtLaunch);
+  });
+
+  it('reduces unsupported time on the same rolling track as suspension improves', () => {
+    const rolling = {
+      ...flat,
+      points: Array.from({ length: 921 }, (_, index) => {
+        const x = -30 + index * .25;
+        return { x, y: x < 20 ? 0 : .34 * (1 - Math.cos((x - 20) * Math.PI / 5)) };
+      }),
+    };
+    const airFraction = (suspension: number) => {
+      const world = new PhysicsWorld(rolling, vehiclePhysics('motorcycle', { suspension }));
+      let snap = world.step(0, idle, true);
+      let measuredFrames = 0, airborneFrames = 0;
+      for (let frame = 0; frame < 1200 && snap.chassis.x < 109; frame++) {
+        snap = world.step(dt, gas, true);
+        expect(snap.crashedReason).toBeNull();
+        if (snap.chassis.x <= 23) continue;
+        measuredFrames++;
+        if (!snap.rearGrounded && !snap.frontGrounded) airborneFrames++;
+      }
+      expect(snap.chassis.x).toBeGreaterThanOrEqual(109);
+      return airborneFrames / measuredFrames;
+    };
+    const stock = airFraction(1), middle = airFraction(3), upgraded = airFraction(8);
+    expect(middle).toBeLessThan(stock - .02);
+    expect(upgraded).toBeLessThan(middle - .04);
+  });
+
   it('moves the rider weight and chassis pitch in opposite directions in flight', () => {
     const run = (shift: Partial<ControlState>) => {
       const world = new PhysicsWorld({ ...flat, startY: 10 }, config);

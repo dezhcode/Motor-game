@@ -34,6 +34,7 @@ export type BitmapIconName =
   | "rotate"
   | "distance"
   | "engine"
+  | "brakes"
   | "balance"
   | "shock"
   | "fuel"

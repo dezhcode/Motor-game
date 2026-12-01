@@ -6,6 +6,8 @@ export interface PhysicsConfig {
     riderMassKg: number;
     looseGrip?: number;
     landingControl?: number;
+    terrainFollow?: number;
+    engineResponse?: number;
   };
   world: {
     pixelsPerMeter: number;
