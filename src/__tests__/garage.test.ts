@@ -1,13 +1,17 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import {
   buyVehicle,
+  campaignStageStatus,
   creditRideCoins,
   finishBridgeRace,
+  finishFirstFridayRace,
+  finishWindcatcherRace,
   GARAGE_KEY,
   loadGarage,
   selectVehicle,
   validateGarage,
 } from "../storage/garageStorage";
+import { FRIDAY_RECAP, FRIDAY_START_LINE } from "../story/dustyFridays";
 import { vehiclePhysics } from "../vehicles/vehicleCatalog";
 import { PhysicsWorld } from "../physics/PhysicsWorld";
 import { DESERT_TRACK, type TrackDefinition } from "../track/desertTrackData";
@@ -99,7 +103,28 @@ describe("Garage economy", () => {
     expect(creditRideCoins(-20).coins).toBe(20);
     expect(creditRideCoins(1.5).coins).toBe(20);
   });
+  it("requires an actual finish in each race before unlocking the next", () => {
+    window.localStorage.setItem(GARAGE_KEY, JSON.stringify({ version: 1, friday: { scene: FRIDAY_START_LINE } }));
+    const start = { friday: 'ready', bridge: 'locked', windcatcher: 'locked' };
+    expect(campaignStageStatus(loadGarage())).toEqual(start);
+    expect(finishBridgeRace(1, 60_000, true).goals).toEqual([]);
+    expect(finishWindcatcherRace(90).coins).toBe(0);
+    expect(campaignStageStatus(loadGarage())).toEqual(start);
+
+    const afterFriday = finishFirstFridayRace(2);
+    expect(afterFriday.friday?.scene).toBe(FRIDAY_RECAP);
+    expect(campaignStageStatus(afterFriday)).toEqual({ friday: 'complete', bridge: 'ready', windcatcher: 'locked' });
+    expect(finishWindcatcherRace(90)).toEqual(afterFriday);
+
+    const afterBridge = finishBridgeRace(2, 100_000, false).progress;
+    expect(afterBridge.coins).toBe(afterFriday.coins);
+    expect(campaignStageStatus(loadGarage())).toEqual({ friday: 'complete', bridge: 'complete', windcatcher: 'ready' });
+    expect(finishWindcatcherRace(90).windcatcherFinished).toBe(true);
+    expect(campaignStageStatus(loadGarage()).windcatcher).toBe('complete');
+  });
+
   it("pays each bridge objective once and retains claims across subsequent races", () => {
+    window.localStorage.setItem(GARAGE_KEY, JSON.stringify({ version: 1, friday: { scene: FRIDAY_RECAP, place: 2 } }));
     creditRideCoins(10);
     const first = finishBridgeRace(2, 73_000, true);
     expect(first.goals.map(goal => goal.earned)).toEqual([0, 25, 30]);

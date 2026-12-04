@@ -3,7 +3,7 @@ import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { FridayRival } from '../story/fridayRival';
 import { FRIDAY_COMPLETE } from '../story/dustyFridays';
 import { saveBestTimeIfFaster, loadBestTimeMs } from '../storage/bestTimeStorage';
-import { canEnterWindcatcher, finishBridgeRace, GARAGE_KEY, loadGarage } from '../storage/garageStorage';
+import { campaignStageStatus, finishBridgeRace, GARAGE_KEY, loadGarage } from '../storage/garageStorage';
 import { QANAT, WINDCATCHER_RECOMMENDED, WINDCATCHER_TRACK, WINDCATCHER_VILLAGE_ENTRY, qualifiedForCityRace } from '../story/windcatcherTrack';
 import { RideCollectibles } from '../track/RideCollectibles';
 import { roadSurfaceAt, sampleTrackHeight } from '../track/desertTrackData';
@@ -100,13 +100,15 @@ describe('Windcatcher Bend', () => {
     });
     try {
       data.set(GARAGE_KEY, JSON.stringify({ version: 1, friday: { scene: FRIDAY_COMPLETE, place: 2 } }));
-      expect(canEnterWindcatcher(loadGarage())).toBe(false);
+      expect(campaignStageStatus(loadGarage()).windcatcher).toBe('locked');
       saveBestTimeIfFaster(84_000, 'motorcycle', 'wooden-bridge');
-      expect(canEnterWindcatcher(loadGarage())).toBe(true);
+      expect(campaignStageStatus(loadGarage()).windcatcher).toBe('ready');
+      data.delete(GARAGE_KEY);
+      expect(campaignStageStatus(loadGarage()).windcatcher).toBe('locked');
       data.clear();
       data.set(GARAGE_KEY, JSON.stringify({ version: 1, friday: { scene: FRIDAY_COMPLETE, place: 2 } }));
       finishBridgeRace(2, 84_000, false);
-      expect(canEnterWindcatcher(loadGarage())).toBe(true);
+      expect(campaignStageStatus(loadGarage()).windcatcher).toBe('ready');
       saveBestTimeIfFaster(80_000, 'motorcycle', 'windcatcher-bend');
       expect(loadBestTimeMs('motorcycle', 'wooden-bridge')).toBeNull();
       expect(loadBestTimeMs('motorcycle', 'windcatcher-bend')).toBe(80_000);

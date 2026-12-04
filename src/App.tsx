@@ -28,14 +28,13 @@ import {
 } from './ui/Overlays';
 import { SettingsModal } from './ui/SettingsModal';
 import { StartOverlay, type MenuScreen } from './ui/StartOverlay';
-import { advanceFridayScene, buyFridaySuspension, canEnterWindcatcher, loadGarage, type GarageProgress } from './storage/garageStorage';
+import { advanceFridayScene, buyFridaySuspension, campaignStageStatus, loadGarage, type GarageProgress } from './storage/garageStorage';
 import { LoadingScreen } from './ui/LoadingScreen';
 import { useBitmapGeometry } from './ui/useBitmapGeometry';
 import { BackgroundMusic } from './effects/BackgroundMusic';
 import { FridayChapter } from './ui/FridayChapter';
 import { BridgeChapter } from './ui/BridgeChapter';
 import { WindcatcherChapter } from './ui/WindcatcherChapter';
-import { FRIDAY_COMPLETE } from './story/dustyFridays';
 
 export const App: React.FC = () => {
   const shellRef = useRef<HTMLElement | null>(null);
@@ -122,7 +121,7 @@ export const App: React.FC = () => {
   }, []);
 
   const handleOpenBridgeStory = () => {
-    if (garage.friday?.scene !== FRIDAY_COMPLETE) return;
+    if (campaignStageStatus(loadGarage()).bridge === 'locked') return;
     const engine = engineRef.current;
     if (engine && !engine.isAtStartMenu()) engine.exitToStartMenu();
     setMenuScreen('bridge-story');
@@ -135,7 +134,7 @@ export const App: React.FC = () => {
   };
 
   const handleOpenWindcatcherStory = () => {
-    if (!canEnterWindcatcher(garage)) return;
+    if (campaignStageStatus(loadGarage()).windcatcher === 'locked') return;
     const engine = engineRef.current;
     if (engine && !engine.isAtStartMenu()) engine.exitToStartMenu();
     setMenuScreen('windcatcher-story');

@@ -25,7 +25,7 @@ import {
 import { ContactShadowSprite } from '../track/contactShadow';
 import { DESERT_TRACK, roadSurfaceAt, sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
 import { LOW_FUEL_THRESHOLD, RideCollectibles } from '../track/RideCollectibles';
-import { canEnterWindcatcher, creditRideCoins, finishBridgeRace, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
+import { campaignStageStatus, creditRideCoins, finishBridgeRace, finishFirstFridayRace, finishWindcatcherRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 import { TrackRenderer } from '../track/TrackBuilder';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
@@ -363,7 +363,7 @@ export class GameEngine {
   }
 
   public startWindcatcherRace(): boolean {
-    if (!this.app || this.phase !== 'start' || !canEnterWindcatcher(loadGarage())) return false;
+    if (!this.app || this.phase !== 'start' || campaignStageStatus(loadGarage()).windcatcher === 'locked') return false;
     this.audio.unlock();
     this.haptics.tapButton('ui');
     this.mode = 'windcatcher';
@@ -394,7 +394,7 @@ export class GameEngine {
   }
 
   public startBridgeRace(): boolean {
-    if (!this.app || this.phase !== 'start' || loadGarage().friday?.scene !== FRIDAY_COMPLETE) return false;
+    if (!this.app || this.phase !== 'start' || campaignStageStatus(loadGarage()).bridge === 'locked') return false;
     this.audio.unlock();
     this.haptics.tapButton('ui');
     this.mode = 'bridge';
@@ -825,7 +825,7 @@ export class GameEngine {
           if (this.mode === 'windcatcher') {
             const qualified = qualifiedForCityRace(this.elapsedMs, this.windcatcherEntryKmh);
             this.windcatcherPrize = windcatcherPrize(qualified, this.windcatcherCleanJump);
-            const progress = creditRideCoins(this.windcatcherPrize);
+            const progress = finishWindcatcherRace(this.windcatcherPrize);
             this.onGarageSync?.(progress);
             this.audio.playFinishChime(qualified, false);
           } else {

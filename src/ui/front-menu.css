@@ -275,9 +275,10 @@
 .front-stage-row > span { text-align: right; }
 .front-stage-row:hover { filter: brightness(1.1); }
 .front-stage-row.is-locked { background: #192f33; color: #c4c9bb; }
-.front-stage-row.is-current { background: linear-gradient(145deg,#4d7d70,#305b55 66%,#214945); border-color: #ffcc77; }
+.front-stage-row.is-locked.is-current { border-color: #879890; }
+.front-stage-row.is-current:not(.is-locked) { background: linear-gradient(145deg,#4d7d70,#305b55 66%,#214945); border-color: #ffcc77; }
 .front-stage-index { display: grid; place-items: center; height: 54px; background: #112b2e; border: 1px solid #6f9081; border-radius: 7px; font-size: 29px; font-weight: 950; }
-.is-current .front-stage-index { background: #f1b859; color: #382c1a; border-color: #fada86; }
+.is-current:not(.is-locked) .front-stage-index { background: #f1b859; color: #382c1a; border-color: #fada86; }
 .front-stage-row strong { display: block; font-size: 26px; white-space: nowrap; }
 .front-stage-row small { color: #ccd8bd; font-size: 18px; }
 .front-stage-row > .front-icon { color: var(--front-gold); }

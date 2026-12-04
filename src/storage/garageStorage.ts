@@ -30,6 +30,7 @@ export interface GarageProgress {
   friday?: { scene: number; place?: FridayPlace };
   bridgeGoals?: BridgeGoalId[];
   bridgeFinished?: true;
+  windcatcherFinished?: true;
 }
 export const GARAGE_KEY = "kavirsavar_garage_v1";
 const fresh = (): GarageProgress => ({
@@ -67,6 +68,7 @@ export function validateGarage(value: unknown): GarageProgress {
     owned,
     ...(bridgeGoals.length ? { bridgeGoals } : {}),
     ...(raw.bridgeFinished === true ? { bridgeFinished: true as const } : {}),
+    ...(raw.windcatcherFinished === true ? { windcatcherFinished: true as const } : {}),
     ...(scene || place ? { friday: { scene, ...(place ? { place } : {}) } } : {}),
     ...(raw.upgrades && typeof raw.upgrades === "object"
       ? {
@@ -142,6 +144,7 @@ export function finishBridgeRace(place: FridayPlace, elapsedMs: number, cleanLan
   progress: GarageProgress; goals: BridgeGoalResult[];
 } {
   const state = loadGarage();
+  if (campaignStageStatus(state).bridge === 'locked') return { progress: state, goals: [] };
   const achieved = { win: place === 1, landing: cleanLanding, time: Number.isFinite(elapsedMs) &&
     elapsedMs > 0 && elapsedMs <= BRIDGE_TIME_TARGET_MS };
   const goals = BRIDGE_GOALS.map(goal => {
@@ -159,10 +162,28 @@ export function finishBridgeRace(place: FridayPlace, elapsedMs: number, cleanLan
   }), goals };
 }
 
-export function canEnterWindcatcher(progress: GarageProgress): boolean {
-  return progress.friday?.scene === FRIDAY_COMPLETE &&
-    (progress.bridgeFinished === true || Boolean(progress.bridgeGoals?.length) ||
-      loadBestTimeMs('motorcycle', 'wooden-bridge') !== null);
+export type CampaignStage = 'friday' | 'bridge' | 'windcatcher';
+type StageStatus = 'locked' | 'ready' | 'complete';
+
+export function campaignStageStatus(progress: GarageProgress): Record<CampaignStage, StageStatus> {
+  // Friday's recorded placing is written at the finish line, before the epilogue.
+  const fridayFinished = progress.friday?.place !== undefined;
+  if (!fridayFinished) return { friday: 'ready', bridge: 'locked', windcatcher: 'locked' };
+
+  // Older saves can have a route record or bridge objective without a completion flag.
+  const bridgeFinished = progress.bridgeFinished || Boolean(progress.bridgeGoals?.length) ||
+    loadBestTimeMs('motorcycle', 'wooden-bridge') !== null;
+  if (!bridgeFinished) return { friday: 'complete', bridge: 'ready', windcatcher: 'locked' };
+
+  const windcatcherFinished = progress.windcatcherFinished ||
+    loadBestTimeMs('motorcycle', 'windcatcher-bend') !== null;
+  return { friday: 'complete', bridge: 'complete', windcatcher: windcatcherFinished ? 'complete' : 'ready' };
+}
+
+export function finishWindcatcherRace(prize: number): GarageProgress {
+  const state = loadGarage();
+  if (campaignStageStatus(state).windcatcher === 'locked' || !Number.isSafeInteger(prize) || prize < 0) return state;
+  return saveGarage({ ...state, windcatcherFinished: true, coins: Math.min(1_000_000_000, state.coins + prize) });
 }
 
 export function buyVehicle(id: VehicleId): {
