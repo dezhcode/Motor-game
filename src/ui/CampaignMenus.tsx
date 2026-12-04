@@ -9,28 +9,20 @@ import { WINDCATCHER_RECOMMENDED, WINDCATCHER_TARGET_MS, WINDCATCHER_TRACK, WIND
 import { formatTimeEnglish, loadBestTimeMs } from '../storage/bestTimeStorage';
 import { canEnterWindcatcher, type GarageProgress } from '../storage/garageStorage';
 import { VEHICLES } from '../vehicles/vehicleCatalog';
-import { MenuButton, MenuIcon, menuArt, menuNumber } from './MenuControls';
+import { MenuButton, MenuIcon, menuNumber } from './MenuControls';
+import { CampaignCover, type CampaignCoverId } from './CampaignCover';
 
 interface CampaignActions {
   onBack: () => void;
   onGarage: () => void;
 }
 
-const cover = (id: string) => menuArt(`campaign-covers/${id}`);
-
-function CoverArt({ src }: { src: string }) {
-  return <div className="front-cover" aria-hidden="true">
-    <img className="front-cover-fill" src={src} alt="" draggable={false} />
-    <img className="front-cover-subject" src={src} alt="" draggable={false} />
-  </div>;
-}
-
 const stages = [
-  { title: 'مسابقهٔ آبادی', art: cover('stage-village'), description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
-  { title: BRIDGE_TITLE, art: cover('stage-bridge'), description: 'از پل چوبی رد شو، از دامنهٔ کوه بالا برو و با رها تا آبادی بعدی مسابقه بده.' },
-  { title: WINDCATCHER_TITLE, art: cover('stage-windcatcher'),
+  { title: 'مسابقهٔ آبادی', art: 'stage-village', description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
+  { title: BRIDGE_TITLE, art: 'stage-bridge', description: 'از پل چوبی رد شو، از دامنهٔ کوه بالا برو و با رها تا آبادی بعدی مسابقه بده.' },
+  { title: WINDCATCHER_TITLE, art: 'stage-windcatcher',
     description: `از قنات بگذر و با حداکثر ${menuNumber.format(WINDCATCHER_VILLAGE_ENTRY.limitKmh)} کیلومتر بر ساعت وارد آبادی شو.` },
-];
+] satisfies ReadonlyArray<{ title: string; description: string; art: CampaignCoverId }>;
 
 export function ModeMenu({ onBack, onGarage, onStory, onStart }: CampaignActions & {
   onStory: () => void;
@@ -40,15 +32,15 @@ export function ModeMenu({ onBack, onGarage, onStory, onStart }: CampaignActions
     <>
       <div className="front-gallery">
         <button type="button" className="front-picture front-featured" onClick={onStory}>
-          <CoverArt src={cover('mode-story')} />
+          <CampaignCover id="mode-story" />
           <h2><MenuIcon name="book" />داستانی</h2><p>فصل‌ها و مسابقه‌های آرش</p>
         </button>
         {([
-          ['بی‌نهایت', 'تا جایی که سوخت داری بران', cover('mode-endless'), 'infinity'],
-          ['زمانی', 'قبل از پایان زمان به خط پایان برس', cover('mode-timed'), 'clock'],
-        ] as const).map(([title, description, src, icon]) => (
+          ['بی‌نهایت', 'تا جایی که سوخت داری بران', 'mode-endless', 'infinity'],
+          ['زمانی', 'قبل از پایان زمان به خط پایان برس', 'mode-timed', 'clock'],
+        ] as const).map(([title, description, art, icon]) => (
           <article key={title} className="front-picture front-locked">
-            <CoverArt src={src} /><span className="front-ribbon">به‌زودی</span>
+            <CampaignCover id={art} /><span className="front-ribbon">به‌زودی</span>
             <h2><MenuIcon name={icon} />{title}</h2><p>{description}</p>
           </article>
         ))}
@@ -70,7 +62,7 @@ export function ChapterMenu({ progress, onBack, onGarage, onStages }: CampaignAc
     <>
       <div className="front-gallery">
         <button type="button" className="front-picture front-featured" onClick={onStages}>
-          <CoverArt src={cover('chapter-friday')} />
+          <CampaignCover id="chapter-friday" />
           <span className="front-ribbon">فصل ۱</span>
           <h2>{FRIDAY_TITLE}</h2><p>{finished ? 'مرحلهٔ اول کامل شد' : 'مسابقهٔ آبادی'}</p>
         </button>
@@ -79,7 +71,7 @@ export function ChapterMenu({ progress, onBack, onGarage, onStages }: CampaignAc
           ['راه بادگیرها', 'chapter-windcatcher'],
         ] as const).map(([title, artwork], i) => (
           <article className="front-picture front-locked" key={title}>
-            <CoverArt src={cover(artwork)} />
+            <CampaignCover id={artwork} />
             <span className="front-ribbon">فصل {menuNumber.format(i + 2)}</span>
             <span className="front-lock"><MenuIcon name="lock" /></span>
             <h2>{title}</h2><p>به‌زودی</p>
@@ -136,7 +128,7 @@ export function StageMenu({ progress, onBack, onGarage, onStory, onReplay, onBri
           })}
         </div>
         <article className="front-stage-sheet">
-          <CoverArt src={stage.art} />
+          <CampaignCover id={stage.art} />
           <h2>{stage.title}</h2><p>{stage.description}</p>
           <div className="front-stage-data">
             {locked ? <span>{lockLabel}</span> : <><span>{menuNumber.format(selectedTrack.finishX - selectedTrack.startX)} متر</span><span>موتور کویری</span>{selected === 1 && bridgeBest !== null && <span dir="ltr">{formatTimeEnglish(bridgeBest)}</span>}

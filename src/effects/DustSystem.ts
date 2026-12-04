@@ -10,28 +10,46 @@ type ParticleKind = DustKind | DebrisKind;
 
 const PPM = PHYSICS_CONFIG.world.pixelsPerMeter;
 const materials = {
-  sand:   { cloud: 0xffd9a1, grain: 0xa96434, cloudAlpha: .91, spray: 1.18, life: .73, pace: .074 },
-  dirt:   { cloud: 0xedc294, grain: 0x814722, cloudAlpha: .84, spray: .98, life: .63, pace: .085 },
+  sand:   { cloud: 0xe8b587, grain: 0xa06e44, cloudAlpha: .58, spray: 1.12, life: .84, pace: .074 },
+  dirt:   { cloud: 0xbe8d67, grain: 0x875734, cloudAlpha: .48, spray: .94, life: .72, pace: .085 },
   cobble: { cloud: 0xd3c0a3, grain: 0x9b816a, cloudAlpha: .35, spray: .52, life: .31, pace: .21 },
   wood:   { cloud: 0xcfa77a, grain: 0x8c5a35, cloudAlpha: .25, spray: .55, life: .27, pace: .19 },
 } satisfies Record<RoadSurface, { cloud: number; grain: number; cloudAlpha: number; spray: number; life: number; pace: number }>;
 
-/** Bake a soft dust stamp once. Every puff in a race shares this texture. */
+function dustNoise(x: number, y: number, period: number): number {
+  const sample = (column: number, row: number) => {
+    const value = Math.sin(column * 27.21 + row * 41.13) * 43758.5453;
+    return value - Math.floor(value);
+  };
+  const column = Math.floor(x / period), row = Math.floor(y / period);
+  const dx = x / period - column, dy = y / period - row;
+  const u = dx * dx * (3 - 2 * dx), v = dy * dy * (3 - 2 * dy);
+  const top = sample(column, row) * (1 - u) + sample(column + 1, row) * u;
+  const bottom = sample(column, row + 1) * (1 - u) + sample(column + 1, row + 1) * u;
+  return top * (1 - v) + bottom * v;
+}
+
+/** Bake an irregular veil once and reuse it for dust, wind and exhaust. */
 export function createDustPuffTexture(): Texture {
+  const size = 96;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) return Texture.WHITE;
-  for (const [x, y, radius, opacity] of [
-    [30, 34, 24, .73], [20, 40, 16, .49], [44, 35, 18, .51], [34, 22, 16, .38], [15, 29, 11, .38],
-  ]) {
-    const fade = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    fade.addColorStop(0, `rgba(255,255,255,${opacity})`);
-    fade.addColorStop(.54, `rgba(255,255,255,${opacity * .67})`);
-    fade.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = fade;
-    ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+  const pixels = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const column = (x - 48) / 46, row = (y - 47) / 42;
+      const coarse = dustNoise(x, y, 17), fine = dustNoise(x, y, 7);
+      const silhouette = Math.hypot(column + (coarse - .5) * .33, row + (fine - .5) * .21);
+      const edge = Math.max(0, 1 - silhouette ** 1.45);
+      const density = edge * edge * (.24 + coarse * .72 + fine * .25);
+      const index = (y * size + x) * 4;
+      pixels.data[index] = pixels.data[index + 1] = pixels.data[index + 2] = 255;
+      pixels.data[index + 3] = Math.round(255 * density);
+    }
   }
+  ctx.putImageData(pixels, 0, 0);
   return Texture.from(canvas);
 }
 
@@ -68,6 +86,7 @@ interface DustParticle {
   gravityScale: number;
   spinSpeed: number;
   risingOverTire: boolean;
+  turbulence: number;
 }
 
 export interface RollingDustParams {
@@ -120,7 +139,7 @@ export class DustSystem {
     graphic.visible = false;
     this.container.addChild(graphic);
     const particle = { graphic, kind, worldX: 0, worldY: 0, vx: 0, vy: 0,
-      age: 0, life: 1, baseScale: 1, baseAlpha: 1, gravityScale: 1, spinSpeed: 0, risingOverTire: false };
+      age: 0, life: 1, baseScale: 1, baseAlpha: 1, gravityScale: 1, spinSpeed: 0, risingOverTire: false, turbulence: 0 };
     this.pool.push(particle);
     return particle;
   }
@@ -145,9 +164,10 @@ export class DustSystem {
       const grit = wood || n % 3 === 1;
       const slot = this.acquireSlot(grit ? 'grit' : 'dust');
       if (!slot) continue;
-      const spread = (Math.random() - .5) * .17;
-      slot.worldX = patch.x + spread * tangentX;
-      slot.worldY = patch.y + .025 + spread * tangentY;
+      const spread = (Math.random() - .5) * (rollingSoil ? .31 : .17);
+      const clearance = .015 + Math.random() * (rollingSoil ? .065 : .018);
+      slot.worldX = patch.x + spread * tangentX - clearance * tangentY;
+      slot.worldY = patch.y + clearance * tangentX + spread * tangentY;
       // A portion of each contact burst is lifted by the turning tire.
       // It carries some of the wheel's forward motion, then peels away into the wake.
       const rising = rollingSoil && n % 3 !== 2;
@@ -156,21 +176,26 @@ export class DustSystem {
       const along = direction * ((.7 + Math.random() * 1.65) * power * profile.spray + speedSpray) * (grit ? 1.32 : 1);
       const rise = .32 + Math.random() * .8;
       const up = rise * power * (grit ? 1.65 : .87) * (skid ? .72 : 1) + (rollingSoil && grit ? .58 : 0);
-      const carried = rising ? movement * (grit ? .81 : .91) : 0;
-      const washUp = rising ? (grit ? 1.3 : .94) + Math.min(1.55, rollingSpeed * .12) : 0;
-      const tangential = (rising ? along * .19 : along) + carried;
+      const carried = rising ? movement * (grit ? .68 : .90) : movement * .11;
+      const washUp = rising ? .68 + Math.random() * .58 + Math.min(1.23, rollingSpeed * .104) : 0;
+      const tangential = (rising ? along * .14 : along) + carried;
       slot.vx = tangential * tangentX - (up + washUp) * tangentY;
       const vertical = tangential * tangentY + (up + washUp) * tangentX;
-      slot.vy = rising && grit ? Math.min(4.1, vertical) : vertical;
-      slot.life = profile.life * (.79 + Math.random() * .34);
+      // Stones are heavier than the visible haze and settle below the rider.
+      slot.vy = rising && grit ? Math.min(3.35, vertical) : vertical;
+      slot.life = rollingSoil
+        ? profile.life * (.71 + Math.random() * .52)
+        : Math.min(.68, profile.life) * (.79 + Math.random() * .30);
       slot.baseScale = grit
-        ? (rollingSoil ? .77 : .49) + Math.random() * .55
-        : (loose ? .29 + power * .16 : .17 + power * .10) + Math.random() * .12;
-      slot.baseAlpha = grit ? .93 : profile.cloudAlpha * Math.min(1, .61 + power * .37) * (rising ? .70 : 1);
-      slot.gravityScale = grit ? .89 : rising ? .39 : .035;
-      slot.spinSpeed = (Math.random() - .5) * (grit ? 10 : 1.4);
+        ? (rollingSoil ? .55 : .48) + Math.random() * .62
+        : (loose ? .16 + power * .10 : .105 + power * .069) + Math.random() * .16;
+      slot.baseAlpha = grit ? .68 + .24 * Math.random()
+        : profile.cloudAlpha * Math.min(1, .51 + power * .29) * (.56 + Math.random() * .43);
+      slot.gravityScale = grit ? 1.08 : rising ? .32 : .021;
+      slot.spinSpeed = (Math.random() - .5) * (grit ? 7 : 1.2);
+      slot.turbulence = Math.random() * Math.PI * 2;
       slot.graphic.tint = grit ? profile.grain : profile.cloud;
-      this.show(slot, grit ? Math.random() * Math.PI : -patch.slope);
+      this.show(slot, grit ? Math.random() * Math.PI : -patch.slope + (Math.random() - .5) * 1.7);
     }
   }
 
@@ -274,8 +299,8 @@ export class DustSystem {
           (loose && throttle ? .24 + spin * .23 : 0) + (poweredSpray ? .50 : 0);
         const pace = materials[rear.surface].pace;
         const count = loose ? (spin > 1.7 ? 7 : throttle && !fast ? 5 : 3) : 1;
-        this.emitSpray(rear, speedX, count + (poweredSpray ? 3 : 0), power, false, Math.max(speed, spin));
-        this.rearCooldown = poweredSpray ? .040 : spin > 1.7 ? .048 : pace * (loose && fast ? .59 : 1);
+        this.emitSpray(rear, speedX, count + (poweredSpray ? 2 : 0), power, false, Math.max(speed, spin));
+        this.rearCooldown = poweredSpray ? .050 : spin > 1.7 ? .048 : pace * (loose && fast ? .59 : 1);
       }
     }
 
@@ -306,9 +331,10 @@ export class DustSystem {
       }
       const soft = p.graphic instanceof Sprite;
       if (soft && wind) {
-        const drag = p.risingOverTire ? (p.age < .14 ? .8 : 5.0) : 1.35;
+        const drag = p.risingOverTire ? .63 + 3.7 * Math.min(1, p.age * 2.4) : 1.35;
         p.vx += (wind.x * (p.kind === 'exhaust' ? .64 : .93) - p.vx) * dt * drag;
-        p.vy += wind.lift * dt * .38;
+        const eddy = p.kind === 'dust' ? .57 * Math.sin(p.turbulence + p.age * 7.1) : 0;
+        p.vy += (wind.lift * .38 + eddy) * dt;
       }
       p.worldX += p.vx * dt;
       p.worldY += p.vy * dt;
@@ -321,9 +347,12 @@ export class DustSystem {
       const t = p.age / p.life;
       p.graphic.position.set(p.worldX * PPM, -p.worldY * PPM);
       p.graphic.rotation += p.spinSpeed * dt;
-      const scale = p.baseScale * (soft ? .81 + t * 1.22 : 1 - t * .34);
-      p.graphic.scale.set(scale, scale * (p.kind === 'wind' ? .36 : soft ? .79 : 1));
-      p.graphic.alpha = p.baseAlpha * (soft ? Math.min(1, p.age / .045) * (1 - t) ** 1.14 : Math.min(1, (1 - t) * 2.4));
+      const scale = p.baseScale * (soft ? .63 + Math.sqrt(t) * 1.42 : 1 - t * .28);
+      const spread = p.kind === 'wind' ? .36 : soft ? .79 - .21 * t : 1;
+      p.graphic.scale.set(scale, scale * spread);
+      p.graphic.alpha = p.baseAlpha * (soft
+        ? Math.min(1, p.age / .085) * (1 - t) ** 1.48
+        : Math.min(1, (1 - t) * 2.4));
     }
   }
 
