@@ -67,6 +67,7 @@ interface DustParticle {
   baseAlpha: number;
   gravityScale: number;
   spinSpeed: number;
+  risingOverTire: boolean;
 }
 
 export interface RollingDustParams {
@@ -119,7 +120,7 @@ export class DustSystem {
     graphic.visible = false;
     this.container.addChild(graphic);
     const particle = { graphic, kind, worldX: 0, worldY: 0, vx: 0, vy: 0,
-      age: 0, life: 1, baseScale: 1, baseAlpha: 1, gravityScale: 1, spinSpeed: 0 };
+      age: 0, life: 1, baseScale: 1, baseAlpha: 1, gravityScale: 1, spinSpeed: 0, risingOverTire: false };
     this.pool.push(particle);
     return particle;
   }
@@ -147,18 +148,26 @@ export class DustSystem {
       const spread = (Math.random() - .5) * .17;
       slot.worldX = patch.x + spread * tangentX;
       slot.worldY = patch.y + .025 + spread * tangentY;
+      // A portion of each contact burst is lifted by the turning tire.
+      // It carries some of the wheel's forward motion, then peels away into the wake.
+      const rising = rollingSoil && n % 3 !== 2;
+      slot.risingOverTire = rising;
       const speedSpray = rollingSoil ? Math.min(1.9, rollingSpeed * .22) : 0;
       const along = direction * ((.7 + Math.random() * 1.65) * power * profile.spray + speedSpray) * (grit ? 1.32 : 1);
       const rise = .32 + Math.random() * .8;
       const up = rise * power * (grit ? 1.65 : .87) * (skid ? .72 : 1) + (rollingSoil && grit ? .58 : 0);
-      slot.vx = along * tangentX - up * tangentY;
-      slot.vy = along * tangentY + up * tangentX;
+      const carried = rising ? movement * (grit ? .81 : .91) : 0;
+      const washUp = rising ? (grit ? 1.3 : .94) + Math.min(1.55, rollingSpeed * .12) : 0;
+      const tangential = (rising ? along * .19 : along) + carried;
+      slot.vx = tangential * tangentX - (up + washUp) * tangentY;
+      const vertical = tangential * tangentY + (up + washUp) * tangentX;
+      slot.vy = rising && grit ? Math.min(4.1, vertical) : vertical;
       slot.life = profile.life * (.79 + Math.random() * .34);
       slot.baseScale = grit
         ? (rollingSoil ? .77 : .49) + Math.random() * .55
         : (loose ? .29 + power * .16 : .17 + power * .10) + Math.random() * .12;
-      slot.baseAlpha = grit ? .93 : profile.cloudAlpha * Math.min(1, .61 + power * .37);
-      slot.gravityScale = grit ? .89 : .035;
+      slot.baseAlpha = grit ? .93 : profile.cloudAlpha * Math.min(1, .61 + power * .37) * (rising ? .70 : 1);
+      slot.gravityScale = grit ? .89 : rising ? .39 : .035;
       slot.spinSpeed = (Math.random() - .5) * (grit ? 10 : 1.4);
       slot.graphic.tint = grit ? profile.grain : profile.cloud;
       this.show(slot, grit ? Math.random() * Math.PI : -patch.slope);
@@ -171,6 +180,12 @@ export class DustSystem {
       const count = isLooseSurface(patch.surface) ? (rough ? 5 : 2) : (rough ? 2 : 1);
       this.emitSpray(patch, direction, count, power);
     }
+  }
+
+  public emitCrashDust(patch: TirePatch, speed: number): void {
+    if (!patch.surface) return;
+    this.emitSpray(patch, speed, 12, 1.95);
+    this.emitSpray(patch, -speed, 6, 1.32);
   }
 
   public emitObstacleBreak(hit: ObstacleBreak): void {
@@ -212,6 +227,7 @@ export class DustSystem {
     slot.baseAlpha = .52;
     slot.gravityScale = -.13;
     slot.spinSpeed = .3;
+    slot.risingOverTire = false;
     slot.graphic.tint = 0xb9a999;
     this.show(slot, -angle);
   }
@@ -231,6 +247,7 @@ export class DustSystem {
     slot.baseAlpha = .37 * wind.gust;
     slot.gravityScale = 0;
     slot.spinSpeed = 0;
+    slot.risingOverTire = false;
     slot.graphic.tint = 0xe7be85;
     this.show(slot, -.07 - patch.slope);
   }
@@ -289,7 +306,8 @@ export class DustSystem {
       }
       const soft = p.graphic instanceof Sprite;
       if (soft && wind) {
-        p.vx += (wind.x * (p.kind === 'exhaust' ? .64 : .93) - p.vx) * dt * 1.35;
+        const drag = p.risingOverTire ? (p.age < .14 ? .8 : 5.0) : 1.35;
+        p.vx += (wind.x * (p.kind === 'exhaust' ? .64 : .93) - p.vx) * dt * drag;
         p.vy += wind.lift * dt * .38;
       }
       p.worldX += p.vx * dt;

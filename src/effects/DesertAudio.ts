@@ -833,8 +833,8 @@ export class DesertAudio {
   public playCrashCollision(reason: CrashReason | null): void {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     this.samples?.stopRide();
-    this.samples?.play('loss', .46, 'ride', .50, 350);
-    if (this.samples?.play(reason === 'hazard_impact' ? 'metal' : reason === 'out_of_bounds' ? 'rock' : 'rollover', .74)) return;
+    this.samples?.play('loss', .34, 'ride', .53, 350);
+    this.samples?.play(reason === 'hazard_impact' ? 'metal' : reason === 'out_of_bounds' ? 'rock' : 'rollover', .45);
     try {
       const now = this.ctx.currentTime;
       const dest = this.compressor ?? this.ctx.destination;
@@ -858,7 +858,9 @@ export class DesertAudio {
       clang.type = 'sawtooth';
       clang.frequency.setValueAtTime(reason === 'hazard_impact' ? 760 : 320, now);
       clang.frequency.exponentialRampToValueAtTime(reason === 'hazard_impact' ? 280 : 95, now + 0.18);
-      clangGain.gain.setValueAtTime(reason === 'hazard_impact' ? 0.11 : 0.07, now);
+      const rattleAt = now + .065;
+      clangGain.gain.setValueAtTime(.0001, now);
+      clangGain.gain.setValueAtTime(reason === 'hazard_impact' ? .09 : .043, rattleAt);
       clangGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       clang.connect(clangGain);
       clangGain.connect(dest);
@@ -874,7 +876,8 @@ export class DesertAudio {
         lp.frequency.setValueAtTime(1600, now);
         lp.frequency.exponentialRampToValueAtTime(420, now + 0.34);
         const slideGain = this.ctx.createGain();
-        slideGain.gain.setValueAtTime(0.15, now);
+        slideGain.gain.setValueAtTime(.025, now);
+        slideGain.gain.linearRampToValueAtTime(reason === 'hazard_impact' ? .095 : .17, now + .095);
         slideGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
         slideSrc.connect(lp);
         lp.connect(slideGain);

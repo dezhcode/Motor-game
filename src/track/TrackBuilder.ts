@@ -22,10 +22,12 @@ const ESCARPMENT = { startX: 257, widthM: 55, parallax: .62, lastX: 404 };
 export class TrackRenderer {
   readonly backgroundContainer = new Container();
   readonly worldContainer = new Container();
-  readonly rideEffectLayer = new Container({ label: 'road:ride-effects' });
+  readonly rideEffectLayer = new Container({ label: 'road:ride-shadows' });
+  readonly riderLayer = new Container({ label: 'road:riders' });
+  readonly foregroundDustLayer = new Container({ label: 'road:foreground-dust' });
   private readonly sky: Sprite;
   private readonly villageHillside?: { village: Sprite; sand: Sprite };
-  private readonly layers: Array<{ sprite: Sprite; factor: number; height: number; bottom: number }> = [];
+  private readonly distantVillage?: Sprite;
   private readonly scenery = new Container();
   private readonly markers = new Graphics();
   private readonly obstacleLayer = new Container();
@@ -42,16 +44,15 @@ export class TrackRenderer {
   private readonly escarpment?: Sprite;
 
   constructor(private readonly track: TrackDefinition, private readonly art: GameArtwork) {
-    this.sky = new Sprite(art.sky);this.backgroundContainer.addChild(this.sky);
+    this.sky = new Sprite({ texture: art.desertPanorama, label: 'desert:hd-panorama' });
+    this.sky.anchor.set(.5, 1);
+    this.backgroundContainer.addChild(this.sky);
     const windcatcher = track === WINDCATCHER_TRACK;
     const storyVillage = track === FRIDAY_TRACK || Boolean(track.bridgeRavine);
-    for (const [key, defaultFactor, height, bottom] of [
-      ['mesas', .035, 1.05, .88], ['dunes', .075, 1.3, .96], ['village', .15, .43, .67],
-    ] as const) {
-      if (key === 'village' && (storyVillage || windcatcher)) continue;
-      const factor = windcatcher ? (key === 'mesas' ? .012 : .032) : defaultFactor;
-      const sprite = new Sprite(art[key]);sprite.anchor.set(.5, 1);
-      this.layers.push({sprite, factor, height, bottom});this.backgroundContainer.addChild(sprite);
+    if (!storyVillage && !windcatcher) {
+      this.distantVillage = new Sprite(art.village);
+      this.distantVillage.anchor.set(.5, 1);
+      this.backgroundContainer.addChild(this.distantVillage);
     }
     if (storyVillage) {
       const texture = art.fridayGroundedVillage;
@@ -82,7 +83,7 @@ export class TrackRenderer {
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     if (this.windcatcherScenery) this.worldContainer.addChild(this.windcatcherScenery.foreground);
-    this.worldContainer.addChild(this.obstacleLayer, this.rideEffectLayer, this.pickupLayer);
+    this.worldContainer.addChild(this.obstacleLayer, this.rideEffectLayer, this.riderLayer, this.foregroundDustLayer, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
   }
 
@@ -156,8 +157,8 @@ export class TrackRenderer {
           marker.position.set(f.startX * ppm, this.roadsideBaseY(f.startX));
           marker.addChild(sign);
           if (f.signKind === 'speed' && f.speedLimitKmh !== undefined) {
-            const number = new Text({ text: String(f.speedLimitKmh),
-              style: { fontFamily: 'sans-serif', fontWeight: 'bold', fontSize: 20, fill: INK } });
+            const number = new Text({ text: String(f.speedLimitKmh), resolution: 3,
+              style: { fontFamily: 'Ray, sans-serif', fontWeight: '900', fontSize: 23, fill: INK } });
             number.anchor.set(.5);
             number.position.set(0, -71);
             marker.addChild(number);
@@ -288,7 +289,12 @@ export class TrackRenderer {
   }
 
   updateParallax(cam: CameraTransform, time = 0): void {
-    this.sky.width = cam.viewportWidth;this.sky.height = cam.viewportHeight;
+    const skyRatio = this.sky.texture.width / this.sky.texture.height;
+    this.sky.height = Math.max(cam.viewportHeight * 1.30, cam.viewportWidth * 1.23 / skyRatio);
+    this.sky.width = this.sky.height * skyRatio;
+    const travel = Math.min(1, Math.max(0, (cam.worldX - this.track.startX) / (this.track.finishX - this.track.startX)));
+    this.sky.x = cam.viewportWidth / 2 + (this.sky.width - cam.viewportWidth) * (.45 - travel * .9);
+    this.sky.y = cam.viewportHeight;
     const halfView = cam.viewportWidth / (2 * cam.scale);
     const left = cam.worldX * 44 - halfView - 160, right = cam.worldX * 44 + halfView + 160;
     this.fridayVillage?.update(left, right, time);
@@ -312,15 +318,12 @@ export class TrackRenderer {
     for(const sprite of this.propSprites.values())sprite.visible=sprite.x>=left && sprite.x<=right;
     for(const saw of this.sawSprites)saw.graphic.visible=saw.graphic.x+100>=left && saw.graphic.x-100<=right;
     for (const sprite of this.decorations) sprite.visible = sprite.x >= left && sprite.x <= right;
-    for (const layer of this.layers) {
-      const s = layer.sprite;s.height = cam.viewportHeight * layer.height;s.width = s.height * s.texture.width / s.texture.height;
-      // Finite authored panorama: clamp its edges instead of repeating buildings.
-      const span = Math.max(0, (s.width - cam.viewportWidth) / 2);
-      const drift = (cam.worldX - this.track.startX) * 44 * cam.scale * layer.factor;
-      s.x = layer.factor === .15
-        ? passingVillageX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, s.width)
-        : cam.viewportWidth / 2 + Math.max(-span, Math.min(span, span * .3 - drift));
-      s.y = cam.viewportHeight * layer.bottom + cam.worldY * 44 * cam.scale * layer.factor * .3;
+    if (this.distantVillage) {
+      const village = this.distantVillage;
+      village.height = cam.viewportHeight * .43;
+      village.width = village.height * village.texture.width / village.texture.height;
+      village.x = passingVillageX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);
+      village.y = cam.viewportHeight * .67 + cam.worldY * 44 * cam.scale * .045;
     }
     if (this.villageHillside) {
       const { village, sand } = this.villageHillside;

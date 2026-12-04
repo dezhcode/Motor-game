@@ -1,10 +1,10 @@
 import { BRIDGE_GOALS } from '../story/bridgeGoals';
 import { useState } from 'react';
-import { FRIDAY_COMPLETE, FRIDAY_RECAP, FRIDAY_TITLE, fridayArt } from '../story/dustyFridays';
-import { BRIDGE_TITLE, bridgeArt } from '../story/bridgeDialogue';
+import { FRIDAY_COMPLETE, FRIDAY_RECAP, FRIDAY_TITLE } from '../story/dustyFridays';
+import { BRIDGE_TITLE } from '../story/bridgeDialogue';
 import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
-import { WINDCATCHER_TITLE, windcatcherArt } from '../story/windcatcherDialogue';
+import { WINDCATCHER_TITLE } from '../story/windcatcherDialogue';
 import { WINDCATCHER_RECOMMENDED, WINDCATCHER_TARGET_MS, WINDCATCHER_TRACK, WINDCATCHER_VILLAGE_ENTRY } from '../story/windcatcherTrack';
 import { formatTimeEnglish, loadBestTimeMs } from '../storage/bestTimeStorage';
 import { canEnterWindcatcher, type GarageProgress } from '../storage/garageStorage';
@@ -16,10 +16,19 @@ interface CampaignActions {
   onGarage: () => void;
 }
 
+const cover = (id: string) => menuArt(`campaign-covers/${id}`);
+
+function CoverArt({ src }: { src: string }) {
+  return <div className="front-cover" aria-hidden="true">
+    <img className="front-cover-fill" src={src} alt="" draggable={false} />
+    <img className="front-cover-subject" src={src} alt="" draggable={false} />
+  </div>;
+}
+
 const stages = [
-  { title: 'مسابقهٔ آبادی', art: fridayArt('06-start-line'), description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
-  { title: BRIDGE_TITLE, art: bridgeArt('04'), description: 'از پل چوبی رد شو، از دامنهٔ کوه بالا برو و با رها تا آبادی بعدی مسابقه بده.' },
-  { title: WINDCATCHER_TITLE, art: windcatcherArt('05'),
+  { title: 'مسابقهٔ آبادی', art: cover('stage-village'), description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
+  { title: BRIDGE_TITLE, art: cover('stage-bridge'), description: 'از پل چوبی رد شو، از دامنهٔ کوه بالا برو و با رها تا آبادی بعدی مسابقه بده.' },
+  { title: WINDCATCHER_TITLE, art: cover('stage-windcatcher'),
     description: `از قنات بگذر و با حداکثر ${menuNumber.format(WINDCATCHER_VILLAGE_ENTRY.limitKmh)} کیلومتر بر ساعت وارد آبادی شو.` },
 ];
 
@@ -31,15 +40,15 @@ export function ModeMenu({ onBack, onGarage, onStory, onStart }: CampaignActions
     <>
       <div className="front-gallery">
         <button type="button" className="front-picture front-featured" onClick={onStory}>
-          <img src={fridayArt('07-crest-and-landing')} alt="" />
+          <CoverArt src={cover('mode-story')} />
           <h2><MenuIcon name="book" />داستانی</h2><p>فصل‌ها و مسابقه‌های آرش</p>
         </button>
         {([
-          ['بی‌نهایت', 'تا جایی که سوخت داری بران', menuArt('home/desert'), 'infinity'],
-          ['زمانی', 'قبل از پایان زمان به خط پایان برس', fridayArt('06-start-line'), 'clock'],
+          ['بی‌نهایت', 'تا جایی که سوخت داری بران', cover('mode-endless'), 'infinity'],
+          ['زمانی', 'قبل از پایان زمان به خط پایان برس', cover('mode-timed'), 'clock'],
         ] as const).map(([title, description, src, icon]) => (
           <article key={title} className="front-picture front-locked">
-            <img src={src} alt="" /><span className="front-ribbon">به‌زودی</span>
+            <CoverArt src={src} /><span className="front-ribbon">به‌زودی</span>
             <h2><MenuIcon name={icon} />{title}</h2><p>{description}</p>
           </article>
         ))}
@@ -61,17 +70,16 @@ export function ChapterMenu({ progress, onBack, onGarage, onStages }: CampaignAc
     <>
       <div className="front-gallery">
         <button type="button" className="front-picture front-featured" onClick={onStages}>
-          <img src={fridayArt('06-start-line')} alt="" />
+          <CoverArt src={cover('chapter-friday')} />
           <span className="front-ribbon">فصل ۱</span>
           <h2>{FRIDAY_TITLE}</h2><p>{finished ? 'مرحلهٔ اول کامل شد' : 'مسابقهٔ آبادی'}</p>
         </button>
         {([
-          ['گذرگاه کاروان', 'v3/caravanserai-flat'],
-          ['راه بادگیرها', 'v3/windcatchers-flat'],
+          ['گذرگاه کاروان', 'chapter-caravan'],
+          ['راه بادگیرها', 'chapter-windcatcher'],
         ] as const).map(([title, artwork], i) => (
           <article className="front-picture front-locked" key={title}>
-            <img src={menuArt('home/desert')} alt="" />
-            <img className="front-building" src={menuArt(artwork)} alt="" />
+            <CoverArt src={cover(artwork)} />
             <span className="front-ribbon">فصل {menuNumber.format(i + 2)}</span>
             <span className="front-lock"><MenuIcon name="lock" /></span>
             <h2>{title}</h2><p>به‌زودی</p>
@@ -128,7 +136,7 @@ export function StageMenu({ progress, onBack, onGarage, onStory, onReplay, onBri
           })}
         </div>
         <article className="front-stage-sheet">
-          <img src={stage.art} alt="" />
+          <CoverArt src={stage.art} />
           <h2>{stage.title}</h2><p>{stage.description}</p>
           <div className="front-stage-data">
             {locked ? <span>{lockLabel}</span> : <><span>{menuNumber.format(selectedTrack.finishX - selectedTrack.startX)} متر</span><span>موتور کویری</span>{selected === 1 && bridgeBest !== null && <span dir="ltr">{formatTimeEnglish(bridgeBest)}</span>}

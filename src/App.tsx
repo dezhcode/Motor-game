@@ -440,6 +440,7 @@ export const App: React.FC = () => {
       {hud.phase === 'tutorial_failed' && hud.tutorialState && !settingsOpen && (
         <TutorialFailedOverlay
           tutorialState={hud.tutorialState}
+          crashed={Boolean(hud.crashReason)}
           onRetryStep={() => engineRef.current?.retryTutorialStep()}
           onSkip={handleSkipTutorial}
         />

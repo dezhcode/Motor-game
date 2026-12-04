@@ -283,8 +283,9 @@ function finishArch(texture: Texture): Container {
   arch.width = 246;
   arch.height = arch.width * texture.height / texture.width;
   const label = new Text({
-    text: 'پایان',
-    style: { fontFamily: 'Ray, sans-serif', fontSize: 23, fontWeight: '800', fill: 0xffeac5 },
+    text: 'پایان', resolution: 3,
+    style: { fontFamily: 'Ray, sans-serif', fontSize: 25, fontWeight: '900', fill: 0xfff1d3,
+      stroke: { color: 0x3d2417, width: 3, join: 'round' } },
   });
   label.anchor.set(.5);
   label.y = -arch.height * (.982 - .226);

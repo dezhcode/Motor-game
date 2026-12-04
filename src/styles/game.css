@@ -412,6 +412,85 @@ body,
     0 24px 48px rgba(0, 0, 0, 0.55);
 }
 
+.crash-backdrop {
+  background: radial-gradient(ellipse at 48% 46%, #2a201c22, #1c1715bd 83%);
+  backdrop-filter: none;
+  animation: crash-scene-in .38s ease both;
+}
+
+.crash-impact-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 14vmin #c46d2b9e;
+  animation: crash-edge-fade .58s ease-out both;
+}
+
+.crash-card {
+  position: relative;
+  isolation: isolate;
+  animation: crash-card-in .34s .18s cubic-bezier(.22,.76,.25,1) both;
+}
+
+.crash-card::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 50% 0%, #b7663747 0%, transparent 70%);
+}
+
+.crash-emblem {
+  position: relative;
+  width: fit-content;
+  margin-inline: auto;
+  isolation: isolate;
+}
+
+.crash-emblem::before {
+  content: '';
+  position: absolute;
+  inset: 12% 11%;
+  z-index: -1;
+  border: 2px solid #ffc67b;
+  border-radius: 50%;
+  animation: crash-impact-ring .58s .22s ease-out both;
+}
+
+.crash-card .game-title {
+  color: #ffe2a9;
+  font-size: clamp(29px, 5.2vw, 47px);
+  line-height: 1.12;
+}
+
+@keyframes crash-scene-in {
+  from { background-color: transparent; }
+  to { background-color: #10191c3d; }
+}
+
+@keyframes crash-edge-fade {
+  from { opacity: .85; }
+  to { opacity: 0; }
+}
+
+@keyframes crash-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(.93) rotate(-1.5deg); }
+  75% { opacity: 1; transform: translateY(-2px) scale(1.012); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes crash-impact-ring {
+  from { opacity: .8; transform: scale(.86); }
+  to { opacity: 0; transform: scale(1.65); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crash-backdrop, .crash-card { animation: none; }
+  .crash-impact-edge, .crash-emblem::before { display: none; }
+}
+
 .dialog-rivets span {
   position: absolute;
   width: 9px;

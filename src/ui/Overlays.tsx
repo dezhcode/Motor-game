@@ -109,16 +109,19 @@ export const CrashOverlay: React.FC<{
 }> = ({ reason, progressRatio, onRetry, onExitToMenu, exitLabel = 'گاراژ و فروشگاه' }) => {
   const pct = Math.round(progressRatio * 100);
   return (
-    <div className="overlay-backdrop" role="dialog" aria-label="شکست">
-      <div className="overlay-card game-dialog-frame">
+    <div className="overlay-backdrop crash-backdrop" role="dialog" aria-modal="true" aria-labelledby="crash-title">
+      <span className="crash-impact-edge" aria-hidden="true" />
+      <div className="overlay-card game-dialog-frame crash-card" dir="rtl">
         <div className="dialog-rivets" aria-hidden="true">
           <span />
           <span />
           <span />
           <span />
         </div>
-        <OverlayBadgeArt kind="crash" />
-        <h2 className="game-title">زمین خوردی!</h2>
+        <div className="crash-emblem" aria-hidden="true">
+          <OverlayBadgeArt kind="crash" />
+        </div>
+        <h2 id="crash-title" className="game-title">زمین خوردی!</h2>
         <p className="game-subtitle">{getCrashLabel(reason)}</p>
 
         <div className="stats-row">
@@ -155,20 +158,22 @@ export const CrashOverlay: React.FC<{
 
 export const TutorialFailedOverlay: React.FC<{
   tutorialState: TutorialSnapshot;
+  crashed?: boolean;
   onRetryStep: () => void;
   onSkip: () => void;
-}> = ({ tutorialState, onRetryStep, onSkip }) => {
+}> = ({ tutorialState, crashed, onRetryStep, onSkip }) => {
   return (
     <div
-      className="overlay-backdrop race-pause-overlay"
+      className={`overlay-backdrop race-pause-overlay${crashed ? " crash-backdrop" : ""}`}
       role="dialog"
       aria-labelledby="tutorial-failed-title"
       aria-modal="true"
       dir="rtl"
     >
-      <div className="race-pause-card">
+      {crashed && <span className="crash-impact-edge" aria-hidden="true" />}
+      <div className={`race-pause-card${crashed ? " crash-card" : ""}`}>
         <span className="race-dialog-tag">بخش {menuNumber.format(tutorialState.stepIndex + 1)} از {menuNumber.format(tutorialState.totalSteps)}</span>
-        <h2 id="tutorial-failed-title">دوباره امتحان کن</h2>
+        <h2 id="tutorial-failed-title">{crashed ? "زمین خوردی!" : "دوباره امتحان کن"}</h2>
         <p className="race-dialog-copy">
           {tutorialState.failReasonFa ?? "همین بخش را یک بار دیگر انجام بده."}
         </p>

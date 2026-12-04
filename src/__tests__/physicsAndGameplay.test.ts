@@ -672,7 +672,7 @@ describe('Stage 1 - Rider Kinematics, Contact Shadow & Camera Sightlines', () =>
       .toEqual(['particle:grit', 'particle:grit']);
   });
 
-  it('throws gravel and dust from both grounded tires while giving the slipping rear a denser spray', () => {
+  it('lifts grit over both grounded tires while giving the slipping rear a denser spray', () => {
     const dust = new DustSystem(108, false);
     const rear = { x: 10, y: 0, slope: 0, clearance: 0, surface: 'sand' } as const;
     const front = { ...rear, x: 12, surface: 'dirt' } as const;
@@ -685,7 +685,7 @@ describe('Stage 1 - Rider Kinematics, Contact Shadow & Camera Sightlines', () =>
       const grit = particlesAt(patch.x).find(child => child.label === 'particle:grit')!;
       const takeoff = { x: grit.x, y: grit.y };
       dust.update(1 / 60);
-      expect(grit.x).toBeLessThan(takeoff.x);
+      expect(grit.x).toBeGreaterThan(takeoff.x);
       expect(grit.y).toBeLessThan(takeoff.y);
     }
     dust.reset();

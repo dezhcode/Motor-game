@@ -144,8 +144,7 @@ function paintBand(
   end = Infinity,
 ) {
   const pattern = ctx.createPattern(tile.canvas, 'repeat-x')!;
-  const phase = Number.isFinite(start) ? start : 0;
-  pattern.setTransform(new DOMMatrix([1 / tile.resolution, 0, 0, 1 / tile.resolution, phase, 0]));
+  pattern.setTransform(new DOMMatrix([1 / tile.resolution, 0, 0, 1 / tile.resolution, 0, 0]));
   ctx.fillStyle = pattern;
   // Each segment is an affine shear sharing its boundaries with its neighbors.
   // Pattern coordinates remain in world X, so texture phase stays continuous.
@@ -280,25 +279,26 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     let materialLayer: HTMLCanvasElement | undefined;
     const paintMaterial = (tile: Tile, ranges: NonNullable<TrackDefinition['softSandRanges']>, fadeMeters: number) => {
       for (const [start, end] of ranges) {
-        const startX = start * ppm;
-        const endX = end * ppm;
+        const middleStart = start * ppm, middleEnd = end * ppm;
+        const fade = Math.min(fadeMeters * ppm, (middleEnd - middleStart) * .42);
+        const startX = middleStart - fade / 2, endX = middleEnd + fade / 2;
         if (startX >= right + 1 || endX <= left - 1) continue;
-        if (fadeMeters === 0) {
-          paintBand(surfaceCtx, path, tile, -ROAD_FAR_EDGE, startX, endX);
-          continue;
-        }
         materialLayer ??= makeCanvas(surfaceCanvas.width, surfaceCanvas.height);
         const ctx = materialLayer.getContext('2d')!;
         ctx.resetTransform();
         ctx.clearRect(0, 0, materialLayer.width, materialLayer.height);
         ctx.setTransform(surfaceCtx.getTransform());
         paintBand(ctx, path, tile, -ROAD_FAR_EDGE, startX, endX);
-        const fade = Math.min(.5, fadeMeters * ppm / (endX - startX));
         const blend = ctx.createLinearGradient(startX, 0, endX, 0);
-        blend.addColorStop(0, 'transparent');
-        blend.addColorStop(fade, 'black');
-        blend.addColorStop(1 - fade, 'black');
-        blend.addColorStop(1, 'transparent');
+        const drop = fade / (endX - startX);
+        const entersFromOutside = start <= track.minX;
+        const exitsOutside = end >= track.maxX;
+        for (const [position, alpha] of [[0, 0], [.22, .12], [.5, .5], [.78, .88], [1, 1]]) {
+          blend.addColorStop(position * drop, `rgba(0,0,0,${entersFromOutside ? 1 : alpha})`);
+        }
+        for (const [position, alpha] of [[0, 1], [.22, .88], [.5, .5], [.78, .12], [1, 0]]) {
+          blend.addColorStop(1 - drop + position * drop, `rgba(0,0,0,${exitsOutside ? 1 : alpha})`);
+        }
         ctx.globalCompositeOperation = 'destination-in';
         ctx.fillStyle = blend;
         ctx.fillRect(left - 1, surfaceTop, width, surfaceBottom - surfaceTop);
@@ -309,8 +309,8 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
         surfaceCtx.restore();
       }
     };
-    if (sand) paintMaterial(sand, track.softSandRanges ?? [], villageRoad ? 3.4 : 0);
-    if (cobble) paintMaterial(cobble, track.cobbleRanges ?? [], 6);
+    if (sand) paintMaterial(sand, track.softSandRanges ?? [], villageRoad ? 6 : 5);
+    if (cobble) paintMaterial(cobble, track.cobbleRanges ?? [], 8);
     if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
       surfaceCtx.clearRect(openSpan.left, surfaceTop, openSpan.right - openSpan.left, surfaceBottom - surfaceTop);
     }

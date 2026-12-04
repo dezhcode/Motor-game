@@ -23,7 +23,7 @@ import {
   type TutorialProgress,
 } from '../storage/settingsStorage';
 import { ContactShadowSprite } from '../track/contactShadow';
-import { DESERT_TRACK, type TrackDefinition } from '../track/desertTrackData';
+import { DESERT_TRACK, roadSurfaceAt, sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
 import { LOW_FUEL_THRESHOLD, RideCollectibles } from '../track/RideCollectibles';
 import { canEnterWindcatcher, creditRideCoins, finishBridgeRace, finishFirstFridayRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
@@ -118,6 +118,7 @@ export class GameEngine {
   private windcatcherPrize = 0;
   private windcatcherSpeech?: { cue: WindcatcherRideLine; start: number };
   private landingHint?: { text: string; until: number };
+  private crashAftermath: { pose: PhysicsSnapshot; remaining: number } | null = null;
   private storyRunoff: { pose: PhysicsSnapshot; seconds: number } | null = null;
   private renderedVehicle: VehicleId = loadGarage().selected;
   private renderedConfig = vehiclePhysics(this.renderedVehicle,garageLevels(loadGarage(),this.renderedVehicle));
@@ -224,7 +225,11 @@ export class GameEngine {
       backgroundColor: 0xbde0f5,
     });
 
-    const artwork = await loadGameArtwork(onArtworkProgress);
+    const [artwork] = await Promise.all([
+      loadGameArtwork(onArtworkProgress),
+      Promise.all([document.fonts.load('900 24px Ray', 'رها پایان'),
+        document.fonts.load('800 16px Ray', 'رها پایان')]).catch(() => {}),
+    ]);
 
     if (this.destroyed) {
       app.destroy(true);
@@ -270,6 +275,8 @@ export class GameEngine {
     this.cameraWorldLayer.removeChildren();
     this.app.stage.removeChildren();
     this.trackRenderer?.rideEffectLayer.removeChildren();
+    this.trackRenderer?.riderLayer.removeChildren();
+    this.trackRenderer?.foregroundDustLayer.removeChildren();
     this.trackRenderer?.dispose();
     this.trackRenderer?.backgroundContainer.destroy({ children: true });
     this.trackRenderer?.worldContainer.destroy({ children: true });
@@ -277,10 +284,10 @@ export class GameEngine {
     this.trackRenderer = new TrackRenderer(track, this.artwork);
     this.collectibles = new RideCollectibles(track);
     this.trackRenderer.setPickups(this.collectibles.pickups);
-    this.trackRenderer.rideEffectLayer.addChild(
-      this.rivalShadow.graphic, this.contactShadow.graphic, this.rivalDust.container, this.dust.container
-    );
-    this.cameraWorldLayer.addChild(this.trackRenderer.worldContainer, this.bikeRig.root);
+    this.trackRenderer.rideEffectLayer.addChild(this.rivalShadow.graphic, this.contactShadow.graphic);
+    this.trackRenderer.riderLayer.addChild(this.bikeRig.root);
+    this.trackRenderer.foregroundDustLayer.addChild(this.rivalDust.container, this.dust.container);
+    this.cameraWorldLayer.addChild(this.trackRenderer.worldContainer);
     this.pickupEffects.clear();
     this.app.stage.addChild(this.trackRenderer.backgroundContainer, this.cameraWorldLayer);
   }
@@ -336,7 +343,7 @@ export class GameEngine {
         this.bikeRig.root.removeFromParent();
         this.bikeRig.root.destroy({ children: true });
         this.bikeRig = new BikeRig(this.artwork, id);
-        this.cameraWorldLayer.addChild(this.bikeRig.root);
+        this.trackRenderer?.riderLayer.addChild(this.bikeRig.root);
       }
     }
     const levels=this.mode === "tutorial" ? undefined : garageLevels(loadGarage(),id);
@@ -547,18 +554,19 @@ export class GameEngine {
     this.windcatcherSpeech = undefined;
     this.landingHint = undefined;
     this.storyRunoff = null;
+    this.crashAftermath = null;
     this.configureRunVehicle();
-    if ((this.mode === 'story' || this.mode === 'bridge' || this.mode === 'windcatcher') && this.artwork && this.bikeRig) {
+    if ((this.mode === 'story' || this.mode === 'bridge' || this.mode === 'windcatcher') && this.artwork && this.bikeRig && this.trackRenderer) {
       const rig = new BikeRig(this.artwork, 'sport', 'raha');
       const name = new Text({
-        text: 'رها',
-        style: { fontFamily: 'Ray, sans-serif', fontSize: 10, fontWeight: '700', fill: 0xffffff,
-          stroke: { color: 0x20233a, width: 3, join: 'round' } },
+        text: 'رها', resolution: 3,
+        style: { fontFamily: 'Ray, sans-serif', fontSize: 15, fontWeight: '800', fill: 0xfff4de,
+          stroke: { color: 0x242239, width: 4, join: 'round' } },
       });
       name.anchor.set(.5, 1);
       rig.root.alpha = .88;
       rig.root.addChild(name);
-      this.cameraWorldLayer.addChildAt(rig.root, this.cameraWorldLayer.getChildIndex(this.bikeRig.root));
+      this.trackRenderer.riderLayer.addChildAt(rig.root, 0);
       this.storyRival = { rider: new FridayRival(this.activeTrack), rig, name };
       this.rivalShadow.graphic.visible = true;
     }
@@ -607,6 +615,17 @@ export class GameEngine {
     const clampedDt = Math.min(rawDt, PHYSICS_CONFIG.world.maxFrameDt);
     if (this.phase === 'finishing' && this.storyRunoff) {
       this.advanceStoryRunoff(clampedDt, this.storyRunoff);
+      return;
+    }
+    if (this.crashAftermath) {
+      const { pose } = this.crashAftermath;
+      this.animSec += clampedDt;
+      this.dust.update(clampedDt, this.windAt(pose.chassis.x), this.activeTrack);
+      this.renderSnapshot(pose, this.input.getState(), clampedDt);
+      this.app?.renderer.render(this.app.stage);
+      this.needsStaticRedraw = false;
+      this.crashAftermath.remaining -= rawDt;
+      if (this.crashAftermath.remaining <= 0) this.crashAftermath = null;
       return;
     }
     // One owned render loop. Menus/paused runs need no physics, audio automation or GPU redraw.
@@ -760,11 +779,11 @@ export class GameEngine {
           this.input.setLocked(true);
           this.input.clearAll();
           this.audio.updateEngine(false, false, 0, false, clampedDt);
-          if (snap.crashedReason) {
-            this.audio.playCrashCollision(snap.crashedReason);
-            this.haptics.onCrash();
-          }
           this.haptics.stopAll();
+          if (snap.crashedReason) {
+            this.crashReason = snap.crashedReason;
+            this.playCrashFeedback(snap, rear, front);
+          }
           this.pushHud(true);
         } else if (tutState.status === 'completed') {
           this.phase = 'tutorial_completed';
@@ -787,9 +806,8 @@ export class GameEngine {
         this.input.clearAll();
         this.audio.updateEngine(false, false, 0, false, clampedDt);
         this.audio.stopRaceAmbience();
-        this.audio.playCrashCollision(snap.crashedReason);
         this.haptics.stopAll();
-        this.haptics.onCrash();
+        this.playCrashFeedback(snap, rear, front);
         this.pushHud(true);
       } else if (snap.finished) {
         this.progressRatio = 1;
@@ -872,6 +890,25 @@ export class GameEngine {
     const { cue, start } = this.windcatcherSpeech;
     const time = this.animSec - start;
     return WINDCATCHER_RIDE_LINES[cue].dialogue.find(line => time >= line.start && time <= line.end);
+  }
+
+  private playCrashFeedback(pose: PhysicsSnapshot, rear: TirePatch, front: TirePatch): void {
+    this.audio.playCrashCollision(pose.crashedReason);
+    this.haptics.onCrash();
+    const contact = rear.surface ? rear : front;
+    if (contact.surface) {
+      this.dust.emitCrashDust(contact, pose.chassisVelX);
+    } else if (pose.crashedReason !== 'out_of_bounds') {
+      const { x, y } = pose.chassis;
+      const ground = sampleTrackHeight(this.activeTrack, x);
+      if (Math.abs(y - ground) < 1.1) {
+        this.dust.emitCrashDust({ x, y: ground, clearance: y - ground, slope: contact.slope,
+          surface: roadSurfaceAt(this.activeTrack, x) }, pose.chassisVelX);
+      }
+    }
+    if (!this.reducedMotion) this.camera.triggerLandingFeedback(10);
+    this.crashAftermath = { pose, remaining: .85 };
+    this.pickupEffects.setVisible(false);
   }
 
   private windAt(x: number): RideWind {

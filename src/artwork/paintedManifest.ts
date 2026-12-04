@@ -33,9 +33,7 @@ export const PAINTED_ART = {
   sageBush: "painted/sageBush.webp",
   warningSign: "painted/warningSign.webp",
 
-  "sky": "painted/sky.webp",
-  "mesas": "painted/mesas.webp",
-  "dunes": "painted/dunes.webp",
+  desertPanorama: "campaign-covers/desert-panorama.webp",
   "village": "painted/village.webp",
   "plants": "painted/plants.webp",
   "rock": "painted/rock.webp",
