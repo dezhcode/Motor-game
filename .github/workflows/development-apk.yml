@@ -47,7 +47,9 @@ jobs:
         run: |
           npm run build:apk
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
-          for art in home/arash-17-jump.webp loading/arash-raha-race.webp \
+          for art in home/arash-17-jump.webp home/control-preview.webp loading/arash-raha-race.webp \
+            loading/kavirsavar-wordmark.webp ui-bitmaps/icon-star.webp ui-bitmaps/icon-star-empty.webp \
+            story/windcatcher/01.webp story/windcatcher/02.webp story/windcatcher/06.webp \
             friday-route/grounded-village.webp painted/mesas.webp painted/dunes.webp \
             routes/landmarks.webp routes/landscapes.webp routes/caravan-sun.svg \
             rider-v6/arash-bike-17-body.webp rider-v6/arash-head.webp rider-v6/wheel.png; do
@@ -123,7 +125,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.8.0-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.9.0-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -164,6 +166,7 @@ jobs:
           from pathlib import Path
           info = Path('apk/ANDROID-INFO.txt').read_text()
           assert "package: name='com.aistudio.kavirsavar.qmxzpk.preview'" in info, 'Test package must install separately from the previous game'
+          assert "versionCode='14'" in info and "versionName='1.9.0'" in info, 'Unexpected preview version'
           assert "launchable-activity: name='com.aistudio.kavirsavar.qmxzpk.MainActivity'" in info, 'Native launcher must resolve to the existing activity namespace'
           print('Verified isolated test package and launchable native activity')
           PY
@@ -183,12 +186,12 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          در مسابقهٔ آبادی، کنار تابلو با سرعت ۲۷ یا کمتر مسیر پایین را بگیر و سکهٔ دوبرابر جمع کن. برای پرش از بالا سریع‌تر برو.
-          پیش از پل چوبی، با سرعت ۲۴ یا کمتر از کنار نشان فیروزه‌ای بگذر. اولین کشف خورشید فیروزه‌ای ۴۰ سکه دارد.
-          در قنات با پرش از سه سکهٔ هوایی رد شو یا برای هفت سکه از کف گذرگاه برو.
-          ریزش خاک پل، گردبادهای دور، پنجره‌های روشن و تشویق تماشاگرها به مسیر اضافه شدند.
-          The preview retains fixed-size gauges and the stable mountain horizon.
-          The offline build includes music and Persian voice clips.
+          کویرسوار ۱.۹.۰، نسخهٔ آزمایشی اندروید
+
+          منوها، نقشهٔ سفر، گاراژ و داستان‌ها با طراحی تازه در دسترس‌اند.
+          در تنظیمات می‌تونی جای دکمه‌ها رو پیش از مسابقه ببینی. بعد از هر دور هم ستاره‌ها، زمان و پاداش‌ها رو ببین.
+          مقدمهٔ «پیچ بادگیرها» با شمارش معکوس آرش در قاب دوم تموم می‌شه و گفت‌وگوها در مسیر ادامه دارن.
+          بازی، موسیقی و صداهای فارسی داخل فایل نصب هستن و آفلاین اجرا می‌شن.
 
           Source branch: codex/development
           Source commit: ${GITHUB_SHA}
@@ -196,8 +199,8 @@ jobs:
           Offline game: rebuilt dist/ verified byte-for-byte inside the APK.
           Debug-signed for Android phone testing.
 
-          Updates کویرسوار پیش‌نمایش 1.7.2 in place. The Studio app and older Test app have their own saves.
+          Uses the same preview package ID as کویرسوار پیش‌نمایش 1.8.0. The Studio app and older Test app have their own saves.
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.8.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.9.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
