@@ -79,7 +79,7 @@ export class RoadsideMotion {
     }
   }
 
-  update(cam: CameraTransform, time: number, quality: GraphicsQuality, reduced: boolean) {
+  update(cam: CameraTransform, time: number, quality: GraphicsQuality, reduced: boolean, riderX = cam.worldX, lower = false) {
     const details = quality !== 'low' && !reduced;
     this.near.visible = details;
     this.birds.visible = false;
@@ -116,10 +116,10 @@ export class RoadsideMotion {
     // A single flock lifts as the rider approaches the story jump. Use local
     // simulation time, not a fixed race second, so slow riders see it too.
     const zone = this.track.jumpZones?.[0];
-    if (!zone || (!this.track.bridgeRavine && !this.track.cobbleRanges)) return;
+    if (!zone || (!this.track.bypass && !this.track.cobbleRanges) || (lower && !this.track.bridgeRavine)) return;
     const dx = worldX - zone.takeoffX;
     if (dx < -11 || dx > 40) { this.liftTime = undefined; return; }
-    if (dx < -7) return;
+    if (riderX < zone.takeoffX - 11) return;
     this.liftTime ??= time;
     if (time - this.liftTime > 4) return;
     this.birds.visible = true;

@@ -1,3 +1,4 @@
+import { litWindows } from './WindowLight';
 import { Container, Graphics, MeshPlane, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { routeTexture } from '../artwork/routeArt';
@@ -128,9 +129,9 @@ class CheeringCrowd {
     }
   }
 
-  animate(time: number): void {
-    const clap = .5 + .5 * Math.sin(time * 12);
-    const cheer = Math.sin(time * 6.2);
+  animate(time: number, intensity: number): void {
+    const clap = (.5 + .5 * Math.sin(time * 12)) * intensity;
+    const cheer = Math.sin(time * 6.2) * intensity;
     for (let i = 0; i < this.clap.length; i++) {
       this.positions[i * 2] = this.rest[i * 2] + this.clap[i] * clap;
       this.positions[i * 2 + 1] = this.rest[i * 2 + 1] + this.wave[i] * cheer;
@@ -183,13 +184,13 @@ export class FridayVillage {
   readonly roadsideForeground = new Container();
   private readonly crowdLocations: number[] = [];
   private readonly openRoad: readonly [exitX: number, entryX: number];
-  private readonly props: { view: Container; x: number; reach: number; animate?: (time: number) => void }[] = [];
+  private readonly props: { view: Container; x: number; reach: number; animate?: (time: number, cheers: number, riderX: number) => void }[] = [];
 
   constructor(art: GameArtwork, track: TrackDefinition, roadsideY: (x: number) => number, layout = fridayLayout(track)) {
     this.root.label = 'friday:village';
     this.roadsideForeground.label = 'friday:road-surface-decor';
     const roadY = (x: number) => -sampleTrackHeight(track, x) * ppm;
-    const add = (parent: Container, view: Container, x: number, y: number, reach: number, animate?: (time: number) => void) => {
+    const add = (parent: Container, view: Container, x: number, y: number, reach: number, animate?: (time: number, cheers: number, riderX: number) => void) => {
       view.position.set(x * ppm, y);
       parent.addChild(view);
       this.props.push({ view, x: x * ppm, reach, animate });
@@ -211,7 +212,10 @@ export class FridayVillage {
       const group = new Container({ label: `friday:${key}` });
       group.addChild(masonryFooting(span, wallBase), view);
       if (key === 'garage') group.addChild(workshopSign(width, view.height));
-      add(this.root, group, x, wallBase, width / 2);
+      const lamps = track.cobbleRanges && x > 830 && (key === 'villageWindcatchers' || key === 'villageCaravanserai')
+        ? litWindows(key, view, x) : undefined;
+      if (lamps) group.addChild(lamps.root);
+      add(this.root, group, x, wallBase, width / 2, lamps && ((_, __, riderX) => lamps.update(riderX)));
     };
     for (const [key, x, width] of layout.buildings) building(key, x, width);
     this.openRoad = layout.openRoad;
@@ -236,7 +240,7 @@ export class FridayVillage {
       this.crowdLocations.push(x);
       const ground = groundDelta(roadsideY, x);
       const crowd = new CheeringCrowd(art.fridayCrowd, height, phase % 2 > 0, ground);
-      add(this.root, crowd.view, x, roadsideY(x), height * 1.1, time => crowd.animate(time + phase));
+      add(this.root, crowd.view, x, roadsideY(x), height * 1.1, (time, cheers) => crowd.animate(time + phase, cheers));
       const width = height * 2.17;
       add(this.root, spectatorFence(art.fridayFence, width, height * .56, 'far', ground), x, roadsideY(x) + 4, width / 2);
     }
@@ -265,10 +269,10 @@ export class FridayVillage {
     return envelope * envelope * (3 - 2 * envelope);
   }
 
-  update(left: number, right: number, time: number): void {
+  update(left: number, right: number, time: number, riderX: number, cheers: number): void {
     for (const { view, x, reach, animate } of this.props) {
       view.visible = x + reach >= left && x - reach <= right;
-      if (view.visible) animate?.(time);
+      if (view.visible) animate?.(time, cheers, riderX);
     }
   }
 }

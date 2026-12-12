@@ -1,3 +1,4 @@
+import { paintArcade } from './CaravanVault';
 import { CanvasSource, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
@@ -22,6 +23,7 @@ type Chunk = {
   left: number;
   right: number;
   container?: Container;
+  lower?: Container;
 };
 
 function makeCanvas(width: number, height: number): HTMLCanvasElement {
@@ -206,6 +208,7 @@ function paintRoadLight(ctx: CanvasRenderingContext2D, path: Point[], left: numb
     ctx.stroke();
   };
   for (const x of track.checkpointPoleXs ?? []) shadow(x, 6);
+  if (track.bypass) shadow(track.bypass.gateX, 8);
   for (const f of track.roadFeatures ?? []) if (f.kind === 'sign') shadow(f.startX, 4);
   for (const zone of track.jumpZones ?? []) {
     const [near, far] = landingFlags(zone);
@@ -296,9 +299,10 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     chunks.push({ left: x, right: Math.min(x + CHUNK_WIDTH, max) });
   }
 
-  const heightAt = (x: number) => -sampleTrackHeight(track, x / ppm) * ppm;
-
-  function bake({ left, right }: Chunk): Container {
+  function bake({ left, right }: Chunk, course = track): Container {
+    const profile = terrainProfile(course);
+    const heightAt = (x: number) => -sampleTrackHeight(course, x / ppm) * ppm;
+    const lower = course !== track;
     const path = [{ x: left - 2, y: heightAt(left - 2) }];
     for (let i = lowerBoundX(profile, (left - 2) / ppm); i < profile.length; i++) {
       const x = profile[i].x * ppm;
@@ -325,10 +329,14 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     soilCtx.fill();
     soilCtx.clip();
     paintBand(soilCtx, path, earth, SOIL_TOP);
-    if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
+    if (!lower && openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
       soilCtx.clearRect(openSpan.left, soilTop, openSpan.right - openSpan.left, bottom - soilTop);
     }
 
+    if (course.bypass && !openSpan && course.jumpZones?.length) {
+      const lip = course.jumpZones[0].takeoffX;
+      paintArcade(soilCtx, (lip + 2) * ppm, -sampleTrackHeight(course.bypass.track, lip) * ppm);
+    }
     const surfaceTop = Math.floor(minY - ROAD_FAR_EDGE - 2);
     const surfaceBottom = Math.ceil(maxY + ROAD_NEAR_EDGE + 2);
     const surfaceCanvas = makeCanvas(width * SURFACE_RESOLUTION, (surfaceBottom - surfaceTop) * SURFACE_RESOLUTION);
@@ -369,10 +377,23 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
         surfaceCtx.restore();
       }
     };
-    if (sand) paintMaterial(sand, track.softSandRanges ?? [], villageRoad ? 6 : 5);
+    if (sand) paintMaterial(sand, course.softSandRanges ?? [], villageRoad ? 6 : 5);
     if (cobble) paintMaterial(cobble, track.cobbleRanges ?? [], 8);
-    paintRoadLight(surfaceCtx, path, left, right, track, heightAt);
-    if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
+    paintRoadLight(surfaceCtx, path, left, right, course, heightAt);
+    if (lower) {
+      const fork = track.bypass!;
+      const start = fork.splitX * ppm, end = fork.joinX * ppm;
+      const shade = surfaceCtx.createLinearGradient(start, 0, end, 0);
+      shade.addColorStop(0, '#401a2900');
+      shade.addColorStop(.32, '#401a293a');
+      shade.addColorStop(.55, '#46253555');
+      shade.addColorStop(.73, '#50203330');
+      shade.addColorStop(1, '#401a2900');
+      surfaceCtx.globalCompositeOperation = 'source-atop';
+      surfaceCtx.fillStyle = shade;
+      surfaceCtx.fillRect(left - 1, surfaceTop, width, surfaceBottom - surfaceTop);
+    }
+    if (!lower && openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
       surfaceCtx.clearRect(openSpan.left, surfaceTop, openSpan.right - openSpan.left, surfaceBottom - surfaceTop);
     }
 
@@ -391,23 +412,42 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
       makeBandSprite(soilCanvas, left, soilTop, 1, 'terrain:earth'),
       makeBandSprite(surfaceCanvas, left, surfaceTop, SURFACE_RESOLUTION, 'terrain:surface'),
     );
-    root.addChild(container);
     return container;
   }
 
   function release(chunk: Chunk) {
     chunk.container?.destroy({ children: true, texture: true, textureSource: true });
+    chunk.lower = undefined;
     chunk.container = undefined;
   }
 
   return {
     root,
-    updateView(left: number, right: number) {
+    updateView(left: number, right: number, onBypass = false) {
       for (const chunk of chunks) {
         const visible = chunk.right >= left && chunk.left <= right;
         const nearby = chunk.right >= left - PREFETCH_MARGIN && chunk.left <= right + PREFETCH_MARGIN;
         const cached = chunk.right >= left - KEEP_MARGIN && chunk.left <= right + KEEP_MARGIN;
-        if (nearby && !chunk.container) chunk.container = bake(chunk);
+        if (nearby && !chunk.container) {
+          chunk.container = bake(chunk);
+          root.addChild(chunk.container);
+        }
+        const fork = track.bypass;
+        if (nearby && fork && chunk.container && chunk.right > fork.splitX * ppm && chunk.left < fork.joinX * ppm) {
+          // On the high road the bottom lane tucks under its lip. Keep the
+          // wash hidden until discovered. Reuse the normal terrain cache.
+          if (!chunk.lower && (!openSpan || onBypass)) {
+            chunk.lower = bake({
+              left: Math.max(fork.splitX * ppm, chunk.left), right: Math.min(fork.joinX * ppm, chunk.right),
+            }, fork.track);
+            chunk.container.addChild(chunk.lower);
+          }
+          if (chunk.lower) {
+            chunk.lower.visible = !openSpan || onBypass;
+            const layer = onBypass ? 2 : 1;
+            if (chunk.container.getChildIndex(chunk.lower) !== layer) chunk.container.setChildIndex(chunk.lower, layer);
+          }
+        }
         if (!cached && chunk.container) release(chunk);
         if (chunk.container) chunk.container.visible = visible;
       }

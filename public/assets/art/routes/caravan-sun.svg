@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="152" height="152" viewBox="-76 -76 152 152">
+  <defs>
+    <linearGradient id="brass" x2="0.26" y2="1">
+      <stop stop-color="#fffde0"/><stop offset=".27" stop-color="#ffc34c"/>
+      <stop offset=".57" stop-color="#bc5e1c"/><stop offset=".83" stop-color="#ffcc61"/><stop offset="1" stop-color="#753116"/>
+    </linearGradient>
+    <radialGradient id="stone" cx=".3" cy=".18" r=".9">
+      <stop stop-color="#affff2"/><stop offset=".37" stop-color="#0ad2c9"/><stop offset="1" stop-color="#044755"/>
+    </radialGradient>
+    <g id="petal">
+      <path d="M0-70 18-40 0-12-18-40Z" stroke="#482720" stroke-width="6" stroke-linejoin="round" fill="url(#brass)"/>
+      <path d="M0-58 10-40 0-28-10-40Z" fill="url(#stone)" stroke="#542615" stroke-width="2"/>
+      <path d="M0-52-5-40 0-37Z" fill="#fffed6"/>
+    </g>
+  </defs>
+  <circle r="55" cy="3" fill="#402227"/><circle r="53" fill="url(#brass)"/>
+  <use href="#petal"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/>
+  <use href="#petal" transform="rotate(135)"/><use href="#petal" transform="rotate(180)"/>
+  <use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/>
+  <circle r="32" fill="url(#brass)" stroke="#492815" stroke-width="4"/>
+  <circle r="24" fill="url(#stone)" stroke="#662d0c" stroke-width="3"/>
+  <path d="M0-21 5-6 18 0 5 5 0 21-5 5-18 0-5-6Z" fill="#fff6ac"/>
+  <circle r="5" fill="white"/>
+</svg>

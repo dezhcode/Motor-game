@@ -1,3 +1,4 @@
+import { BridgeEvents, createForkSign, type RideView } from './RoadEvents';
 import { TIME_TRIAL_TRACK, GATE_BONUS_MS } from '../game/TimeTrial';
 import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
@@ -54,6 +55,7 @@ export class TrackRenderer {
   private readonly fridayVillage?: FridayVillage;
   private readonly windcatcherScenery?: WindcatcherScenery;
   private readonly lanterns?: VillageLights;
+  private readonly crossing?: BridgeEvents;
   private readonly woodenBridge?: Container;
 
   constructor(private readonly track: TrackDefinition, private readonly art: GameArtwork) {
@@ -97,6 +99,7 @@ export class TrackRenderer {
       this.worldContainer.addChild(this.fridayVillage.root);
     }
     if (track.bridgeRavine) {
+      if (track.bypass) this.crossing = new BridgeEvents(track, art);
       this.woodenBridge = createWoodenBridge(track, track.bridgeRavine, art);
     }
     this.landmarks = new RouteScenery(art, track);
@@ -114,6 +117,7 @@ export class TrackRenderer {
     this.worldContainer.addChild(this.scenery, this.markers, this.jumps.root, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     if (this.windcatcherScenery) this.worldContainer.addChild(this.windcatcherScenery.foreground);
+    if (this.crossing) this.worldContainer.addChild(this.crossing.root);
     this.worldContainer.addChild(this.light.grade, this.obstacleLayer, this.rideEffectLayer,
       this.riderLayer, this.foregroundDustLayer, this.light.foreground, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
@@ -172,6 +176,13 @@ export class TrackRenderer {
 
   private buildRoadFeatures(): void {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+    const fork = this.track.bypass;
+    if (fork) {
+      const sign = createForkSign(this.art, fork.limitKmh, !!this.track.bridgeRavine);
+      sign.position.set(fork.gateX * ppm, this.roadsideBaseY(fork.gateX));
+      this.scenery.addChild(sign);
+      this.decorations.push(sign);
+    }
     for (const f of this.track.roadFeatures ?? []) {
       if (f.kind === 'sign') {
         if ((this.fridayVillage || this.track.bridgeRavine || this.windcatcherScenery) && f.signKind) {
@@ -218,7 +229,9 @@ export class TrackRenderer {
   syncPickups(pickups: readonly Pickup[]): void {
     for (let i = this.firstPickup; i < this.lastPickup; i++) {
       const p = pickups[i];
-      this.pickupSprites.get(p.id)!.visible = !p.collected;
+      const sprite = this.pickupSprites.get(p.id)!;
+      sprite.visible = !p.collected && p.available !== false;
+      if (sprite.visible) sprite.y = -p.y * PHYSICS_CONFIG.world.pixelsPerMeter;
     }
   }
 
@@ -343,23 +356,26 @@ export class TrackRenderer {
     return -this.lookupY(x) * ppm + edge + 5;
   }
 
-  updateParallax(cam: CameraTransform, time = 0, quality: GraphicsQuality = 'balanced', reducedMotion = false): void {
+  updateParallax(cam: CameraTransform, time = 0, quality: GraphicsQuality = 'balanced', reducedMotion = false, ride?: RideView): void {
+    const onBypass = !!ride?.onBypass;
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const halfView = cam.viewportWidth / (2 * cam.scale);
     const halfHeight = cam.viewportHeight / (2 * cam.scale);
     this.light.update(cam, time, quality, reducedMotion);
     this.landmarks.update(cam, time, quality, reducedMotion);
-    this.motion.update(cam, time, quality, reducedMotion);
+    this.motion.update(cam, time, quality, reducedMotion, ride?.x, onBypass);
     // Cancel the camera transform only for screen-space light, between world layers.
     for (const layer of this.screenLayers) {
       layer.position.set(cam.worldX * ppm - halfView, -cam.worldY * ppm - halfHeight);
       layer.scale.set(1 / cam.scale);
     }
     const left = cam.worldX * ppm - halfView - 160, right = cam.worldX * ppm + halfView + 160;
-    this.fridayVillage?.update(left, right, time);
+    if (ride) this.crossing?.update(ride, time, !reducedMotion && quality !== 'low', left, right);
+    this.fridayVillage?.update(left, right, reducedMotion ? 0 : time, ride?.x ?? cam.worldX, reducedMotion ? 0 : ride?.cheers ?? 1);
     this.windcatcherScenery?.update(cam, left, right);
     this.lanterns?.update(cam, left, right, time, quality, reducedMotion);
-    this.terrain.updateView(left,right);
+    this.terrain.updateView(left, right, onBypass);
+    this.jumps.root.visible = !onBypass || !!this.track.bridgeRavine;
     this.jumps.update(left, right, reducedMotion || quality === 'low' ? 0 : time);
     const ravine = this.track.bridgeRavine;
     if (ravine && this.woodenBridge) {

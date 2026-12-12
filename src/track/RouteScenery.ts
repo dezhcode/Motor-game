@@ -1,3 +1,4 @@
+import { DustWhirl } from './DustWhirl';
 import { Container, Graphics, MeshPlane, Sprite, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { routeTexture } from '../artwork/routeArt';
@@ -124,6 +125,7 @@ export class RouteScenery {
   private readonly scenes: ReturnType<typeof landscape>[];
   private readonly railway?: CanyonRailway;
   private readonly escarpment?: Sprite;
+  private readonly whirl: DustWhirl;
   private readonly floor: Sprite;
 
   constructor(art: GameArtwork, private readonly track: TrackDefinition) {
@@ -136,7 +138,9 @@ export class RouteScenery {
     }
     this.floor = new Sprite({ texture: art.dunes, label: 'valley:floor',
       tint: track === WINDCATCHER_TRACK ? 0xd095ac : 0xe7bcac });
-    this.root.addChild(this.floor);
+    this.whirl = new DustWhirl(track.bridgeRavine ? [254, 430, 641] :
+      track === WINDCATCHER_TRACK ? [192, 308, 796] : track === FRIDAY_TRACK ? [51] : [76, 172, 303]);
+    this.root.addChild(this.floor, this.whirl.root);
     if (this.railway) this.root.addChild(this.railway.root);
     this.scenes = routePlan(track).map(view => landscape(art, view, track));
     for (const scene of this.scenes) this.root.addChild(scene.group);
@@ -145,6 +149,7 @@ export class RouteScenery {
   update(cam: CameraTransform, time: number, quality: GraphicsQuality, reduced: boolean) {
     this.railway?.update(cam, time, quality, reduced);
     const { x, y, width, height, unit } = valleyFrame(cam, this.track);
+    this.whirl.update(cam, time, unit, !reduced && quality !== 'low');
     this.floor.position.set(x, y);
     this.floor.setSize(width, height);
     if (this.escarpment) {
