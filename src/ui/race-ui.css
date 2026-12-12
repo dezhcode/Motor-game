@@ -19,57 +19,6 @@
   text-shadow: 0 1px 2px #071d20;
   box-shadow: inset 0 1px #ecf8d32a, 0 2px #091719, 0 4px 8px #12211a3d;
 }
-.painted-counters {
-  --counter-inset: max(17px, calc(env(safe-area-inset-left) + 7px));
-  --counter-fade: linear-gradient(to right, #10292ee8, #16383cce 46%, #16383c65 72%, #16383c00);
-  --counter-icon-size: 28px;
-  gap: 3px;
-}
-.painted-counter-panel {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
-  align-items: center;
-  column-gap: 9px;
-  padding: 3px 31px 4px var(--counter-inset);
-  background: var(--counter-fade);
-}
-.painted-hud .painted-counter {
-  min-width: 0;
-  height: auto;
-  min-height: 31px;
-  padding: 0;
-  gap: 6px;
-  border: 0;
-  border-image: none;
-  background: none;
-  color: var(--race-ui-cream);
-  font-size: 19px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px #071d20;
-}
-.game-shell .painted-hud .painted-counter > :is(.pickup-hud-icon, .bitmap-icon) {
-  flex: 0 0 var(--counter-icon-size);
-  width: var(--counter-icon-size);
-  height: var(--counter-icon-size);
-}
-.painted-counter .pickup-hud-icon img { width: 100%; height: 100%; }
-.painted-hud .painted-counter strong { font-weight: 800; }
-.painted-hud .painted-coin-counter { min-width: 56px; }
-.painted-hud .painted-distance-counter {
-  grid-column: 1 / -1;
-  font-size: 24px;
-}
-.painted-hud .painted-counter.friday-position {
-  justify-content: flex-end;
-  min-height: 23px;
-  padding-left: var(--counter-inset);
-  background: var(--counter-fade);
-  color: #ffdda3;
-  font-size: clamp(12px, 2.1vw, 17px);
-}
-.painted-hud .painted-fuel-counter.is-low {
-  color: #ffc483;
-}
 .painted-hud .painted-timer {
   min-width: 108px;
   justify-content: center;
@@ -149,8 +98,6 @@
 }
 .race-button:focus-visible { outline: 2px solid #fff0bb; outline-offset: 2px; }
 .race-action-icon { display: block; width: 22px; height: 22px; flex: none; pointer-events: none; }
-.race-toolbar-button { width: 48px; height: 48px; padding: 0; flex: none; }
-.race-toolbar-button.is-off { opacity: .75; }
 .race-skip-button { min-height: 40px; padding: 4px 10px; white-space: nowrap; }
 
 .race-pause-overlay {
@@ -238,22 +185,12 @@
 .race-finish-actions .front-icon { width: 19px; height: 19px; }
 
 @media (max-height: 540px) {
-  .race-toolbar-button { width: 46px; height: 46px; }
-  .race-toolbar-button .race-action-icon { width: 25px; height: 25px; }
   .race-skip-button { min-height: 44px; }
   .race-pause-actions .race-button { min-height: 44px; font-size: 17px; }
   .race-pause-actions .race-button-primary { min-height: 48px; font-size: 20px; }
   .race-pause-actions .race-action-icon { width: 21px; height: 21px; }
   .game-shell .game-dialog-frame .game-action-btn { min-height: 58px; font-size: 20px; }
   .game-dialog-frame .game-action-btn .btn-icon-svg { width: 26px; height: 26px; }
-}
-@media (max-height: 440px) {
-  .painted-counters { --counter-inset: max(11px, calc(env(safe-area-inset-left) + 6px)); --counter-icon-size: 23px; }
-  .painted-counter-panel { padding-right: 25px; column-gap: 7px; }
-  .painted-hud .painted-counter { min-height: 25px; gap: 5px; font-size: 16px; }
-  .painted-hud .painted-coin-counter { min-width: 48px; }
-  .painted-hud .painted-distance-counter { font-size: 20px; }
-  .painted-hud .painted-counter.friday-position { min-height: 21px; }
 }
 @media (max-height: 320px) {
   .race-finish-card { padding-block: 12px 14px; }
@@ -298,114 +235,6 @@
 .windcatcher-radio b { color: #ffd88d; white-space: nowrap; margin-inline-end: 4px; }
 .windcatcher-radio img { width: 30px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
 
-/* Keep the race clock and route within the space between the thumb zones. */
-.race-clock {
-  position: absolute;
-  top: max(9px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  width: clamp(188px, 29vw, 315px);
-  padding: 4px 17px 11px;
-  border: 1px solid #ab9975;
-  border-radius: 7px 7px 14px 14px;
-  box-shadow: inset 0 2px #fff1ca26, 0 2px #152e32, 0 4px 10px #40240a30;
-  background: linear-gradient(115deg, #315958f7, #10292ef5 60%, #193c41f5);
-  color: #fff7d9;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px #0e2027;
-}
-.race-clock-time {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1.45;
-  gap: 6px;
-  font-size: clamp(14px, 2vw, 21px);
-  font-weight: 900;
-  white-space: nowrap;
-}
-.race-clock-time svg { color: #ffcb77; }
-.race-clock-target {
-  font-size: .76em;
-  color: #ffe0a0;
-  font-weight: 800;
-  padding-left: 9px;
-  border-left: 1px solid #fff0cf47;
-  margin-left: 3px;
-}
-.pace-behind { color: #ffab88; }
-.pace-ahead { color: #8aefc9; }
-.race-course {
-  height: 4px;
-  position: relative;
-  margin: 6px 10px 0 0;
-  border-radius: 2px;
-  background: #6a8784;
-  box-shadow: 0 0 0 1.5px #0b2126;
-}
-.race-course-fill, .tank-level i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(to right, #e49336, #ffda78);
-  transform-origin: left;
-  border-radius: inherit;
-}
-.race-course i {
-  position: absolute;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  background: #adcbc1;
-  border: 1px solid #193338;
-}
-.race-course i.passed { background: #ffd477; }
-.race-course i.race-course-position {
-  background: #ffb73c;
-  width: 10px;
-  height: 10px;
-  border: 2px solid #fff4cc;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #593b1c;
-}
-.race-course-finish {
-  position: absolute;
-  left: calc(100% + 4px);
-  bottom: -2px;
-  width: 12px;
-  height: 10px;
-  border-left: 2px solid #ffe9b2;
-  background: repeating-conic-gradient(#fff0d4 0 25%, #10272d 0 50%) 0 0 / 6px 6px;
-}
-.painted-hud .painted-fuel-counter { position: relative; padding-bottom: 2px; }
-.painted-hud .tank-level {
-  position: absolute;
-  left: calc(var(--counter-icon-size) + 5px);
-  width: 35px;
-  bottom: 1px;
-  height: 3px;
-  background: #0a2029;
-  border-radius: 2px;
-}
-.tank-level i { background: #70ecbc; }
-.is-low .tank-level i { background: #ff7744; }
-.painted-hud .painted-fuel-counter.is-low strong {
-  background: #932f22;
-  color: #fff6df;
-  padding: 0 4px;
-  line-height: 1.12;
-  border-radius: 4px;
-}
-.painted-hud .painted-counter.friday-position {
-  flex-direction: row;
-  justify-content: flex-end;
-  direction: rtl;
-  gap: 7px;
-  padding-right: 24px;
-  font-weight: 800;
-}
-.friday-position b { color: #ffda80; }
-.painted-hud .friday-position > span { width: auto; white-space: nowrap; direction: rtl; color: #fff7e7; font-size: .88em; }
 .ride-cue {
   display: flex;
   width: fit-content;
@@ -437,28 +266,13 @@
 .painted-hud .windcatcher-radio { margin-top: 6px; max-width: min(490px, 58vw); line-height: 1.45; }
 .painted-hud .windcatcher-radio img { object-position: center top; background: #edcb8c; }
 @media(max-width: 740px) {
-  .race-clock { width: 188px; left: 46%; padding-inline: 10px; }
-  .race-clock-time { font-size: 14px; gap: 3px; }
-  .race-clock-time svg { display: none; }
-  .race-clock-target { padding-left: 4px; font-size: 10px; }
-  .painted-hud .hud-actions { gap: 4px; }
-  .painted-hud .race-toolbar-button { width: 44px; height: 44px; }
   .painted-hud .windcatcher-radio { max-width: 54vw; font-size: 12px; }
 }
 @media(max-width: 610px) {
-  .race-clock { left: 49%; width: 155px; padding-inline: 6px; }
-  .race-clock-time { font-size: 12px; }
-  .painted-hud:not(.painted-hud--tutorial) .hud-top { padding: 0 5px; }
-  .painted-hud:not(.painted-hud--tutorial) .hud-actions { display: grid; grid-template-columns: repeat(2, 44px); }
-  .painted-hud:not(.painted-hud--tutorial) .hud-top { height: 45px; align-items: start; }
   .painted-hud .hint-banner, .painted-hud .windcatcher-radio { max-width: 46vw; font-size: 11px; }
-  .painted-hud .painted-counter { font-size: 13px; }
-  .painted-hud .painted-coin-counter { min-width: 36px; }
-  .painted-counter-panel { padding-right: 8px; column-gap: 3px; }
   .ride-cue { font-size: 11px; gap: 2px; }
 }
 @media (max-height: 380px) {
-  .race-clock { padding-block: 2px 8px; }
   .painted-hud .hint-banner { margin-top: 4px; max-width: min(52vw, 410px); }
 }
 
@@ -492,3 +306,263 @@
 .road-choice :is(svg,img) { width: 1.65em; height: 1.65em; object-fit: contain; }
 .painted-hud .road-choice.is-ready { border-color: #96f3d6; background: linear-gradient(#186964fa,#103c3ef7); }
 .road-choice.is-ready b { color: #aeffdb; }
+
+/* The camera only scales the world. The thumb zones and instruments use viewport units. */
+.painted-hud {
+  --dash-unit: clamp(.395px, min(.05556vw, .11905vh), .9px);
+  --clock-height: calc(125 * var(--dash-unit));
+  --tool-size: max(42px, calc(83 * var(--dash-unit)));
+}
+.painted-hud .race-tools {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: max(5px, calc(15 * var(--dash-unit)));
+}
+.painted-hud .race-tools .round, .rally-pause .rally-ui .round {
+  width: var(--tool-size);
+  height: var(--tool-size);
+  border-width: 2px;
+  box-shadow: inset 0 0 0 1.5px #ffd795, inset 0 4px 5px #a7dfcf85, 0 2px #0e2024, 0 4px 6px #3823166b;
+}
+.painted-hud .race-tools .round.sunny {
+  box-shadow: inset 0 0 0 1.5px #ffecab, inset 0 -3px #cc6419, 0 2px #37221e, 0 5px 6px #29120c55;
+}
+.painted-hud .race-tools .round .ico, .rally-pause .rally-ui .round .ico {
+  width: 56%;
+  height: 56%;
+  filter: drop-shadow(0 1px #0c2123a0);
+}
+.painted-hud .race-tools .sunny .ico { filter: drop-shadow(0 1px #fff3ae); }
+.painted-hud .hud-top {
+  padding: 0 max(9px, calc(37 * var(--dash-unit)));
+  min-height: calc(var(--clock-height) - 2px);
+  align-items: flex-start;
+}
+.painted-hud--tutorial .hud-top { min-height: auto; }
+.painted-hud .hud-actions { display: flex; gap: 7px; }
+.painted-counters {
+  --counter-inset: max(8px, calc(18 * var(--dash-unit)));
+  --counter-icon-size: calc(57 * var(--dash-unit));
+  top: max(calc(27 * var(--dash-unit)), env(safe-area-inset-top));
+  left: max(calc(33 * var(--dash-unit)), calc(env(safe-area-inset-left) + 4px));
+  gap: calc(12 * var(--dash-unit));
+  justify-items: start;
+  font: 900 calc(37 * var(--dash-unit))/1 Rally, var(--game-font);
+}
+.painted-counter-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(16 * var(--dash-unit));
+  min-width: calc(333 * var(--dash-unit));
+  height: calc(82 * var(--dash-unit));
+  padding: 0 calc(17 * var(--dash-unit));
+  background: linear-gradient(158deg,#24484f,#0e2429);
+  border-radius: 1.1em .45em 1.1em .45em;
+  border: max(1.5px, calc(4 * var(--dash-unit))) solid #0e212c;
+  box-shadow: inset 0 0 0 1px #eccc8f, 0 2px #0e212c, 0 4px 5px #0f1d234a;
+}
+.painted-hud .painted-counter {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  gap: calc(13 * var(--dash-unit));
+  border: 0;
+  background: none;
+  color: var(--race-ui-cream);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #071d20;
+}
+.game-shell .painted-hud .pickup-hud-icon {
+  flex: 0 0 var(--counter-icon-size);
+  width: var(--counter-icon-size);
+  height: var(--counter-icon-size);
+}
+.painted-hud .painted-counter strong { font-weight: 900; }
+.painted-hud .painted-coin-counter { min-width: calc(114 * var(--dash-unit)); }
+.painted-hud .painted-fuel-counter {
+  font-size: .86em;
+  position: relative;
+  padding-left: calc(17 * var(--dash-unit));
+  border-left: 1px solid #fff2b451;
+  gap: calc(10 * var(--dash-unit));
+}
+.painted-hud .painted-fuel-counter strong { min-width: 2.45em; text-align: center; transform: translateY(-.22em); }
+.painted-hud .tank-level {
+  position: absolute;
+  width: calc(76 * var(--dash-unit));
+  bottom: calc(4 * var(--dash-unit));
+  right: 0;
+  height: max(4px, calc(11 * var(--dash-unit)));
+  padding: 1px;
+  background: #08212a;
+  border-radius: 3px;
+}
+.tank-level i { background: #57e7bb; }
+.is-low .tank-level i { background: #ff7744; }
+.painted-hud .painted-fuel-counter.is-low strong { color: #ffb79b; }
+.painted-hud .painted-counter.friday-position {
+  justify-content: center;
+  direction: rtl;
+  gap: .55em;
+  padding: .18em .54em;
+  margin-left: .23em;
+  border-radius: .38em;
+  font-size: max(12px, calc(31 * var(--dash-unit)));
+  line-height: 1.23;
+  background: #132b31e6;
+  white-space: nowrap;
+}
+.friday-position b { color: #ffdc79; border-left: 1px solid #ffe4a649; padding-left: .52em; }
+.painted-hud .friday-position > span { width: auto; direction: rtl; color: #fff7e7; font-size: .9em; }
+.painted-hud .race-clock-target { font-weight: 700; }
+.painted-hud .race-clock-target bdi { font-size: .98em; }
+.painted-hud .ride-cue { border-radius: 8px; }
+
+.race-clock {
+  position: absolute;
+  top: max(calc(15 * var(--dash-unit)), env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff7d9;
+  width: min(35%, 600px);
+  font: 900 calc(36 * var(--dash-unit))/1.25 Rally, var(--game-font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px #0e2027;
+}
+.rally-clock { height: var(--clock-height); isolation: isolate; filter: drop-shadow(0 3px 2px #0e222855); }
+.rally-clock .plate { width: 100%; height: 100%; position: absolute; inset: 0; z-index: -1; overflow: visible; }
+.race-clock-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 60%;
+  padding-top: .32em;
+  gap: .38em;
+  white-space: nowrap;
+}
+.race-clock-time strong { font-weight: 900; min-width: 4.32em; text-align: center; }
+.race-clock-time .ico { width: 1.15em; height: 1.15em; color: #ffc464; }
+.race-clock-time .finish-distance-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 6.05em;
+  margin-left: .54em;
+  padding-left: .7em;
+  border-left: 1px solid #fff2b451;
+  gap: .38em;
+}
+.race-clock-time img { width: 1.14em; }
+.pace-behind { color: #ffab88; }
+.pace-ahead { color: #8aefc9; }
+.race-course {
+  height: calc(10 * var(--dash-unit));
+  position: relative;
+  width: 82%;
+  margin: 1% auto 0;
+  border-radius: 6px;
+  background: #6a8784;
+  box-shadow: 0 0 0 1.5px #0b2126;
+}
+.race-course-fill, .tank-level i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  border-radius: inherit;
+}
+.race-course-fill { background: linear-gradient(#ffe69d,#fc9320); }
+.race-course i {
+  position: absolute;
+  top: 50%;
+  width: .44em;
+  height: .44em;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #adcbc1;
+  border: 1px solid #193338;
+}
+.race-course i.passed { background: #ffd477; }
+.race-course i.race-course-position {
+  background: #ffb73c;
+  width: .72em;
+  height: .72em;
+  border: 2px solid #fff4cc;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #593b1c;
+}
+.painted-hud .practice-clock {
+  background: var(--race-ui-surface);
+  border: 1px solid #ab9975;
+  border-radius: 12px;
+}
+@media (max-aspect-ratio: 39/20) {
+  .race-clock { width: 39%; }
+}
+@media (max-width: 700px) {
+  .race-clock { width: 39%; font-size: min(2.15vw, 15px); }
+  .painted-hud .hud-top { padding-inline: 8px; }
+  .painted-hud .race-tools { gap: 4px; }
+  .painted-hud .race-tools .round { width: 40px; height: 40px; }
+}
+@media (max-width: 550px) {
+  .painted-hud { --dash-unit: .34px; }
+  .painted-counters { left: max(5px, env(safe-area-inset-left)); }
+  .painted-hud .race-tools .round { width: 35px; height: 35px; }
+  .painted-hud .hud-top { padding-inline: 4px; }
+}
+
+
+/* Pause uses the same enamel plates as the journey, leaving room for live skill actions. */
+.race-pause-card.rally-pause {
+  --tool-size: clamp(37px, 10.6vh, 52px);
+  width: min(94vw, clamp(318px, 94vh, 480px));
+  padding: clamp(9px, 3.3vh, 22px) clamp(14px, 4.7vh, 33px);
+  border: 3px solid #0b1c23;
+  border-radius: 17px;
+  background: linear-gradient(147deg,#28494a,#122d33 68%,#132930);
+  box-shadow: inset 0 0 0 1.5px #f4cb83, 0 5px #0f191f, 0 14px 22px #091c2899;
+}
+.rally-pause .pause-heading, .rally-pause .pause-heading h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.rally-pause .pause-heading h2 { font-size: clamp(20px, 6.8vh, 36px); color: #ffefc3; }
+.rally-pause .wing { width: 40px; gap: 3px; }
+.rally-pause .wing i { width: 38px; height: 5px; box-shadow: 0 0 0 2px #102127; }
+.rally-pause .wing i:nth-child(2) { width: 28px; }
+.rally-pause .wing i:last-child { width: 19px; }
+.rally-pause .race-pause-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  line-height: 1;
+  gap: 8px;
+  margin: 8px auto;
+}
+.rally-pause .race-pause-time strong { font: 900 clamp(20px,6.6vh,35px)/1.16 Rally, var(--game-font); }
+.rally-pause .race-pause-time .ico { width: clamp(18px,5vh,28px); color: #ffbe47; }
+.rally-pause .race-pause-actions { position: relative; margin-top: clamp(10px,4.6vh,26px); gap: 8px; }
+.rally-pause .race-pause-actions .btn { width: 100%; height: clamp(42px,11vh,63px); font-size: clamp(15px,4.24vh,23px); }
+.rally-pause .race-pause-actions .btnIn { gap: .35em; padding-bottom: .14em; }
+.rally-pause .race-pause-actions .btn .ico { width: 1.2em; height: 1.2em; }
+.rally-pause .race-pause-actions .race-pause-wide { width: 63%; margin: auto; height: clamp(46px,12vh,72px); font-size: clamp(18px,5vh,27px); }
+.rally-pause .pause-vibrate { position: absolute; left: 0; top: 0; }
+.rally-pause .pause-vibrate[aria-pressed=false], .race-tools .round[aria-pressed=false] { opacity: .76; }
+.rally-pause .pause-vibrate[aria-pressed=false]::after {
+  content: ""; position: absolute; width: 72%; height: 2px; transform: rotate(45deg); background: #ff805c;
+}
+@media (max-height: 380px) {
+  .rally-pause .race-pause-actions { margin-top: 6px; gap: 4px; }
+  .rally-pause .race-pause-time { margin: 4px auto; }
+  .rally-pause .ride-summary { font-size: 11px; }
+  .rally-pause .ride-summary button { min-height: 30px; padding: 3px 10px; }
+  .race-pause-card.rally-pause .ride-summary + .race-pause-actions .race-pause-wide { grid-column: 1 / -1; }
+}

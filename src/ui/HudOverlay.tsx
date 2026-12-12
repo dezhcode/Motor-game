@@ -13,7 +13,7 @@ import type {
 } from "../input/InputManager";
 import type { TutorialStepId } from "../tutorial/TutorialController";
 import { DriveControlArt } from "./GameControlsArtwork";
-import { RaceActionIcon } from "./GameUiArtwork";
+import { RallyPaint, Round } from "./rally/Controls";
 import { FRIDAY_NAMES, fridayArt } from "../story/dustyFridays";
 import { menuNumber } from "./MenuControls";
 
@@ -112,6 +112,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   return (
     <div className={`hud-layer painted-hud${isTutorial ? " painted-hud--tutorial" : ""}`}
       inert={paused} aria-hidden={paused || undefined}>
+      <RallyPaint />
       <PaintedDashboard hud={hud} engine={engine} gaugeWidth={placement.dashboardWidth} />
       <div>
         <div className="hud-top">
@@ -125,42 +126,14 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 رد کردن آموزش
               </button>
             )}
-            <button
-              type="button"
-              className={`race-button race-toolbar-button${hud.muted ? " is-off" : ""}`}
-              onClick={onToggleMute}
-              aria-label={hud.muted ? "فعال کردن صدا" : "قطع صدا"}
-              title={hud.muted ? "فعال کردن صدا" : "قطع صدا"}
-            >
-              <RaceActionIcon kind="sound" active={!hud.muted} />
-            </button>
-            <button
-              type="button"
-              className={`race-button race-toolbar-button${!hud.hapticsEnabled ? " is-off" : ""}`}
-              onClick={onToggleHaptics}
-              aria-label={hud.hapticsEnabled ? "قطع ویبره" : "فعال کردن ویبره"}
-              title={hud.hapticsEnabled ? "قطع ویبره" : "فعال کردن ویبره"}
-            >
-              <RaceActionIcon kind="haptics" active={hud.hapticsEnabled} />
-            </button>
-            <button
-              type="button"
-              className="race-button race-toolbar-button"
-              onClick={onRestart}
-              aria-label={isTutorial ? "تکرار این بخش" : "شروع دوباره"}
-              title={isTutorial ? "تکرار این بخش" : "شروع دوباره"}
-            >
-              <RaceActionIcon kind="restart" />
-            </button>
-            <button
-              type="button"
-              className="race-button race-toolbar-button race-button-primary"
-              onClick={onPause}
-              aria-label="توقف"
-              title="توقف"
-            >
-              <RaceActionIcon kind="pause" />
-            </button>
+            <div className="rally-ui race-tools">
+              <Round icon={hud.muted ? 'mute' : 'sound'} onClick={onToggleMute}
+                aria-label={hud.muted ? "فعال کردن صدا" : "قطع صدا"} aria-pressed={!hud.muted}/>
+              {hud.practice && <Round icon="vibration" onClick={onToggleHaptics}
+                aria-label={hud.hapticsEnabled ? "قطع ویبره" : "فعال کردن ویبره"} aria-pressed={hud.hapticsEnabled}/>}
+              <Round icon="retry" onClick={onRestart} aria-label={isTutorial ? "تکرار این بخش" : "شروع دوباره"}/>
+              <Round icon="pause" className="sunny" onClick={onPause} aria-label="توقف"/>
+            </div>
           </div>
         </div>
 

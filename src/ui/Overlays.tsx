@@ -1,4 +1,5 @@
 import type { TrialState } from '../game/TimeTrial';
+import { Icon, RallyButton, Round, Wing } from './rally/Controls';
 import { lapDifference } from './RaceInstruments';
 import { BRIDGE_GOALS, type BridgeGoalResult } from '../story/bridgeGoals';
 import { SkinButton } from "./BitmapSurface";
@@ -25,6 +26,8 @@ export const PauseOverlay: React.FC<{
   onResume: () => void;
   onRestart: () => void;
   onOpenSettings: () => void;
+  hapticsEnabled: boolean;
+  onToggleHaptics: () => void;
   onSkipTutorial?: () => void;
   onExitToMenu?: () => void;
 }> = ({
@@ -35,6 +38,8 @@ export const PauseOverlay: React.FC<{
   onResume,
   onRestart,
   onOpenSettings,
+  hapticsEnabled,
+  onToggleHaptics,
   onSkipTutorial,
   onExitToMenu,
 }) => {
@@ -46,44 +51,36 @@ export const PauseOverlay: React.FC<{
       aria-label={isTutorial ? "توقف آموزش" : "توقف بازی"}
       aria-modal="true"
     >
-      <div className="race-pause-card">
-        <h2>
-          {isTutorial ? "توقف آموزش" : "توقف بازی"}
-        </h2>
+      <div className="race-pause-card rally-pause" dir="rtl">
+        <div className="rally-ui pause-heading">
+          <Round icon="close" aria-label="بستن" onClick={onResume}/>
+          <h2><Wing/>{isTutorial ? 'توقف آموزش' : 'توقف'}<Wing/></h2>
+          <Round icon="settings" aria-label="تنظیمات" onClick={onOpenSettings}/>
+        </div>
         {isTutorial ? tutorialState && (
           <p className="race-pause-step">
             بخش {menuNumber.format(tutorialState.stepIndex + 1)} از {menuNumber.format(tutorialState.totalSteps)}
           </p>
         ) : (
-          <div className="race-pause-time">
-            <TimerStopwatchArt />
-            <span>{mode === 'timed' ? 'زمان باقی‌مانده' : 'زمان فعلی'}</span>
-            <strong dir="ltr">{formatTimeEnglish(clockMs)}</strong>
+          <div className="race-pause-time" dir="ltr" aria-label={mode === 'timed' ? 'زمان باقی‌مانده' : 'زمان فعلی'}>
+            <Icon name="time"/><strong>{formatTimeEnglish(clockMs)}</strong>
           </div>
         )}
-
         {summary}
-        <div className="race-pause-actions">
-          <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onResume} autoFocus>
-            <RaceActionIcon kind="play" />
+        <div className="rally-ui race-pause-actions">
+          <RallyButton tone="sunny" className="race-pause-wide" w={448} h={103} icon="play" onClick={onResume} autoFocus>
             {isTutorial ? "ادامه آموزش" : "ادامه"}
-          </button>
-          <button type="button" className="race-button race-pause-wide" onClick={onRestart}>
-            <RaceActionIcon kind="restart" />
-            {isTutorial ? "تکرار این بخش" : "شروع دوباره"}
-          </button>
-          <button type="button" className="race-button" onClick={onOpenSettings}>
-            <RaceActionIcon kind="settings" />
-            تنظیمات
-          </button>
-          {isTutorial && onSkipTutorial && (
-            <button type="button" className="race-button" onClick={onSkipTutorial}>رد کردن آموزش</button>
-          )}
-          {!isTutorial && onExitToMenu && (
-            <button type="button" className="race-button" onClick={onExitToMenu}>
-              {mode === 'timed' ? 'انتخاب حالت' : mode === 'story' ? 'بازگشت به داستان' : (mode === 'bridge' || mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : 'منوی اصلی'}
-            </button>
-          )}
+          </RallyButton>
+          <RallyButton icon="retry" onClick={onRestart}>{isTutorial ? 'تکرار بخش' : 'شروع دوباره'}</RallyButton>
+          {isTutorial && onSkipTutorial &&
+            <RallyButton tone="ink" onClick={onSkipTutorial}>رد کردن آموزش</RallyButton>}
+          {!isTutorial && onExitToMenu &&
+            <RallyButton tone="ink" icon={mode === 'race' ? 'home' : 'back'} onClick={onExitToMenu}>
+              {mode === 'timed' ? 'انتخاب حالت' : mode === 'story' ? 'داستان' :
+                (mode === 'bridge' || mode === 'windcatcher') ? 'نقشهٔ سفر' : 'خانه'}
+            </RallyButton>}
+          <Round className="pause-vibrate" icon="vibration" aria-pressed={hapticsEnabled}
+            aria-label={hapticsEnabled ? 'قطع ویبره' : 'فعال کردن ویبره'} onClick={onToggleHaptics}/>
         </div>
       </div>
     </div>

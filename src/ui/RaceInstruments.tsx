@@ -2,7 +2,8 @@ import type { HudSnapshot } from '../game/GameEngine';
 import { formatTimeEnglish } from '../storage/bestTimeStorage';
 import { BRIDGE_TIME_TARGET_MS } from '../story/bridgeGoals';
 import { WINDCATCHER_TARGET_MS, WINDCATCHER_VILLAGE_ENTRY } from '../story/windcatcherTrack';
-import { menuNumber } from './MenuControls';
+import { Icon, Plate } from './rally/Controls';
+import { menuArt, menuNumber } from './MenuControls';
 
 const seconds = new Intl.NumberFormat('fa-IR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -11,35 +12,53 @@ export function lapDifference(delta: number): string {
   return seconds.format(Math.abs(delta) / 1000) + ' ثانیه ' + (delta < 0 ? 'سریع‌تر' : 'کندتر') + ' از دور قبل';
 }
 
-export function RaceClock({ hud }: { hud: HudSnapshot }) {
-  const goal = hud.mode === 'bridge' ? BRIDGE_TIME_TARGET_MS
+function targetFor(hud: HudSnapshot) {
+  return hud.mode === 'bridge' ? BRIDGE_TIME_TARGET_MS
     : hud.mode === 'windcatcher' ? WINDCATCHER_TARGET_MS : null;
-  const { split, progressRatio } = hud;
+}
+
+export function RacePace({ hud }: { hud: HudSnapshot }) {
+  const { trial, split } = hud;
+  const goal = targetFor(hud);
   const delta = split?.deltaMs;
-  const percent = Math.min(100, Math.max(0, progressRatio * 100));
-  const trial = hud.trial;
+  // Keep the landing cue closest to the counters when the bike leaves the road.
+  if (!trial && !split && (hud.airGuide || hud.villageGate)) return null;
   const secondary = trial ? (trial.nextGateM === null ? 'تا خط پایان' :
     menuNumber.format(trial.nextGateM) + ' متر تا ایستگاه')
-    : split ? (delta === undefined
-    ? <>{menuNumber.format(split.quarter * 25)}٪ <bdi dir="ltr">{formatTimeEnglish(split.timeMs)}</bdi></>
-    : <span className={delta > 0 ? 'pace-behind' : 'pace-ahead'} title={lapDifference(delta)}>{Math.abs(delta) < 5 ? 'برابر با قبل' :
-      seconds.format(Math.abs(delta) / 1000) + (delta > 0 ? ' ثانیه کندتر' : ' ثانیه سریع‌تر')}</span>)
-    : goal ? <>هدف <bdi dir="ltr">{formatTimeEnglish(goal)}</bdi></>
-    : hud.mode === 'race' && hud.bestTimeMs !== null ? <>رکورد <bdi dir="ltr">{formatTimeEnglish(hud.bestTimeMs)}</bdi></>
+    : split ? (delta === undefined ? <bdi dir="ltr">{formatTimeEnglish(split.timeMs)}</bdi>
+      : <span className={delta > 0 ? 'pace-behind' : 'pace-ahead'} title={lapDifference(delta)}>
+        {Math.abs(delta) < 5 ? 'برابر با قبل' : seconds.format(Math.abs(delta) / 1000) +
+          (delta > 0 ? ' ثانیه کندتر' : ' ثانیه سریع‌تر')}</span>)
+    : goal ? <bdi dir="ltr">{formatTimeEnglish(goal)}</bdi>
+    : hud.mode === 'race' && hud.bestTimeMs !== null ? <bdi dir="ltr">{formatTimeEnglish(hud.bestTimeMs)}</bdi>
     : null;
-  return <section className="race-clock" dir="ltr" aria-label="زمان و پیشرفت مسیر">
+  if (!secondary) return null;
+  const label = trial ? 'زمانی' : split ? menuNumber.format(split.quarter * 25) + '٪' : goal ? 'هدف' : 'رکورد';
+  return <div className="painted-counter friday-position race-clock-target" dir="rtl">
+    <b>{label}</b><span>{secondary}</span>
+  </div>;
+}
+
+export function RaceClock({ hud }: { hud: HudSnapshot }) {
+  const { trial, progressRatio } = hud;
+  const goal = targetFor(hud);
+  const percent = Math.min(100, Math.max(0, progressRatio * 100));
+  const remaining = menuNumber.format(Math.max(0, Math.ceil(hud.distanceToFinishM)));
+  return <section className="race-clock rally-clock" dir="ltr" aria-label="زمان و پیشرفت مسیر">
+    <Plate tone="ink" w={642} h={124}/>
     <div className="race-clock-time">
-      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-        <circle cx="10" cy="11.5" r="7"/><path d="M8 1.5h4M10 2v2m6 2 1.5-1.5M10 11.5l3-3"/>
-      </svg>
-      <strong className={(trial ? trial.remainingMs < 3000 : goal && hud.elapsedMs > goal) ? 'pace-behind' : ''}>{formatTimeEnglish(trial?.remainingMs ?? hud.elapsedMs)}</strong>
-      {secondary && <span className="race-clock-target" dir="rtl">{secondary}</span>}
+      <Icon name="time"/>
+      <strong className={(trial ? trial.remainingMs < 3000 : goal && hud.elapsedMs > goal) ? 'pace-behind' : ''}>
+        {formatTimeEnglish(trial?.remainingMs ?? hud.elapsedMs)}
+      </strong>
+      <span className="finish-distance-value" dir="rtl" aria-label={`${remaining} متر تا خط پایان`}>
+        <img alt="" src={menuArt('ui-bitmaps/icon-flag')}/>{remaining} متر
+      </span>
     </div>
     <div className="race-course" role="progressbar" aria-label="پیشرفت مسیر" aria-valuenow={Math.floor(percent)}>
       <div className="race-course-fill" style={{ transform: 'scaleX(' + progressRatio + ')' }} />
       {[25, 50, 75].map(point => <i key={point} style={{left: point + '%'}} className={percent >= point ? 'passed' : ''} />)}
       <i className="race-course-position" style={{ left: percent + '%' }}/>
-      <span className="race-course-finish" />
     </div>
   </section>;
 }

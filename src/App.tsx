@@ -430,6 +430,7 @@ export const App: React.FC = () => {
       {hud.practice && !settingsOpen && <PracticeOverlay hud={hud} engine={engineRef.current} resume={handleResume} />}
       {hud.phase === 'paused' && !hud.practice && !settingsOpen && (
         <PauseOverlay summary={rideSummary}
+          hapticsEnabled={hud.hapticsEnabled} onToggleHaptics={handleToggleHaptics}
           mode={hud.mode}
           clockMs={hud.trial?.remainingMs ?? hud.elapsedMs}
           tutorialState={hud.tutorialState}
