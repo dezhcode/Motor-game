@@ -5,6 +5,7 @@ export const PAINTED_ART = {
   'jeep-body': 'garage/jeep-body.webp',
   'jeep-wheel': 'garage/jeep-wheel.webp',
   caravanSun: 'routes/caravan-sun.svg',
+  routeWaypoints: 'routes/waypoints.webp',
   routeLandmarks: 'routes/landmarks.webp',
   routeLandscapes: 'routes/landscapes.webp',
   fridayCrowd: 'raha/crowd.webp',

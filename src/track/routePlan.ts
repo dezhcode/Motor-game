@@ -1,4 +1,4 @@
-import type { RouteArt } from '../artwork/routeArt';
+import { ROUTE_FRAMES, type RouteArt } from '../artwork/routeArt';
 import { finitePanoramaX } from '../artwork/SceneryPlan';
 import type { CameraTransform } from '../camera/FollowCamera';
 import { TIME_TRIAL_TRACK } from '../game/TimeTrial';
@@ -25,6 +25,14 @@ export function valleyFrame(cam: Pick<CameraTransform, 'worldX' | 'viewportWidth
 // both ends of the pool. The flanks slope into the valley outside the art.
 export function bankHeight(x: number, view: Viewpoint) {
   const distance = Math.abs(x) - view.width / 2;
+  if (ROUTE_FRAMES[view.art][0] === 'routeWaypoints') {
+    // Set the feet just inside a gently eroded terrace, slope the sides
+    // all the way below the screen before culling the mesh.
+    const side = Math.max(0, distance);
+    const lip = view.art === 'camels' ? 5 : 6.5;
+    return -lip + 1.15 * Math.sin(x / 17) + .57 * Math.sin(x / 6) +
+      side * (.5 + .032 * Math.sin(x / 43)) + Math.min(7, side * .14) * Math.sin(x / 27);
+  }
   const edge = Math.max(0, distance);
   // Hide the vertical ends of the lake and rock paintings behind a low
   // dune. The shoreline is fixed to the painting, including on a restart.
@@ -54,15 +62,30 @@ const rocks = (x: number, radius = 63): Viewpoint =>
 const lake = (x: number, radius: number): Viewpoint =>
   ({ art: 'saltLake', x, radius, width: 1700, base: 231 });
 
+const mills = (x: number, radius = 27): Viewpoint =>
+  ({ art: 'mills', x, radius, width: 321, base: 228 });
+const orchard = (x: number, radius = 26): Viewpoint =>
+  ({ art: 'orchard', x, radius, width: 342, base: 225 });
+const camels = (x: number, radius = 21): Viewpoint =>
+  ({ art: 'camels', x, radius, width: 262, base: 220 });
+const camp = (x: number, radius = 24): Viewpoint =>
+  ({ art: 'camp', x, radius, width: 280, base: 228 });
+const hoodoo = (x: number, radius = 26): Viewpoint =>
+  ({ art: 'hoodoo', x, radius, width: 306, base: 233 });
+const observatory = (x: number, radius = 29): Viewpoint =>
+  ({ art: 'observatory', x, radius, width: 293, base: 225 });
+
 // Give each ride its own sequence. Keep the approach, takeoff and landing of
 // long jumps in an open stretch. No random resets or repetition at a seam.
 export function routePlan(track: TrackDefinition): readonly Viewpoint[] {
-  if (track === FRIDAY_TRACK) return [garden(93, 33)];
-  if (track.bridgeRavine) return [fort(199), rocks(566, 72), garden(692, 46)];
-  if (track === WINDCATCHER_TRACK) return [rocks(114, 52), fort(364), garden(553, 50), lake(707, 93)];
-  if (track === TUTORIAL_TRACK) return [garden(39, 29), rocks(102, 33)];
-  if (track === TIME_TRIAL_TRACK) return [lake(54, 44), fort(130, 34), garden(222, 32)];
-  return [rocks(53, 43), garden(127, 37), fort(222, 32)];
+  if (track === FRIDAY_TRACK) return [garden(93, 33), camels(114, 15), orchard(167, 15)];
+  if (track.bridgeRavine) return [fort(199), rocks(566, 72), garden(692, 46),
+    camp(147, 23), mills(261), hoodoo(411, 32), camels(511), observatory(631)];
+  if (track === WINDCATCHER_TRACK) return [rocks(114, 52), fort(364), garden(553, 50), lake(707, 93),
+    orchard(150, 21), camp(192), mills(267), hoodoo(405), camels(607), observatory(805)];
+  if (track === TUTORIAL_TRACK) return [garden(39, 29), rocks(102, 33), camels(72, 17), camp(172, 14)];
+  if (track === TIME_TRIAL_TRACK) return [lake(54, 44), fort(130, 34), garden(222, 32), mills(24, 18), hoodoo(91, 20), camels(241, 17), orchard(308, 25)];
+  return [rocks(53, 43), garden(127, 37), fort(222, 32), camp(21, 16), camels(88, 19), observatory(308, 25)];
 }
 
 type Horizon = Pick<CameraTransform, 'worldX' | 'viewportWidth' | 'viewportHeight'>;

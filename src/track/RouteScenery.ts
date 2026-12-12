@@ -1,7 +1,7 @@
 import { DustWhirl } from './DustWhirl';
 import { Container, Graphics, MeshPlane, Sprite, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
-import { routeTexture } from '../artwork/routeArt';
+import { ROUTE_FRAMES, routeTexture } from '../artwork/routeArt';
 import type { CameraTransform } from '../camera/FollowCamera';
 import type { GraphicsQuality } from '../config/renderBudget';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
@@ -98,14 +98,37 @@ function landscape(art: GameArtwork, view: Viewpoint, track: TrackDefinition) {
   image.tint = evening ? 0xfac1c9 : 0xfff2da;
   image.width = view.width;
   image.height = view.width * image.texture.height / image.texture.width;
-  const toy = track === FRIDAY_TRACK ? kite() : undefined;
+  const near = ROUTE_FRAMES[view.art][0] === 'routeWaypoints';
+  const toy = track === FRIDAY_TRACK && view.art === 'oasis' ? kite() : undefined;
   if (toy) {
     // Tie the string behind the palm on the left bank, clear of the water.
     toy.rig.position.set(-43, -16);
     group.addChild(toy.rig);
   }
   group.addChild(image, bank(art, view, evening));
+  if (near) {
+    const contact = new Sprite({ texture: art.groundContact, anchor: .5, alpha: .58 });
+    contact.setSize(view.width * 1.2, 19);
+    contact.y = -4;
+    group.addChild(contact);
+  }
   const ripples: Sprite[] = [];
+  if (view.art === 'orchard') {
+    for (let i = 0; i < 6; i++) {
+      const sun = new Sprite({ texture: Texture.WHITE, anchor: .5, tint: 0xfff1bc });
+      sun.position.set(-12 + i * 19, -8.7 - (i * 3) % 4);
+      sun.height = 1.1;
+      group.addChild(sun);
+      ripples.push(sun);
+    }
+  }
+  let glint: Graphics | undefined;
+  if (view.art === 'observatory') {
+    glint = new Graphics();
+    glint.poly([0, -9, 1, -1, 7, 0, 1, 1, 0, 9, -1, 1, -7, 0, -1, -1]).fill(0xfff5c2);
+    glint.position.set(-35, -101);
+    group.addChild(glint);
+  }
   if (view.art === 'oasis' || view.art === 'saltLake') {
     const pool = view.art === 'oasis';
     for (let i = 0; i < (pool ? 10 : 18); i++) {
@@ -118,7 +141,7 @@ function landscape(art: GameArtwork, view: Viewpoint, track: TrackDefinition) {
       ripples.push(gleam);
     }
   }
-  return { view, group, toy, ripples };
+  return { view, group, toy, ripples, glint };
 }
 
 export class RouteScenery {
@@ -162,12 +185,16 @@ export class RouteScenery {
       cliffs.position.set(centre, 369 * unit);
     }
     const animate = !reduced && quality !== 'low';
-    for (const { view, group, toy, ripples } of this.scenes) {
+    for (const { view, group, toy, ripples, glint } of this.scenes) {
       const centre = sceneX(cam, view.x, view.radius, view.width);
       group.visible = inFrame(centre, (view.width / 2 + BANK_EXTENSION) * unit, cam.viewportWidth);
       if (!group.visible) continue;
       group.position.set(centre, view.base * unit);
       group.scale.set(unit);
+      if (glint) {
+        glint.visible = animate;
+        glint.scale.set(Math.max(0, Math.sin(time * 3.5)) ** 6);
+      }
       if (toy) {
         toy.rig.rotation = animate ? .09 * Math.sin(1.7 * time) : 0;
         toy.sail.rotation = -.32 + (animate ? .24 * Math.sin(2.8 * time) : 0);
@@ -178,7 +205,7 @@ export class RouteScenery {
         if (!gleam.visible) continue;
         const light = .5 + .5 * Math.sin(time * (2.5 + i % 4 * .33) + i * 2.6);
         gleam.alpha = light * light * .82;
-        gleam.width = 3 + (7 + i % 5 * 4) * light;
+        gleam.width = view.art === 'orchard' ? 2 + light * 5 : 3 + (7 + i % 5 * 4) * light;
       }
     }
   }

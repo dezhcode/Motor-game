@@ -34,6 +34,25 @@ describe('Painted route landmarks', () => {
     expect(bytes).toBeLessThan(1_000_000);
   });
 
+  it('keeps every new waypoint inside its own transparent frame and reachable on a route', () => {
+    const data = readFileSync('public/assets/art/' + PAINTED_ART.routeWaypoints);
+    expect(data.length).toBeLessThan(600_000);
+    expect(data.toString('ascii', 8, 16)).toBe('WEBPVP8X');
+    expect(data[20] & 16).toBe(16);
+    const width = 1 + data.readUIntLE(24, 3), height = 1 + data.readUIntLE(27, 3);
+    const frames = Object.entries(ROUTE_FRAMES).filter(([, [key]]) => key === 'routeWaypoints');
+    expect(frames).toHaveLength(6);
+    const views = rides.flatMap(routePlan);
+    for (const [name, [, x, y, w, h]] of frames) {
+      expect(views.some(view => view.art === name)).toBe(true);
+      expect(x + w).toBeLessThan(width);
+      expect(y + h).toBeLessThan(height);
+      for (const [other, [, a, b, c, d]] of frames) {
+        if (name !== other) expect(x + w < a || a + c < x || y + h < b || b + d < y).toBe(true);
+      }
+    }
+  });
+
   it('gives each ride a distinct sequence with space at the big jumps', () => {
     const routes = rides.map(track => routePlan(track));
     expect(new Set(routes.map(views => views.map(v => v.art).join(','))).size).toBe(rides.length);
