@@ -1,0 +1,73 @@
+.friday-entry, .friday-board button:not(.front-button) {
+  font: 800 30px/1.35 var(--game-font);
+  color: var(--front-cream);
+  border: 2px solid #92bdb17a;
+  border-radius: 16px;
+  background: linear-gradient(122deg,#29504d,#14363a);
+  box-shadow: inset 0 2px #fff1, 0 5px 0 #0d1e21, 0 8px 20px #06171c61;
+}
+.friday-entry {
+  display:flex; align-items:center; gap:18px; padding:1px 2px 1px 18px;
+  border-color:#e7bd79; border-radius:44px 10px 10px 44px; color:#ffeabf;
+}
+.front-menu .friday-portrait {
+  position:relative; display:block; overflow:hidden; flex:none;
+  width:76px; height:76px; object-fit:cover; border-radius:50%; background:#f5c47f;
+  border:3px solid #ffda8c; box-shadow:0 3px 6px #0e1b1fa1;
+}
+.friday-entry b,.friday-task strong { color:#ffcf72; font-size:27px; white-space:nowrap; }
+.friday-entry:active, .friday-board button:active:not(:disabled) { transform:translateY(3px); }
+.front-screen-weekly .front-title { clip-path:inset(100%); width:1px; height:1px; overflow:hidden; }
+.friday-board {
+  position:absolute; inset:132px var(--front-pad) 145px; display:grid;
+  grid-template-columns:1.13fr 1fr; gap:35px;
+}
+.friday-goals { display:grid; grid-auto-rows:1fr; grid-template-rows:101px; gap:14px; }
+.friday-goals header { display:flex; align-items:center; gap:22px; padding-inline-start:8px; }
+.friday-goals header .friday-portrait { width:96px; height:96px; }
+.friday-goals header h2 { font-size:40px; color:var(--front-gold); }
+.friday-goals header p { font-size:25px; color:var(--front-muted); }
+.friday-task,.friday-tip { display:flex; align-items:center; gap:20px; padding:0 25px; text-align:right; }
+.friday-task > div,.friday-tip > div { flex:1; }
+.friday-task canvas { width:103px; transform:rotate(-6deg); filter:drop-shadow(0 5px 3px #08191b99); }
+.friday-board .friday-task[aria-pressed=true] {
+  border-color:#ffcf7e; background:linear-gradient(100deg,#345555,#275754 69%,#706043);
+}
+.friday-task span, .friday-tip span { color:var(--front-muted); font-size:24px; }
+.friday-task .friday-check { color:#143b37; border-radius:50%; background:#93efb3; padding:8px; }
+.friday-check .front-icon { width:36px; height:36px; }
+.friday-progress { height:10px; background:#091d23; border-radius:6px; margin:8px 0 3px; }
+.friday-progress i { display:block; height:100%; border-radius:inherit; background:linear-gradient(#b4ffca,#48c8aa); }
+.friday-tip { font-size:26px; border-bottom:2px solid #acd8c538; padding:0 8px; gap:12px; }
+.friday-tip span { display:flex; gap:8px; align-items:center; }
+.friday-tip strong { font-size:23px; color:var(--front-gold); }
+.friday-bike {
+  background:#132f33; border-radius:22px; border:2px solid #a4bc9977; overflow:hidden;
+  box-shadow:0 9px 0 #0a1b1e, 0 12px 30px #091d2059; display:grid; grid-template-rows:1fr 126px;
+}
+.friday-view {
+  position:relative; overflow:hidden;
+  background:radial-gradient(ellipse at 65% 53%,#fff1c0, transparent 55%),
+    linear-gradient(#589698,#ffe7b2 47%,#ffca87 76%,#c67e4a 80%,#ba673e 90%,#8e492c);
+}
+.friday-view img { position:absolute; width:116%; left:-8%; bottom:21%; opacity:.7; }
+.friday-view::before {
+  content:""; position:absolute; bottom:0; left:12%; right:12%; height:11%;
+  background:radial-gradient(ellipse,#451f17bb 15%,transparent 69%);
+}
+.friday-view canvas { position:absolute; width:74%; height:92%; object-fit:contain; object-position:center bottom; bottom:3%; left:13%; }
+.friday-view b { position:absolute; top:0; right:0; font-size:29px; border-radius:0 0 0 18px; background:#123337db; padding:7px 24px; }
+.friday-board .friday-view button {
+  position:absolute; top:42%; width:76px; height:90px; display:grid; place-items:center; right:10px; background:#123337db;
+}
+.friday-board .friday-view button:last-child { left:10px; right:auto; }
+.friday-view .front-icon { width:48px; height:48px; }
+.friday-equip { display:flex; align-items:center; justify-content:space-between; padding:0 22px; font-size:26px; text-align:center; }
+.friday-equip b { display:block; color:var(--front-gold); }
+.friday-board .friday-equip .front-button { min-height:84px; font-size:29px; padding-inline:20px; }
+.front-menu .skill-record { color:#ffc977; margin:12px 0 22px; font-size:28px; }
+.front-screen-records .front-records { top:216px; width:770px; font-size:25px; }
+
+.front-menu .friday-portrait img {
+  position:absolute; top:5%; left:50%; width:245%; max-width:none; transform:translateX(-50%);
+}

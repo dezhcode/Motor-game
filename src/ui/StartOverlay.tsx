@@ -10,8 +10,9 @@ import { MenuCanvas } from './MenuCanvas';
 import { MenuButton, MenuCoin, MenuIcon, menuArt, menuNumber } from './MenuControls';
 import { ChapterMenu, ModeMenu, StageMenu } from './CampaignMenus';
 import './front-menu.css';
+import { FridayBoard, SkillRecord, WeeklyEntry } from './FridayBoard';
 
-type RegularMenu = 'home' | 'modes' | 'chapters' | 'stages' | 'garage' | 'records';
+type RegularMenu = 'home' | 'modes' | 'chapters' | 'stages' | 'garage' | 'records' | 'weekly';
 export type MenuScreen = RegularMenu | 'story' | 'bridge-story' | 'windcatcher-story';
 
 interface Props {
@@ -34,7 +35,7 @@ interface Props {
 
 const titles: Record<RegularMenu, string> = {
   home: 'کویرسوار', modes: 'انتخاب حالت', chapters: 'انتخاب فصل',
-  stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من',
+  stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من', weekly: 'چالش‌های جمعه',
 };
 
 export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBack, onProgress, onUpgradeSuccess, onStart, onTimeTrial, onReplayStory, onBridgeStory, onWindcatcherStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
@@ -84,7 +85,7 @@ export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBac
       <img className="front-background" src={background} alt="" draggable={false} />
       <MenuCanvas>
         <header className="front-topbar">
-          {home ? <span /> : <div className="front-location">
+          {home ? <WeeklyEntry open={() => onNavigate('weekly')} /> : <div className="front-location">
             <img src={menuArt('home/logo')} alt="کویرسوار" />
             {screen === 'stages' ? FRIDAY_TITLE : screen === 'chapters' ? 'داستان' : titles[screen]}
           </div>}
@@ -133,14 +134,16 @@ export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBac
             }
           }}
           onTest={() => { onProgress(selectVehicle(preview)); onTestVehicle(); }} />}
+        {screen === 'weekly' && <FridayBoard back={onBack} race={onTimeTrial} />}
         {screen === 'records' && <>
           <article className="front-records">
             <h2>بهترین زمان کویر مرکزی</h2>
             <strong dir="ltr">{bestTimeMs === null ? '--:--.--' : formatTimeEnglish(bestTimeMs)}</strong>
             {bestTimeMs === null && <p>مسیر را کامل کن و اولین رکوردت را ثبت کن.</p>}
             {trialBest !== null && <p>رکورد زمانی <bdi dir="ltr">{formatTimeEnglish(trialBest)}</bdi></p>}
+            <SkillRecord />
           </article>
-          <footer className="front-footer"><div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسابقه</MenuButton><MenuButton onClick={onBack}>برگشت</MenuButton></div></footer>
+          <footer className="front-footer"><div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسابقه</MenuButton><MenuButton icon="clock" onClick={onTimeTrial}>مسابقهٔ زمانی</MenuButton><MenuButton onClick={onBack}>برگشت</MenuButton></div></footer>
         </>}
         {notice && <div className="front-notice" role="status">{notice}</div>}
       </MenuCanvas>
