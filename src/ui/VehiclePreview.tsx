@@ -55,7 +55,10 @@ export const VehiclePreview: React.FC<{ id: VehicleId; garage?: boolean }> = ({
     <div
       className="vehicle-preview"
       ref={frame}
-      style={{ "--vehicle-ratio": `${width}/${height}` } as React.CSSProperties}
+      style={{
+        "--vehicle-ratio": `${width}/${height}`,
+        "--tire-inset": `${100 * (height - axles[0].y - radius) / height}%`,
+      } as React.CSSProperties}
       role="img"
       aria-label={VEHICLES[id].name}
     >

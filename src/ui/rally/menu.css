@@ -1,0 +1,295 @@
+@font-face {
+  font-family: Rally;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/assets/fonts/vazirmatn-arabic-700-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF,U+0750-077F,U+08A0-08FF,U+2000-206F,U+FB50-FDFF,U+FE70-FEFF;
+}
+@font-face {
+  font-family: Rally;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/assets/fonts/vazirmatn-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF;
+}
+@font-face {
+  font-family: Rally;
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("/assets/fonts/vazirmatn-arabic-900-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF,U+0750-077F,U+08A0-08FF,U+2000-206F,U+FB50-FDFF,U+FE70-FEFF;
+}
+@font-face {
+  font-family: Rally;
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("/assets/fonts/vazirmatn-latin-900-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF;
+}
+
+.rally-ui {
+  --gold: #ffbf4a;
+  --butter: #fff0c7;
+  font: 700 30px/1.26 Rally, var(--game-font);
+  touch-action: manipulation;
+  color: var(--butter);
+}
+.front-frame.rally-ui { overflow: hidden; isolation: isolate; background: #09282b; }
+.rally-ui * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.rally-ui .screen,.rally-ui .fill,.rally-ui .menu-header,.rally-ui .shade { position: absolute; inset: 0; }
+.rally-ui b,.rally-ui strong,.rally-ui h1,.rally-ui h2,.rally-ui h3,.rally-ui p,.rally-ui small { margin: 0; }
+.rally-ui b,.rally-ui strong,.rally-ui h1,.rally-ui h2,.rally-ui h3 { font-weight: 900; }
+.rally-ui img,.rally-ui svg { display: block; pointer-events: none; flex: none; }
+.rally-ui button { color: inherit; cursor: pointer; background: none; font: inherit; line-height: 1; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; position: relative; transition: scale .15s,filter .15s; flex: none; }
+.rally-ui button:focus-visible { outline: 5px solid white; outline-offset: 6px; border-radius: 20px; }
+@media (hover:hover){.rally-ui button:hover { filter: brightness(1.09) drop-shadow(0 3px 4px #fff3); scale: 1.027; }}
+.rally-ui button:active { scale: .96; filter: brightness(.93); }
+.rally-ui .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rally-ui .fill { pointer-events: none; width: 100%; height: 100%; }
+.rally-ui .ico { width: 44px; height: 44px; overflow: visible; }
+.rally-ui .stamp { width: 70px; height: 70px; filter: drop-shadow(0 4px 1px #08212699); }
+.rally-ui .btn { width: 292px; height: 100px; filter: drop-shadow(0 7px 4px #27171258); font-size: 38px; font-weight: 900; isolation: isolate; white-space: nowrap; line-height: 1.3; }
+.rally-ui .plate { position: absolute; width: 100%; height: 100%; inset: 0; z-index: -1; overflow: visible; }
+.rally-ui .btnIn { display: flex; gap: 14px; align-items: center; justify-content: center; padding-bottom: 7px; text-shadow: 0 3px #06282b; }
+.rally-ui .btn.sunny { color: #402019; }
+.rally-ui .sunny .btnIn { text-shadow: 0 2px #fff5b4; }
+.rally-ui .btn.sunny .ico { width: 50px; height: 50px; }
+.rally-ui .round,.rally-ui .wallet { display: flex; align-items: center; justify-content: center; background: linear-gradient(154deg,#536c6d,#223d43 35%,#122b32 75%,#243639); border: 5px solid #111d23; border-radius: 100px; box-shadow: inset 0 0 0 3px #ffd795,inset 0 6px 6px 0 #a7dfcf85,0 5px 0 -1px #0e2024,0 9px 10px #3823166b; }
+.rally-ui .round { width: 86px; height: 86px; color: #ffe8b5; }
+.rally-ui .round .ico { filter: drop-shadow(0 3px 0 #071e24); width: 48px; height: 48px; }
+.rally-ui .round.sunny { color: #452516; background: linear-gradient(#ffe785,#ffad24 66%,#e67815); box-shadow: inset 0 0 0 3px #ffecab,inset 0 -6px #cc6419,0 4px 0 #37221e,0 10px 12px #29120c55; }
+.rally-ui .round.sunny .ico { filter: drop-shadow(0 2px 0 #fff1a9); }
+.rally-ui .round.red { background: linear-gradient(#f75c37,#bd2d1f); }
+.rally-ui .bolt { background: linear-gradient(110deg,#fff1ad 0%,#b4a577 40%,#563d2a 41% 55%,#a89168 56%,#f0dfb9); border-radius: 50%; box-shadow: 0 2px 0 #ffffff35,inset 1px -1px 2px #4d301b; border: 2px solid #13272a; display: block; width: 17px; height: 17px; flex: none; }
+.rally-ui .leftTools { position: absolute; top: 35px; left: 45px; display: flex; direction: ltr; align-items: center; gap: 22px; z-index: 3; }
+
+.rally-ui .wallet { padding: 7px 29px 6px 82px; margin-left: 10px; position: relative; min-width: 190px; height: 74px; font-size: 39px; font-weight: 900; direction: rtl; color: #fff4d5; text-shadow: 0 3px #0b2324; line-height: 1; }
+.rally-ui .wallet.large { font-size: 30px; }
+.rally-ui.compact .wallet.large { font-size: 24px; }
+.rally-ui .wallet img { position: absolute; left: -18px; top: -10px; width: 86px; filter: drop-shadow(0 4px 3px #0007); }
+.rally-ui .menu-header { height: 150px; z-index: 5; pointer-events: none; }
+.rally-ui .menu-header button { pointer-events: auto; }
+.rally-ui .back { width: 214px; height: 93px; position: absolute; right: 45px; top: 30px; font-size: 33px; }
+.rally-ui .back .ico { width: 41px; height: 41px; stroke-width: 6; }
+.rally-ui .titleSign { display: flex; gap: 18px; align-items: center; width: max-content; position: absolute; left: 50%; top: 23px; transform: translateX(-50%); filter: drop-shadow(0 4px 0 #0c2123) drop-shadow(0 5px 6px #0a161c69); white-space: nowrap; text-align: center; }
+.rally-ui .titleSign h1 { font-size: 66px; line-height: 1.38; color: #ffefc3; paint-order: stroke fill; -webkit-text-stroke: 9px #102127; text-shadow: 0 5px #0e1e25; }
+.rally-ui .titleSign small { color: #ffcb5c; display: block; line-height: 1; font-size: 28px; paint-order: stroke fill; -webkit-text-stroke: 6px #0f2929; }
+.rally-ui .wing { display: grid; align-content: center; gap: 6px; transform: skewX(20deg); justify-items: end; direction: ltr; width: 83px; }
+.rally-ui .wing:first-child { transform: scaleX(-1) skewX(20deg); }
+.rally-ui .wing i { background: var(--gold); height: 10px; width: 80px; box-shadow: 0 0 0 4px #102127; border-radius: 2px; }
+.rally-ui .wing i:nth-child(2) { width: 60px; background: #ff9238; }
+.rally-ui .wing i:last-child { width: 40px; background: #e55c32; }
+.rally-ui .home .bg { object-position: center 58%; }
+.rally-ui .home .shade { background: linear-gradient(0deg,#101f28a8,transparent 23%),radial-gradient(ellipse at 74% 69%,#65261370,transparent 34%),radial-gradient(ellipse at 34% 50%,#fff5b33d,transparent 48%); }
+.rally-ui .hero { position: absolute; filter: drop-shadow(-10px 16px 10px #4f221e33); width: 57.5%; left: 3.4%; bottom: 6.4%; }
+.rally-ui .heroGround { position: absolute; left: 11%; bottom: 1.5%; width: 50%; height: 8%; background: radial-gradient(ellipse,#431c13a8,transparent 66%); transform: rotate(-1deg); }
+.rally-ui .home .homeMain { position: absolute; height: 100%; top: 0; display: flex; flex-direction: column; align-items: center; right: 9.2%; width: 34.5%; }
+.rally-ui .homeTitle { position: relative; object-fit: contain; filter: drop-shadow(2px 9px 1px #5a2a1580) drop-shadow(0 0 12px #ffedac66); height: 43.1%; width: 89%; }
+.rally-ui .homeStart { width: 96%; transform: rotate(-1.5deg); height: 133px; margin-top: 8px; font-size: 59px; }
+.rally-ui .homeStart .btnIn { gap: 22px; padding-bottom: 12px; }
+.rally-ui .homeStart.sunny .ico { width: 53px; height: 53px; }
+.rally-ui .homeDuo { width: 97%; display: flex; justify-content: space-between; transform: rotate(-1.5deg); margin-top: 17px; }
+.rally-ui .homeDuo .btn { width: 49%; height: 104px; font-size: 37px; }
+.rally-ui .homeDuo .btnIn { gap: 9px; }
+.rally-ui .minors { display: flex; align-items: center; margin-top: 27px; isolation: isolate; position: absolute; left: 40px; bottom: 38px; height: auto; flex-direction: column; gap: 22px; z-index: 2; }
+
+.rally-ui .minors button { font-weight: 900; min-height: 77px; text-shadow: 0 3px 1px #1c1c18; flex-direction: column; gap: 3px; font-size: 24px; width: 114px; height: 114px; background: linear-gradient(145deg,#2c5355,#0e242d); border-radius: 24px; border: 5px solid #142126; box-shadow: inset 0 0 0 3px #f4cf90,inset 0 -7px #14272b,0 6px 0 #152329,0 10px 13px #39181866; }
+
+.rally-ui .minors .ico { width: 49px; height: 49px; color: #ffda8b; }
+.rally-ui .challenge { position: absolute; top: 0; right: 2.1%; width: 161px; height: 185px; display: block; filter: drop-shadow(0 7px 5px #2c1b1366); transform-origin: top; isolation: isolate; }
+.rally-ui .challenge img { position: absolute; width: 91px; left: 35px; top: 17px; filter: drop-shadow(0 5px 1px #61291199); }
+.rally-ui .challenge b { display: block; position: absolute; top: 108px; right: -5px; padding: 8px 0 9px; width: 170px; background: linear-gradient(#28505a,#142a32); border-radius: 8px; border: 4px solid #1c191c; box-shadow: inset 0 0 0 2px #f4c679,0 4px #301d18; color: #ffebbe; font-size: 25px; white-space: nowrap; transform: rotate(-4deg); }
+.rally-ui .continue { position: absolute; text-align: right; justify-content: flex-start; filter: drop-shadow(0 9px 5px #2a171880); isolation: isolate; left: auto; right: 11.2%; width: 30%; bottom: 40px; height: 116px; transform: rotate(-1.5deg); }
+.rally-ui .continue .pic { transform: rotate(4deg); border: 6px solid #ffe4a3; box-shadow: 0 0 0 4px #112c30,0 6px 4px #112c308c; border-radius: 10px; overflow: hidden; background: #d58445; margin-top: -10px; width: 154px; height: 112px; margin-right: 21px; }
+.rally-ui .continue .pic img { object-fit: cover; width: 100%; height: 100%; object-position: 53% center; }
+.rally-ui .continue .info { display: flex; flex-direction: column; margin-right: 25px; padding-bottom: 7px; gap: 1px; }
+.rally-ui .continue small { color: #a6e2d5; font-size: 25px; }
+.rally-ui .continue strong { line-height: 1.3; color: #ffdc84; font-size: 38px; }
+.rally-ui .continue .ico { color: #f9c573; position: absolute; width: 44px; left: 34px; }
+@media (prefers-reduced-motion:no-preference){
+ .rally-ui .homeTitle { animation: ks-drift 5s ease-in-out infinite; }
+ .rally-ui .challenge img { animation: ks-hang 6s ease-in-out infinite; }
+ .rally-ui .screen { animation: ks-appear .24s ease-out; }
+ @keyframes ks-drift{50%{transform:translateY(-5px) rotate(-.5deg)}}
+ @keyframes ks-hang{50%{transform:rotate(2.4deg)}}
+ @keyframes ks-appear{from{opacity:.55;scale:1.012}to{opacity:1;scale:1}}
+}
+.rally-ui .homeDuo .stamp { width: 60px; height: 60px; }
+.rally-ui.compact .home .homeMain { right: 7.8%; width: 36.4%; }
+.rally-ui.compact .homeTitle { width: 84%; }
+.rally-ui.compact .hero { width: 60%; left: 1.75%; bottom: 10%; }
+.rally-ui.compact .challenge { right: 1.5%; width: 140px; }
+.rally-ui.compact .challenge b { width: 155px; }
+.rally-ui.compact .challenge img { left: 24px; }
+.rally-ui.compact .continue { right: 9.4%; width: 32.6%; }
+
+
+.rally-ui .atlas { background: #eeb258; color: #2d2222; }
+.rally-ui .atlas button { color: var(--butter); }
+.rally-ui .atlas .round { color: #ffe8b5; }
+.rally-ui .atlas button.sunny { color: #402019; }
+.rally-ui .atlas .chTitle { width: 459px; height: 77px; position: absolute; left: 50%; top: 125px; transform: translateX(-50%) rotate(-1deg); font-size: 30px; font-weight: 900; gap: 21px; padding-bottom: 7px; isolation: isolate; }
+.rally-ui .chTitle span { color: #ffcb54; border-left: 2px solid #d5bd7999; padding: 4px 0 4px 22px; }
+.rally-ui .chTitle .ico { width: 30px; height: 30px; }
+.rally-ui .atlas .mapTools { position: absolute; left: 275px; bottom: 66px; font-size: 33px; width: 227px; height: 94px; }
+.rally-ui .mapTools .stamp { width: 54px; height: 54px; }
+.rally-ui .pin { position: absolute; width: 298px; height: 276px; transform: translate(-50%,-58%); flex-direction: column; justify-content: space-between; pointer-events: auto; }
+.rally-ui .pin b,.rally-ui .pinMark { pointer-events: all; }
+.rally-ui .pin b { background: #133d3c; position: absolute; top: 185px; display: block; font-size: 33px; white-space: nowrap; line-height: 1.55; padding: 0 24px 2px; color: #ffefbd; box-shadow: 0 0 0 4px #32241c,0 6px 0 2px #793a20,0 8px 10px #51261855; border: 3px solid #f1c47b; border-radius: 11px; transform: rotate(-3deg); }
+.rally-ui .pinMark { position: absolute; right: 4px; top: 36px; width: 85px; height: 85px; border: 6px solid #482618; background: linear-gradient(#2db89b,#076053); border-radius: 50%; display: grid; place-items: center; box-shadow: 0 6px #54281199,inset 0 0 0 4px #ffecab; }
+.rally-ui .pinMark .ico { stroke-width: 6; color: #ffebb0; width: 52px; height: 52px; }
+.rally-ui .pin.locked b,.rally-ui .locked .pinMark { background: linear-gradient(#655049,#393532); color: #e8c996; }
+.rally-ui .pin.activeStage .pinMark { background: none; box-shadow: none; border: 0; width: 134px; height: 156px; right: 82px; top: -7px; filter: drop-shadow(0 7px 4px #36150c55); }
+.rally-ui .pinMark img { position: absolute; top: 35px; left: 36px; width: 66px; transform: rotate(8deg); }
+.rally-ui .pin.chosen b { background: #ffbc37; color: #47221b; border-color: #fff1a7; font-size: 39px; top: 239px; }
+.rally-ui .pin.village.chosen b,.rally-ui .pin.wind.chosen b { top: 192px; }
+.rally-ui .pin.activeStage:after { position: absolute; content: ''; top: 135px; width: 76px; height: 19px; border-radius: 50%; border: 5px solid #fffaac; box-shadow: 0 0 12px #fff3a1; }
+.rally-ui.compact .pinMark { right: 13px; }
+.rally-ui .paper { position: absolute; right: 3.3%; top: 171px; width: 28.2%; height: 597px; background: linear-gradient(115deg,#ffecc8,#ffda93 90%); border: 4px solid #683923; border-radius: 19px 13px 15px 11px; box-shadow: 0 5px 0 #f7ce80,0 10px 0 #a86e41,1px 14px #4c3522,-8px 22px 23px #4f1d145c,inset 0 0 36px #a9633533; transform: rotate(1.7deg); padding: 27px 28px; color: #41271c; }
+.rally-ui .paper:before { content: ''; position: absolute; inset: 10px; border: 2px dashed #9f592db8; border-radius: 10px; pointer-events: none; }
+.rally-ui .paperPic { position: relative; width: 100%; height: 223px; box-shadow: 0 0 0 4px #562f20,0 6px 1px #ae7543; border: 6px solid #fff9db; border-radius: 5px; }
+.rally-ui .tape { position: absolute; top: -33px; left: 50%; width: 157px; height: 44px; background: repeating-linear-gradient(90deg,#ffdf9077,#f3c56da3 6px),#ffe9a8b8; transform: translateX(-50%) rotate(-6deg); box-shadow: 0 3px #8f593533; clip-path: polygon(2% 0,100% 0,98% 20%,100% 36%,98% 51%,100% 84%,98% 100%,0 100%,2% 42%,0 22%); }
+.rally-ui .bookLabel { position: absolute; right: -20px; bottom: 11px; display: flex; align-items: center; gap: 8px; color: #fff4c9; font-size: 25px; padding: 8px 22px; background: #a8301e; border: 3px solid #541e19; border-radius: 7px; transform: rotate(-3deg); box-shadow: 0 3px #612719; }
+.rally-ui .bookLabel .ico { width: 30px; height: 30px; }
+.rally-ui .detailHd { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 26px 0 10px; border-bottom: 3px dashed #b88249; }
+.rally-ui .detailHd h2 { font-size: 45px; }
+.rally-ui .detailHd b { display: flex; align-items: center; gap: 8px; font-size: 27px; color: #77421f; }
+.rally-ui .detailHd .ico { width: 34px; height: 34px; }
+.rally-ui .paper p { margin: 15px 0; font-size: 29px; line-height: 1.58; }
+.rally-ui .ticketCta { width: 90%; position: absolute; bottom: 30px; right: 5%; height: 105px; font-size: 43px; transform: rotate(-2.2deg); }
+.rally-ui .ticketCta .ico { width: 38px!important; height: 38px!important; }
+.rally-ui.compact .paper { width: 29%; right: 2.55%; height: 600px; }
+.rally-ui.compact .detailHd h2 { font-size: 37px; }
+.rally-ui.compact .detailHd b { font-size: 24px; }
+.rally-ui.compact .paper p { font-size: 26px; }
+
+
+.rally-ui .modes .bg { filter: none; }
+.rally-ui .modes .shade { background: linear-gradient(#0d414999,#c17f2814 45%,#451e19a8),radial-gradient(ellipse,#ffdf8199,transparent 71%); }
+.rally-ui .posters { position: absolute; top: 166px; display: flex; justify-content: space-between; align-items: center; width: 88%; left: 6%; height: 520px; gap: 2.5%; }
+.rally-ui .poster { position: relative; width: 31.6%; height: 100%; isolation: isolate; transform: skewX(-5deg); border-radius: 29px; overflow: visible; background: #e8c179; box-shadow: 0 0 0 7px #12262a,0 11px 0 4px #0e2225,0 16px 21px #311b1677; border: 6px solid #ffdd90; }
+.rally-ui .postLayer { position: relative; width: 100%; height: 100%; overflow: hidden; border: 5px solid #0b2028; border-radius: 22px; background: #1a3033; }
+.rally-ui .postLayer:before { content: ''; position: absolute; inset: 0 -9% 12%; background-image: var(--post); background-size: cover; background-position: center 55%; transform: skewX(5deg); }
+.rally-ui .vignette { position: absolute; inset: 0; background: linear-gradient(transparent 46%,#13182533 63%,#0a1e23 85%,#142f35 100%); }
+.rally-ui .posterTitle { position: absolute; inset: auto 2% 16%; height: 106px; transform: skewX(5deg) rotate(-2deg); isolation: isolate; display: flex; align-items: center; justify-content: center; padding-bottom: 7px; gap: 14px; font-size: 52px; font-weight: 900; text-shadow: 0 4px #152127; filter: drop-shadow(0 6px 3px #1620278a); }
+.rally-ui .posterTitle>.ico { position: absolute; left: 34px; width: 32px; color: #ffda8b; }
+.rally-ui .posterTitle .seal>svg { width: 64px; height: 64px; color: #ffda8b; }
+.rally-ui .poster p { position: absolute; bottom: 23px; width: 100%; font-size: 28px; line-height: 1.55; transform: skewX(5deg); text-align: center; color: #ffefd0; }
+.rally-ui .modeBottom { position: absolute; inset: auto 6% 27px; display: flex; align-items: center; justify-content: space-between; }
+.rally-ui .modeBottom .btn { width: 241px; height: 90px; font-size: 33px; }
+.rally-ui .modeBottom .stamp { width: 48px; height: 48px; }
+.rally-ui .upcoming { display: flex; gap: 17px; align-items: center; font-size: 31px; color: #fee3b2; background: #172b30df; border-radius: 42px; padding: 8px 26px; box-shadow: 0 3px #1c181b99; }
+.rally-ui .upcoming small { color: #ffa959; font-size: 25px; border-right: 2px solid #dbb87469; padding-right: 18px; }
+.rally-ui.compact .poster p { font-size: 24px; }
+.rally-ui.compact .posterTitle { font-size: 41px; }
+.rally-ui.compact .posters { width: 91%; left: 4.5%; }
+.rally-ui .garage .bg { object-position: center; }
+.rally-ui .garage .shade { background: radial-gradient(ellipse at 29% 42%,#ffa83b38 12%,#eb922114 33%,#130f1799 80%),linear-gradient(90deg,transparent 56%,#130e11af); }
+.rally-ui .bay { position: absolute; left: 1.8%; top: 0; width: 58.3%; height: 100%; display: flex; align-items: center; flex-direction: column; }
+.rally-ui .nameplate { position: absolute; display: flex; align-items: center; gap: 29px; padding: 11px 22px 10px; background: linear-gradient(171deg,#326962,#14464b 54%,#163941); border-radius: 15px; box-shadow: 0 6px #30201a,0 12px 12px #29171299,inset 0 0 0 3px #ffda84; border: 5px solid #142226; font-size: 38px; font-weight: 900; text-shadow: 0 3px #0d2222; transform: rotate(-2.2deg); top: 116px; }
+.rally-ui .machine { position: absolute; width: 98%; top: 218px; height: 467px; }
+.rally-ui .bike { position: absolute; width: 81%; height: 95%; bottom: 9.5%; left: 9.5%; object-fit: contain; filter: drop-shadow(2px 6px 4px #190e086e); }
+.rally-ui .bike.sport { width: 89%; left: 5.5%; }
+.rally-ui .plinth { position: absolute; left: 0; bottom: -6%; width: 100%; height: 32%; }
+.rally-ui .bay .round { position: absolute; top: 430px; width: 80px; height: 80px; }
+.rally-ui .prev { left: 0; }
+.rally-ui .next { right: 0; }
+.rally-ui .garActions { position: absolute; bottom: 28px; width: 82%; display: flex; justify-content: center; gap: 22px; }
+.rally-ui .garActions .btn:first-child { width: 54%; height: 106px; font-size: 41px; }
+.rally-ui .garActions .choose { height: 106px; width: 38%; font-size: 37px; }
+.rally-ui .rack { position: absolute; right: 3.3%; top: 153px; width: 35%; height: 640px; border: 7px solid #151e20; border-radius: 29px; background: linear-gradient(152deg,#285056,#142e35 48%,#112227); box-shadow: 0 8px #0c1719,-6px 17px 26px #180f0cb8,inset 0 0 0 3px #dfb475,inset 0 0 10px 6px #ffd47818; padding: 0 23px; }
+.rally-ui .rackHeader,.rally-ui .rackFoot { height: 86px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+.rally-ui .rackHeader b { display: flex; align-items: center; gap: 15px; font-size: 40px; text-shadow: 0 3px #101c20; color: #ffda89; }
+.rally-ui .rackHeader .stamp { width: 56px; height: 56px; }
+.rally-ui .rackFoot { height: 33px; }
+.rally-ui .rackFoot span { width: 85px; height: 8px; background: repeating-linear-gradient(110deg,#b89464 0 12px,transparent 12px 17px); opacity: .8; }
+.rally-ui .part { display: flex; height: 101px; gap: 18px; align-items: center; position: relative; border-top: 2px solid #fae4b535; box-shadow: inset 0 2px #0f202596; }
+.rally-ui .piece { width: 14%; height: 81px; object-fit: contain; filter: drop-shadow(0 4px 3px #091519a8); }
+.rally-ui .partData { flex: 1; }
+.rally-ui .partData>div { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.rally-ui .partData b { font-size: 33px; font-weight: 900; }
+.rally-ui .partData small { font-size: 23px; color: #9bd5c6; }
+.rally-ui .ticks { height: 25px; display: flex; gap: 5px; padding: 3px 4px; background: #0d1d23; border-radius: 6px; box-shadow: 0 2px #f4edd32d; }
+.rally-ui .ticks i { flex: 1; background: #385154; box-shadow: inset 0 2px 1px #0a161c77; border-radius: 3px; transform: skewX(-9deg); }
+.rally-ui .ticks .on { background: linear-gradient(#adf0cc,#43ceb0 51%,#10a591 52%,#21816e); box-shadow: inset 0 1px #d4ffaf; }
+.rally-ui .buy { width: 29%; font-size: 32px; height: 81px; }
+.rally-ui .buy .btnIn { gap: 7px; }
+.rally-ui .buy img { width: 40px; }
+.rally-ui.compact .rack { width: 36.4%; right: 2%; padding: 0 16px; }
+.rally-ui.compact .part { gap: 12px; }
+.rally-ui.compact .partData b { font-size: 29px; }
+.rally-ui.compact .buy { font-size: 28px; }
+.rally-ui.compact .garActions { width: 89%; }
+.rally-ui.compact .garActions .btn:first-child { font-size: 36px; }
+.rally-ui.compact .bike { width: 77%; left: 11.5%; object-position: center bottom; }
+.rally-ui.compact .bike.sport { width: 88%; left: 6%; }
+.rally-ui .p0 .postLayer:before { bottom: 22%; background-position: 49% 9%; }
+.rally-ui .p1 .postLayer:before { inset: 0 -43% 10% -8%; background-position: left 45%; }
+.rally-ui .clockArt,.rally-ui .jumpArt { position: absolute; }
+.rally-ui .clockArt { width: 53%; left: 18%; bottom: 36%; transform: rotate(-13deg) skewX(5deg); }
+.rally-ui .jumpArt { width: 102%; left: -2%; bottom: 33%; transform: skewX(5deg) rotate(-5deg); }
+.rally-ui .poster,.rally-ui .hero,.rally-ui .paperPic img,.rally-ui .continue .pic img { image-rendering: auto; }
+.rally-ui.compact .ticketCta { font-size: 37px; }
+.rally-ui .paperGrain { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: .205; }
+.rally-ui.compact .clockArt { width: 61%; bottom: 37%; }
+.rally-ui.compact .p0 .postLayer:before { inset: 0 -6% 25%; background-position: 49% 15%; }
+@media (prefers-reduced-motion:reduce){.rally-ui * { animation: none!important; transition: none!important; }}
+
+.rally-ui .wallet img, .rally-ui .buy img { height: auto; }
+.rally-ui .homeTitle img { width: 100%; height: 100%; object-fit: contain; }
+.rally-ui .challenge-dots { position: absolute; bottom: 14%; left: 50%; transform: translateX(-50%); display: flex; gap: 7px; }
+.rally-ui .challenge-dots i { width: 10px; height: 10px; border-radius: 50%; background: #5b2115; }
+.rally-ui .challenge-dots .earned { background: #fff7aa; box-shadow: 0 0 4px #ffbd52; }
+.rally-ui .continue strong { white-space: nowrap; }
+.rally-ui.compact .continue strong { font-size: 32px; }
+.rally-ui.compact .continue .pic { width: 128px; }
+.rally-ui.compact .continue .info { margin-right: 17px; }
+.rally-ui .machine .vehicle-preview { position: absolute; left: 16%; width: 68%; height: 97%; bottom: 13.2%; }
+/* The shadow lies at y=60 in the 150-unit plinth. Account for transparent space below the tires. */
+.rally-ui .machine .vehicle-image-layers { top: auto; bottom: 0; transform: translate(-50%, var(--tire-inset)); }
+.rally-ui .garActions .btn.purchase { width: 80%; max-width: 550px; }
+.rally-ui button:disabled { filter: saturate(.35) brightness(.83); cursor: default; scale: 1; }
+.rally-ui .purchaseHint { height: 505px; display: flex; flex-direction: column; gap: 24px; align-items: center; justify-content: center; text-align: center; }
+.rally-ui .purchaseHint .ico { width: 88px; height: 88px; }
+.rally-ui .purchaseHint b { color: var(--gold); }
+.rally-ui .front-notice { z-index: 6; pointer-events: none; bottom: 164px; }
+.rally-ui .chapters .mapTools { position: absolute; right: 6%; bottom: 27px; width: 227px; height: 94px; font-size: 33px; }
+.rally-ui .chapters .front-cover { position: absolute; width: 116%; height: 85%; left: -8%; top: -3%; transform: skewX(5deg); }
+.rally-ui .chapters .poster:disabled { filter: none; }
+.rally-ui .chapters .poster:disabled .vignette { background: linear-gradient(#14222864, #172b3270 44%, #0a1e23 85%); }
+.rally-ui .chapters .posterTitle { font-size: 42px; }
+.rally-ui.compact .chapters .posterTitle { font-size: 35px; }
+.rally-ui .paperGrain { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='144'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+.rally-ui .details-toggle { position: absolute; left: -20px; top: -19px; width: 82px; height: 82px; border-radius: 50%; background: linear-gradient(#36565d,#112831); border: 4px solid #331e15; box-shadow: inset 0 0 0 3px #ffd795,0 5px #4f2d1f; }
+.rally-ui .stageDetails { display: grid; gap: 16px; margin-block: 20px; font-size: 27px; }
+.rally-ui .stageDetails ul { margin: 0; list-style: none; padding: 0; }
+.rally-ui .stageDetails li, .rally-ui .stageDetails div { display: flex; justify-content: space-between; gap: 6px; border-bottom: 2px dashed #aa723f; padding: 12px 0; }
+.rally-ui .stageDetails li strong { color: #155756; white-space: nowrap; }
+.rally-ui .stageDetails .btn { margin: 52px auto; font-size: 34px; }
+.rally-ui .stageDetails .caravan-medal { display: flex; align-items: center; gap: 14px; }
+.rally-ui .stageDetails .caravan-medal img { width: 58px; }
+.rally-ui.compact .stageDetails { font-size: 24px; }
+.rally-ui .pin.wind.activeStage { z-index: 1; }
+.rally-ui .pin.wind.activeStage .pinMark { top: -10px; right: 72px; transform: translate(60px,32px) scale(.8); }
+.rally-ui .pin.wind.activeStage:after { transform: translate(50px,16px); }
+.rally-ui .journal-scene { opacity: .43; }
+.rally-ui .front-footer { position: absolute; bottom: 24px; inset-inline: var(--front-pad); display: flex; justify-content: center; gap: 30px; }
+.rally-ui .front-footer .btn { width: 390px; font-size: 36px; }
+.rally-ui .front-footer .btn:last-child { width: 420px; }
+.rally-ui .front-records .btn { width: 500px; height: 90px; margin: auto; font-size: 35px; }
+.rally-ui .front-records h2 { font-size: 42px; }
+.rally-ui .front-records .skill-record { margin: 20px 0; }
+.rally-ui .front-records { padding: 41px; }
+.rally-ui.compact .friday-equip .btn { font-size: 26px; }
+.rally-ui.compact .friday-tip { font-size: 23px; }
+.rally-ui.compact .friday-tip span { font-size: 21px; }
+.rally-ui .friday-board .friday-task { padding-inline: 20px; text-align: right; }
+.rally-ui .friday-tip { background: #123036de; border-radius: 12px; padding: 5px 16px; }
+.rally-ui .friday-tip strong, .rally-ui .friday-tip > span { white-space: nowrap; }
+.rally-ui .friday-goals header { text-shadow: 0 2px 3px #0e222a; }
+.rally-ui .friday-goals header p { color: #fff3d4; }
+.rally-ui .friday-equip .btn.sunny b { color: #402019; }
