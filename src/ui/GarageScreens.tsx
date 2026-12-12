@@ -1,5 +1,5 @@
 import { garageLevels, type GarageProgress } from '../storage/garageStorage';
-import { VEHICLES, VEHICLE_IDS, type VehicleId } from '../vehicles/vehicleCatalog';
+import { isCar, VEHICLES, VEHICLE_IDS, type VehicleId } from '../vehicles/vehicleCatalog';
 import { MAX_UPGRADE_LEVEL, UPGRADE_INFO, UPGRADE_PARTS, upgradePrice, type UpgradePart } from '../vehicles/vehicleUpgrades';
 import { BitmapIcon, bitmapUrl } from './BitmapArtwork';
 import { MenuButton, MenuCoin, MenuIcon, menuNumber } from './MenuControls';
@@ -32,6 +32,9 @@ export function GarageSelection({ preview, progress, onPreview, onSelect, onPurc
             <header><h2>ارتقای قطعات</h2><MenuIcon name="wrench" /></header>
             {UPGRADE_PARTS.map(part => {
               const info = UPGRADE_INFO[part];
+              const benefit = isCar(preview) ? info.benefit :
+                part === 'engine' ? 'توان و کنترل تک‌چرخ' :
+                part === 'brakes' ? 'توقف و اصلاح زاویه' : info.benefit;
               const level = levels[part];
               const price = upgradePrice(part, level);
               const maxed = level >= MAX_UPGRADE_LEVEL;
@@ -40,7 +43,7 @@ export function GarageSelection({ preview, progress, onPreview, onSelect, onPurc
                   {part === 'fuel' ? <img src={bitmapUrl('upgrade-tank')} alt="" /> : <BitmapIcon kind={info.icon} />}
                   <div>
                     <strong>{info.label}</strong>
-                    <small className="front-part-benefit">{info.benefit}</small>
+                    <small className="front-part-benefit">{benefit}</small>
                     <div className="front-part-level" role="meter" aria-label={`سطح ${info.label}`}
                       aria-valuemin={1} aria-valuemax={MAX_UPGRADE_LEVEL} aria-valuenow={level}>
                       {Array.from({ length: MAX_UPGRADE_LEVEL }, (_, i) => (

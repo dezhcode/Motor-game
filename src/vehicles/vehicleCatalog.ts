@@ -1,4 +1,4 @@
-import { normalizeUpgradeLevels, type UpgradeLevels } from "./vehicleUpgrades";
+import { MAX_UPGRADE_LEVEL, normalizeUpgradeLevels, type UpgradeLevels } from "./vehicleUpgrades";
 import {
   FIRST_STAGE_PHYSICS_CONFIG,
   PHYSICS_CONFIG,
@@ -136,6 +136,8 @@ export function vehiclePhysics(
         looseGrip: 1 + .055 * (l.tires - 1),
         landingControl: Math.min(.38, .065 * (l.suspension - 1)),
         terrainFollow: .155 * Math.sqrt(l.suspension - 1),
+        pitchControl: (.60 * (l.engine - 1) + .28 * (l.brakes - 1) +
+          .12 * (l.suspension - 1)) / (MAX_UPGRADE_LEVEL - 1),
         engineResponse: 1 + .07 * (l.engine - 1) + (id === "sport" ? .045 : 0),
       },
     }),

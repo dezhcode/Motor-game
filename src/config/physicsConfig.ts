@@ -9,6 +9,8 @@ export interface PhysicsConfig {
     terrainFollow?: number;
     airborneGravityScale?: number;
     engineResponse?: number;
+    /** Normalized response of the motor, brake and suspension to a change in input. */
+    pitchControl?: number;
   };
   world: {
     pixelsPerMeter: number;

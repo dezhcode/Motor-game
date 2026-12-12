@@ -913,10 +913,11 @@ export class PhysicsWorld {
       : tuneBike ? Math.max(0, this.throttleSeconds - dt * 2.5) : 0;
 
     const braking = canDrive && controls.brake;
+    const precision = tuneBike?.pitchControl ?? 0;
     this.throttlePressure += (Number(driving) - this.throttlePressure) *
-      (1 - Math.exp(-dt / (driving ? .108 : .039)));
+      (1 - Math.exp(-dt / (driving ? (grounded && tuneBike ? .087 : .108) : .039)));
     this.brakePressure += (Number(braking) - this.brakePressure) *
-      (1 - Math.exp(-dt / (braking ? .115 : .055)));
+      (1 - Math.exp(-dt / (braking ? .115 - precision * .065 : .055)));
     const throttlePower = progressive ? .25 + .75 * this.throttlePressure : 1;
     const brakePower = progressive ? .23 + .77 * this.brakePressure : 1;
     const manualShift = Number(controls.leanRight) - Number(controls.leanLeft);
@@ -1045,7 +1046,8 @@ export class PhysicsWorld {
       }
     } else if (tuneBike && !grounded) {
       this.chassis.applyTorque(motorcycleAirPitch(driving, braking, omega,
-        braking ? brakePower : throttlePower, this.chassis.getInertia(), engineResponse, this.airTime, this.airClearance), true);
+        braking ? brakePower : throttlePower, this.chassis.getInertia(), engineResponse, this.airTime, this.airClearance,
+        tuneBike.pitchControl), true);
     } else {
       // The game keeps limited pitch help for two-pedal play. Landings and
       // contacts still resolve in Planck, and the rider reacts through joints.
