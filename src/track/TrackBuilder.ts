@@ -1,3 +1,5 @@
+import { brakeFreeZone } from '../game/RidingSkills';
+import { TUTORIAL_TRACK } from './tutorialTrackData';
 import { BridgeEvents, createForkSign, type RideView } from './RoadEvents';
 import { TIME_TRIAL_TRACK, GATE_BONUS_MS } from '../game/TimeTrial';
 import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
@@ -176,6 +178,21 @@ export class TrackRenderer {
 
   private buildRoadFeatures(): void {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+    if (this.track !== TUTORIAL_TRACK) {
+      brakeFreeZone(this.track).forEach((x, index) => {
+        const marker = new Graphics({ label: 'road:brake-free' });
+        marker.roundRect(-3, -62, 6, 69, 2).fill(0x482a21)
+          .rect(0, -59, 2, 62).fill(0xeab471)
+          .poly([0, -81, 19, -62, 0, -43, -19, -62]).fill(0x086761)
+          .stroke({ color: 0xffdda0, width: 2 });
+        if (index) marker.moveTo(-9, -62).lineTo(-3,-56).lineTo(9,-68).stroke({ color: 0xfff2cf, width: 4 });
+        else for (const xx of [-5, 2]) marker.moveTo(xx - 2, -68).lineTo(xx + 3, -62)
+          .lineTo(xx - 2, -56).stroke({ color: 0xffefba, width: 3 });
+        marker.position.set(x * ppm, this.roadsideBaseY(x));
+        this.scenery.addChild(marker);
+        this.decorations.push(marker);
+      });
+    }
     const fork = this.track.bypass;
     if (fork) {
       const sign = createForkSign(this.art, fork.limitKmh, !!this.track.bridgeRavine);
@@ -213,6 +230,8 @@ export class TrackRenderer {
       s.position.set(b*ppm, -this.lookupY(b)*ppm+5);this.obstacleLayer.addChild(s);
     }
   }
+
+  showPickups(visible: boolean) { this.pickupLayer.visible = visible; }
 
   setPickups(pickups: readonly Pickup[]): void {
     this.firstPickup = this.lastPickup = 0;

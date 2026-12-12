@@ -1,3 +1,5 @@
+import type { GhostPose } from '../game/TrialGhost';
+import { racePaint } from './RacePaint';
 import { Container, Sprite } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
@@ -27,6 +29,8 @@ export class BikeRig {
   private lastRearAngle?: number;
   readonly frontWheelLayer = new Container();
   readonly chassisLayer = new Container();
+  private paint?: Sprite;
+  private paintId: number | null = null;
   private readonly headPivot = new Container();
   private readonly headMotion = new HeadDynamics();
   private readonly wheels: ReturnType<typeof vehiclePhysics>['wheels'];
@@ -96,6 +100,14 @@ export class BikeRig {
     this.chassisLayer.pivot.set(R.rearAxle.x, R.rearAxle.y);
   }
 
+  setPaint(id: number | null) {
+    if (this.root.label !== 'motorcycle' || this.paintId === id) return;
+    this.paint?.destroy({ texture: true, textureSource: true });
+    this.paintId = id;
+    this.paint = id === null ? undefined : racePaint(id);
+    if (this.paint) this.chassisLayer.addChild(this.paint);
+  }
+
   reset(): void {
     this.headMotion.reset();
     this.headPivot.rotation = 0;
@@ -106,7 +118,7 @@ export class BikeRig {
     this.scarf?.reset();
   }
 
-  sync(snapshot: PhysicsSnapshot, _leanInput: -1 | 0 | 1, dt: number, controls?: BikeSyncControls): void {
+  sync(snapshot: GhostPose, _leanInput: -1 | 0 | 1, dt: number, controls?: BikeSyncControls): void {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const rx = snapshot.rearWheel.x * ppm, ry = -snapshot.rearWheel.y * ppm;
     const fx = snapshot.frontWheel.x * ppm, fy = -snapshot.frontWheel.y * ppm;
