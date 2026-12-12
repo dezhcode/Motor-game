@@ -48,7 +48,7 @@ jobs:
           npm run build:apk
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
           for art in home/arash-17-jump.webp loading/arash-raha-race.webp \
-            friday-route/grounded-village.webp painted/mesas.webp \
+            friday-route/grounded-village.webp painted/mesas.webp painted/dunes.webp \
             routes/landmarks.webp routes/landscapes.webp \
             rider-v6/arash-bike-17-body.webp rider-v6/arash-head.webp rider-v6/wheel.png; do
             cmp "public/assets/art/$art" "dist/assets/art/$art"
@@ -123,7 +123,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.7.1-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.7.2-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -183,9 +183,9 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          Start at Nahid’s workshop and follow a kite over the date palms.
-          Catch the train above the wooden bridge, ride past the citadel and look through the sandstone arch.
-          Look for the tiled cistern, the sunset on the salt lake and lanterns leading to the finish.
+          Mountains and distant towns hold their height through bumps, landings and camera zoom.
+          Painted dunes, the oasis shoreline and planted roadside shrubs close gaps in the scenery.
+          Speed and fuel stay full size during jumps. The camera keeps the two race pits in view.
           Story progress, race timing, motor tuning and controls are unchanged.
           The offline build includes music and Persian voice clips.
 
@@ -195,8 +195,8 @@ jobs:
           Offline game: rebuilt dist/ verified byte-for-byte inside the APK.
           Debug-signed for Android phone testing.
 
-          Installs as کویرسوار پیش‌نمایش alongside the Studio app and earlier Test builds. Keep the old app installed to retain its progress. This preview starts with a separate save.
+          Updates کویرسوار پیش‌نمایش 1.7.1 in place. The Studio app and older Test app have their own saves.
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.7.1 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.7.2 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
