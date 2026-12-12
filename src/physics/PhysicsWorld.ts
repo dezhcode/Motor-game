@@ -96,6 +96,15 @@ export interface PhysicsSnapshot {
   riderPose?: RidingPose;
 }
 
+// Observers read the solver poses once per tick, before render interpolation.
+// The pose objects are replaced, never mutated on the next tick.
+export type RideTick = Pick<PhysicsSnapshot, 'chassis' | 'rearWheel' | 'frontWheel' | 'riderPose'
+  | 'rearGrounded' | 'frontGrounded' | 'chassisVelX' | 'rearSlipMps' | 'motorcycleLanding'> & {
+    timeMs: number;
+    controls: ControlState;
+    road: TrackDefinition;
+  };
+
 function normalizeAngle(rad: number): number {
   let a = rad % (Math.PI * 2);
   if (a > Math.PI) a -= Math.PI * 2;
@@ -130,6 +139,7 @@ function interpolateRider(previous: RidingPose, current: RidingPose, alpha: numb
 export class PhysicsWorld {
   readonly timing: RaceTiming;
   private readonly cfg: PhysicsConfig;
+  onRideStep?: (tick: RideTick) => void;
   private track: TrackDefinition;
   private fork?: { upper: Body; lower: Body };
   get ridingTrack(): TrackDefinition { return this.track; }
@@ -636,6 +646,11 @@ export class PhysicsWorld {
     }
   }
 
+  private rearSlip(): number {
+    return this.rearGroundContacts > 0
+      ? -this.rearWheel.getAngularVelocity() * this.cfg.wheels.radius - this.rearRollingSpeed() : 0;
+  }
+
   public step(frameDt: number, controls: ControlState, allowControl: boolean, allowRunoff = false, driver?: Driver): PhysicsSnapshot {
     const clampedDt = Math.min(Math.max(0, frameDt), this.cfg.world.maxFrameDt);
     this.accumulator += clampedDt;
@@ -677,8 +692,20 @@ export class PhysicsWorld {
           this.frontWheel.getPosition().x + radius);
         this.finished = this.timing.finishMs !== undefined;
       }
+      const racing = this.onRideStep && !this.finished && !this.crashedReason;
       this.evaluateState(fixedDt);
       this.capturePoses(false);
+      if (racing && !this.crashedReason) {
+        const timeMs = this.timing.elapsedMs;
+        this.onRideStep?.({
+          timeMs, controls, road: this.track, chassis: this.currChassis,
+          rearWheel: this.currRear, frontWheel: this.currFront, riderPose: this.currentRider,
+          chassisVelX: this.chassis.getLinearVelocity().x,
+          rearGrounded: this.rearGroundContacts > 0, frontGrounded: this.frontGroundContacts > 0,
+          rearSlipMps: this.rearSlip(),
+          motorcycleLanding: this.landingEvent?.timeMs === timeMs ? this.landingEvent : undefined,
+        });
+      }
       this.accumulator = Math.max(0, this.accumulator - fixedDt);
     }
 
@@ -710,8 +737,7 @@ export class PhysicsWorld {
       (this.rearJoint instanceof WheelJoint ? this.rearJoint.getJointTranslation() : 0);
     const frontCompression = this.suspension?.frontTravel ??
       (this.frontJoint instanceof WheelJoint ? this.frontJoint.getJointTranslation() : 0);
-    const longitudinalSlip = this.rearGroundContacts > 0
-      ? -this.rearWheel.getAngularVelocity() * this.cfg.wheels.radius - this.rearRollingSpeed() : 0;
+    const longitudinalSlip = this.rearSlip();
     // Positive slip is a spinning tire. While braking, retain negative slip
     // so the existing sand skid sound can react to an actual loss of grip.
     const rearSlipMps = controls.brake && allowControl && this.rider ? longitudinalSlip : Math.max(0, longitudinalSlip);
