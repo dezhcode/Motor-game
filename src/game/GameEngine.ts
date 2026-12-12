@@ -13,6 +13,7 @@ import { BikeRig } from '../bike/BikeRig';
 import { FollowCamera } from '../camera/FollowCamera';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { worldRenderResolution } from '../config/renderBudget';
+import { createSoilTexture } from '../effects/TireWake';
 import { createDustPuffTexture, DesertAudio, DustSystem } from '../effects/DustAndAudio';
 import { isLooseSurface, landingFeedback, projectTirePatch, sampleRideWind, type RideWind, type TirePatch } from '../effects/RideFeedback';
 import { HapticController, type HapticButtonKind } from '../effects/Haptics';
@@ -112,6 +113,7 @@ export class GameEngine {
   private readonly dust = new DustSystem(156);
   private readonly rivalDust = new DustSystem(48, false);
   private dustTexture: Texture | null = null;
+  private soilTexture: Texture | null = null;
   private reducedMotion = false;
   private readonly haptics: HapticController;
   private readonly tutorial = new TutorialController();
@@ -282,10 +284,13 @@ export class GameEngine {
     this.artwork = artwork;
     this.contactShadow.setTexture(artwork.groundContact);
     this.rivalShadow.setTexture(artwork.groundContact);
+    this.contactShadow.setRider(artwork, this.renderedVehicle);
+    this.rivalShadow.setRider(artwork, 'raha');
     this.rivalShadow.graphic.visible = false;
     this.dustTexture = createDustPuffTexture();
-    this.dust.setPuffTexture(this.dustTexture);
-    this.rivalDust.setPuffTexture(this.dustTexture);
+    this.soilTexture = createSoilTexture(this.dustTexture);
+    this.dust.setPuffTexture(this.dustTexture, this.soilTexture);
+    this.rivalDust.setPuffTexture(this.dustTexture, this.soilTexture);
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.bikeRig = new BikeRig(artwork, this.renderedVehicle);
     this.mountTrackRenderer(this.activeTrack);
@@ -326,7 +331,8 @@ export class GameEngine {
     this.trackRenderer = new TrackRenderer(track, this.artwork);
     this.collectibles = new RideCollectibles(track);
     this.trackRenderer.setPickups(this.collectibles.pickups);
-    this.trackRenderer.rideEffectLayer.addChild(this.rivalShadow.graphic, this.contactShadow.graphic);
+    this.trackRenderer.rideEffectLayer.addChild(this.rivalShadow.graphic, this.contactShadow.graphic,
+      this.rivalDust.wake.container, this.dust.wake.container);
     this.trackRenderer.riderLayer.addChild(this.bikeRig.root);
     this.trackRenderer.foregroundDustLayer.addChild(this.rivalDust.container, this.dust.container);
     this.cameraWorldLayer.addChild(this.trackRenderer.worldContainer);
@@ -387,6 +393,7 @@ export class GameEngine {
         this.bikeRig.root.removeFromParent();
         this.bikeRig.root.destroy({ children: true });
         this.bikeRig = new BikeRig(this.artwork, id);
+        this.contactShadow.setRider(this.artwork, id);
         this.trackRenderer?.riderLayer.addChild(this.bikeRig.root);
       }
     }
@@ -1436,8 +1443,13 @@ export class GameEngine {
       this.app.destroy(true);
       this.app = null;
     }
-    for (const effect of [this.contactShadow, this.rivalShadow]) effect.graphic.destroy({ children: true });
-    for (const particles of [this.dust, this.rivalDust]) particles.container.destroy({ children: true });
+    for (const effect of [this.contactShadow, this.rivalShadow]) effect.destroy();
+    for (const particles of [this.dust, this.rivalDust]) {
+      particles.wake.container.destroy({ children: true });
+      particles.container.destroy({ children: true });
+    }
+    if (this.soilTexture && this.soilTexture !== this.dustTexture) this.soilTexture.destroy(true);
+    this.soilTexture = null;
     if (this.dustTexture && this.dustTexture !== Texture.WHITE) this.dustTexture.destroy(true);
     this.dustTexture = null;
   }

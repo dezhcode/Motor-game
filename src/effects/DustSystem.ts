@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { TireWake } from './TireWake';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { ObstacleBreak } from '../physics/PhysicsWorld';
 import { sampleTrackHeight, type RoadSurface, type TrackDefinition } from '../track/desertTrackData';
@@ -87,6 +88,7 @@ interface DustParticle {
   spinSpeed: number;
   risingOverTire: boolean;
   turbulence: number;
+  bounced: boolean;
 }
 
 export interface RollingDustParams {
@@ -103,6 +105,7 @@ export interface RollingDustParams {
 
 export class DustSystem {
   public readonly container = new Container({ label: 'ride:particles' });
+  public readonly wake: TireWake;
   private readonly pool: DustParticle[] = [];
   private readonly debrisPools: Record<DebrisKind, DustParticle[]> = { crate: [], barrel: [], cone: [] };
   private rearCooldown = 0;
@@ -113,6 +116,7 @@ export class DustSystem {
   private throttleHeld = false;
 
   constructor(maxParticles = 64, obstacleDebris = true) {
+    this.wake = new TireWake(maxParticles < 64);
     for (let i = 0; i < maxParticles; i++) {
       const kind = i % 8 === 1 ? 'exhaust' : i % 8 === 2 ? 'wind' : i % 3 === 0 ? 'grit' : 'dust';
       if (kind === 'grit') {
@@ -139,12 +143,13 @@ export class DustSystem {
     graphic.visible = false;
     this.container.addChild(graphic);
     const particle = { graphic, kind, worldX: 0, worldY: 0, vx: 0, vy: 0,
-      age: 0, life: 1, baseScale: 1, baseAlpha: 1, gravityScale: 1, spinSpeed: 0, risingOverTire: false, turbulence: 0 };
+      age: 0, life: 1, baseScale: 1, baseAlpha: 1, gravityScale: 1, spinSpeed: 0, risingOverTire: false, turbulence: 0, bounced: false };
     this.pool.push(particle);
     return particle;
   }
 
-  public setPuffTexture(texture: Texture): void {
+  public setPuffTexture(texture: Texture, soil = texture): void {
+    this.wake.setTexture(texture, soil);
     for (const { graphic } of this.pool) if (graphic instanceof Sprite) graphic.texture = texture;
   }
 
@@ -172,12 +177,13 @@ export class DustSystem {
       // It carries some of the wheel's forward motion, then peels away into the wake.
       const rising = rollingSoil && n % 3 !== 2;
       slot.risingOverTire = rising;
+      slot.bounced = false;
       const speedSpray = rollingSoil ? Math.min(1.9, rollingSpeed * .22) : 0;
       const along = direction * ((.7 + Math.random() * 1.65) * power * profile.spray + speedSpray) * (grit ? 1.32 : 1);
       const rise = .32 + Math.random() * .8;
       const up = rise * power * (grit ? 1.65 : .87) * (skid ? .72 : 1) + (rollingSoil && grit ? .58 : 0);
-      const carried = rising ? movement * (grit ? .68 : .90) : movement * .11;
-      const washUp = rising ? .68 + Math.random() * .58 + Math.min(1.23, rollingSpeed * .104) : 0;
+      const carried = rising ? movement * (grit ? .62 : .56) : movement * .11;
+      const washUp = rising ? .51 + Math.random() * .48 + Math.min(.95, rollingSpeed * .086) : 0;
       const tangential = (rising ? along * .14 : along) + carried;
       slot.vx = tangential * tangentX - (up + washUp) * tangentY;
       const vertical = tangential * tangentY + (up + washUp) * tangentX;
@@ -191,10 +197,11 @@ export class DustSystem {
         : (loose ? .16 + power * .10 : .105 + power * .069) + Math.random() * .16;
       slot.baseAlpha = grit ? .68 + .24 * Math.random()
         : profile.cloudAlpha * Math.min(1, .51 + power * .29) * (.56 + Math.random() * .43);
-      slot.gravityScale = grit ? 1.08 : rising ? .32 : .021;
+      slot.gravityScale = grit ? 1.33 : rising ? .16 : .025;
       slot.spinSpeed = (Math.random() - .5) * (grit ? 7 : 1.2);
       slot.turbulence = Math.random() * Math.PI * 2;
-      slot.graphic.tint = grit ? profile.grain : profile.cloud;
+      slot.graphic.tint = grit ? (loose && Math.random() < .39 ? 0xe9ac5b : profile.grain)
+        : loose && rising ? (patch.surface === 'sand' ? 0xffda8b : 0xeaa565) : profile.cloud;
       this.show(slot, grit ? Math.random() * Math.PI : -patch.slope + (Math.random() - .5) * 1.7);
     }
   }
@@ -204,6 +211,8 @@ export class DustSystem {
       if (!patch.surface) continue;
       const count = isLooseSurface(patch.surface) ? (rough ? 5 : 2) : (rough ? 2 : 1);
       this.emitSpray(patch, direction, count, power);
+      this.wake.puff(patch, Math.sign(direction || 1), Math.min(1.35, power));
+      if (rough) this.wake.puff(patch, -Math.sign(direction || 1), .91);
     }
   }
 
@@ -278,6 +287,7 @@ export class DustSystem {
   }
 
   public maybeEmitRollingDust({ dt, rear, front, rearSlipMps, speedX, throttle, brake, leanInput, poweredMotorcycle }: RollingDustParams): void {
+    this.wake.roll(dt, rear, speedX, throttle || brake ? rearSlipMps : 0, brake);
     this.rearCooldown -= dt;
     this.frontCooldown -= dt;
     this.skidCooldown -= dt;
@@ -322,6 +332,7 @@ export class DustSystem {
   }
 
   public update(dt: number, wind?: RideWind, track?: TrackDefinition): void {
+    this.wake.update(dt, wind, track);
     for (const p of this.pool) {
       if (!p.graphic.visible) continue;
       p.age += dt;
@@ -336,12 +347,24 @@ export class DustSystem {
         const eddy = p.kind === 'dust' ? .57 * Math.sin(p.turbulence + p.age * 7.1) : 0;
         p.vy += (wind.lift * .38 + eddy) * dt;
       }
+      if (p.kind === 'dust') p.vy *= Math.exp(-2.15 * dt);
       p.worldX += p.vx * dt;
       p.worldY += p.vy * dt;
       p.vy -= 7.8 * p.gravityScale * dt;
-      if (p.kind === 'grit' && track && p.vy < 0 && p.worldY < sampleTrackHeight(track, p.worldX)) {
-        p.graphic.visible = false;
-        continue;
+      if (track && (p.kind === 'grit' || p.kind === 'dust')) {
+        const floor = sampleTrackHeight(track, p.worldX);
+        if (p.worldY < floor) {
+          if (p.kind === 'grit' && !p.bounced && p.vy < -1 && floor - p.worldY < .18) {
+            p.worldY = floor + .01;
+            p.bounced = true;
+            p.vy *= -.29;
+            p.vx *= .61;
+            p.spinSpeed *= -.55;
+          } else {
+            p.graphic.visible = false;
+            continue;
+          }
+        }
       }
 
       const t = p.age / p.life;
@@ -357,6 +380,7 @@ export class DustSystem {
   }
 
   public reset(): void {
+    this.wake.reset();
     this.rearCooldown = this.frontCooldown = this.skidCooldown = this.exhaustCooldown = this.windCooldown = 0;
     this.throttleHeld = false;
     for (const p of this.pool) p.graphic.visible = false;
