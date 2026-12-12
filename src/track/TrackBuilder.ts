@@ -5,6 +5,7 @@ import type { GameArtwork } from '../artwork/GameArtwork';
 import { DESERT_PALETTE } from '../config/palette';
 import type { GraphicsQuality } from '../config/renderBudget';
 import { RoadsideMotion } from './RoadsideMotion';
+import { RouteScenery } from './RouteScenery';
 import { JumpMarkers } from './JumpMarkers';
 import { DesertLight } from './desertLight';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
@@ -34,6 +35,7 @@ export class TrackRenderer {
   private readonly light: DesertLight;
   private readonly jumps: JumpMarkers;
   private readonly motion: RoadsideMotion;
+  private readonly landmarks: RouteScenery;
   private readonly screenLayers: readonly Container[];
   private firstPickup = 0;
   private lastPickup = 0;
@@ -101,6 +103,8 @@ export class TrackRenderer {
       this.escarpment.alpha = .81;
       this.worldContainer.addChild(this.escarpment);
     }
+    this.landmarks = new RouteScenery(art, track);
+    this.backgroundContainer.addChild(this.landmarks.root);
     this.motion = new RoadsideMotion(track, art);
     this.backgroundContainer.addChild(this.motion.birds);
     this.light.foreground.addChild(this.motion.near);
@@ -358,6 +362,7 @@ export class TrackRenderer {
     const halfHeight = cam.viewportHeight / (2 * cam.scale);
     const baseline = skylineBase(cam.worldX, cam.worldY, halfView / ppm, ppm * cam.scale, cam.viewportHeight, this.lookupY);
     this.light.update(cam, time, quality, reducedMotion, baseline);
+    this.landmarks.update(cam, time, quality, reducedMotion);
     this.motion.update(cam, time, quality, reducedMotion);
     // Cancel the camera transform only for screen-space light, between world layers.
     for (const layer of this.screenLayers) {

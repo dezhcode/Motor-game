@@ -277,7 +277,7 @@ export class FridayVillage {
  * so the sign stays legible at the same resolution as the finish arch. */
 function workshopSign(width: number, height: number): Container {
   const sign = new Container({ label: 'friday:nahid-sign' });
-  sign.position.set(-width * .135, -height * .75);
+  sign.position.set(-width * .135, -height * .70);
   const board = new Graphics();
   board.roundRect(-74, -12, 148, 32, 6).fill({ color: 0x401e19, alpha: .55 });
   board.roundRect(-74, -16, 148, 32, 6).fill(0x493027);

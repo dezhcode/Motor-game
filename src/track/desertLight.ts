@@ -150,7 +150,7 @@ export class DesertLight {
     this.sky.addChild(this.skyColor, this.sun, this.clouds, this.mesas, this.sandstone, this.distantDust);
     this.horizon = this.make(strip([
       [0, '#ffc99200'], [.5, evening ? '#ffc57e28' : '#ffe2ad1c'],
-      [.82, evening ? '#ffc17f62' : '#ffdf9950'], [1, '#ffd89f32'],
+      [.74, evening ? '#ffc17f62' : '#ffdf9950'], [.90, '#ffd89f32'], [1, '#ffd89f00'],
     ]), 'sky:valley-haze');
     this.warmLight = this.make(paint(128, 128, ctx => {
       fill(ctx, ctx.createRadialGradient(64, 64, 0, 64, 64, 64),
@@ -192,7 +192,7 @@ export class DesertLight {
       fit(this.sandstone, rockX, Math.max(baseline, h * (.855 + altitude)), rockWidth, h * .47);
     }
     fit(this.distantDust, 0, h * .31, w, h * .69);
-    fit(this.horizon, 0, h * .185, w, h * .55);
+    fit(this.horizon, 0, h * .185, w, h * .61);
     fit(this.warmLight, sunX, sunY, h * .9, h * .9);
     fit(this.soil, 0, h * .36, w, h * .64);
     this.warmLight.visible = this.cloudShade.visible = quality !== 'low';

@@ -1,0 +1,51 @@
+import type { RouteArt } from '../artwork/routeArt';
+import type { CameraTransform } from '../camera/FollowCamera';
+import { PHYSICS_CONFIG } from '../config/physicsConfig';
+import { TIME_TRIAL_TRACK } from '../game/TimeTrial';
+import { FRIDAY_TRACK } from '../story/fridayTrack';
+import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
+import type { TrackDefinition } from './desertTrackData';
+import { TUTORIAL_TRACK } from './tutorialTrackData';
+
+export interface Viewpoint {
+  art: Exclude<RouteArt, 'garage' | 'cistern'>;
+  x: number;      // camera position in metres at the centre of the composition
+  radius: number; // distance to the end of the transition
+  depth: number;
+  width: number;  // design pixels on a 390 px high display
+  base: number;
+}
+
+const garden = (x: number, radius = 42): Viewpoint =>
+  ({ art: 'oasis', x, radius, depth: .34, width: 1230, base: 222 });
+const fort = (x: number): Viewpoint =>
+  ({ art: 'citadel', x, radius: 50, depth: .40, width: 955, base: 251 });
+const rocks = (x: number, radius = 63): Viewpoint =>
+  ({ art: 'kaluts', x, radius, depth: .225, width: 1590, base: 255 });
+const lake = (x: number, radius: number): Viewpoint =>
+  ({ art: 'saltLake', x, radius, depth: .10, width: 1700, base: 231 });
+
+// Give each ride its own sequence. Keep the approach, takeoff and landing of
+// long jumps in an open stretch. No random resets or repetition at a seam.
+export function routePlan(track: TrackDefinition): readonly Viewpoint[] {
+  if (track === FRIDAY_TRACK) return [garden(93, 33)];
+  if (track.bridgeRavine) return [fort(199), rocks(566, 72), garden(692, 46)];
+  if (track === WINDCATCHER_TRACK) return [rocks(114, 52), fort(364), garden(553, 50), lake(707, 93)];
+  if (track === TUTORIAL_TRACK) return [garden(28), rocks(96, 33)];
+  if (track === TIME_TRIAL_TRACK) return [lake(34, 67), fort(128), garden(220, 33)];
+  return [rocks(6), garden(113, 39), fort(219)];
+}
+
+export function fadeAtEdge(distance: number, radius: number, blend = 13): number {
+  const t = Math.min(1, Math.max(0, (radius - Math.abs(distance)) / blend));
+  return t * t * (3 - 2 * t);
+}
+
+// The lake has a continuous horizon. Keep both painted ends outside even
+// very wide displays during the fade. Other paintings have tapered ends.
+export function panoramaWidth(view: Viewpoint, cam: CameraTransform): number {
+  const designWidth = cam.viewportWidth * 390 / cam.viewportHeight;
+  return view.art === 'saltLake'
+    ? Math.max(view.width, designWidth + 2 * view.radius * PHYSICS_CONFIG.world.pixelsPerMeter * view.depth + 4)
+    : view.width;
+}
