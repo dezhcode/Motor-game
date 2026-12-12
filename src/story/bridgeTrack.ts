@@ -30,7 +30,7 @@ const nodes: TrackPoint[] = [
   { x: 742, y: 1.45 }, { x: 756, y: .85 }, { x: 816, y: .85 }, { x: 829, y: 6 },
 ];
 
-export const BRIDGE_TRACK: TrackDefinition = {
+const upper: TrackDefinition = {
   points: [
     ...nodes.slice(0, -1).flatMap((node, index) => {
       const next = nodes[index + 1];
@@ -51,7 +51,6 @@ export const BRIDGE_TRACK: TrackDefinition = {
   coinGroupStarts: [29, 195, 353, 522, 688],
   roadFeatures: [
     { kind: 'sign', startX: 21.3, endX: 21.3, signKind: 'bumps' },
-    { kind: 'sign', startX: 78, endX: 78, signKind: 'slope' },
     { kind: 'bridge', startX: bridge.startX, endX: bridge.endX },
     { kind: 'sign', startX: 183, endX: 183, signKind: 'bumps' },
     { kind: 'sign', startX: 298, endX: 298, signKind: 'slope' },
@@ -63,7 +62,6 @@ export const BRIDGE_TRACK: TrackDefinition = {
   ],
   hints: [
     { id: 'throttle', startX: 3, endX: 16, labelFa: 'رها کنارته، از جادهٔ آبادی بزن بیرون' },
-    { id: 'balance', startX: 76, endX: 92, labelFa: 'ورودی پل افت داره، گاز رو کمی رها کن' },
     { id: 'jump1', startX: 92, endX: 120, labelFa: 'روی پل قوطی بنزین رو بردار' },
     { id: 'balance', startX: 151, endX: 180, labelFa: 'شن نرمه، گاز رو آروم نگه دار' },
     { id: 'balance', startX: 284, endX: 312, labelFa: 'برای سربالایی شتابت رو حفظ کن' },
@@ -74,4 +72,30 @@ export const BRIDGE_TRACK: TrackDefinition = {
     { id: 'balance', startX: 595, endX: 619, labelFa: 'روی تپه‌ها سرعت رو کنترل کن' },
     { id: 'throttle', startX: 710, endX: 736, labelFa: 'خاک سفت شد؛ برای سبقت شتاب بگیر' },
   ],
+};
+
+// The old caravan road follows the wash beneath the timber deck. The two
+// routes share their approaches, finish, progress clock and fuel stations.
+export const CARAVAN = {
+  gateX: 81, limitKmh: 24, splitX: 84, joinX: 133, sunX: 107.5, prize: 40,
+} as const;
+
+const wash = [
+  { x: CARAVAN.splitX, y: 4.2 }, { x: 96, y: .06 },
+  { x: 112, y: .06 }, { x: CARAVAN.joinX, y: 4.15 },
+];
+
+const lower: TrackDefinition = {
+  ...upper, bridgeRavine: undefined,
+  points: [
+    ...upper.points.filter(p => p.x < CARAVAN.splitX),
+    ...wash.slice(0, -1).flatMap((p, i) => smoothSegment(p, wash[i + 1], .65)),
+    ...upper.points.filter(p => p.x >= CARAVAN.joinX),
+  ],
+  hints: upper.hints.filter(h => h.startX !== 92),
+  roadFeatures: upper.roadFeatures?.filter(f => f.kind !== 'bridge'),
+};
+
+export const BRIDGE_TRACK: TrackDefinition = {
+  ...upper, bypass: { ...CARAVAN, track: lower },
 };

@@ -16,7 +16,7 @@ import { motorcycleAirPitch, motorcycleLaunchLift, pedalPitchTorque } from './pe
 import { PHYSICS_CONFIG, type PhysicsConfig } from '../config/physicsConfig';
 import type { ControlState } from '../input/InputManager';
 import { roadSurfaceAt, sampleTrackHeight, type DynamicObstacleDef, type TrackDefinition } from '../track/desertTrackData';
-import { terrainProfile } from '../track/trackProfile';
+import { lowerBoundX, terrainProfile } from '../track/trackProfile';
 import { MotorcycleRider, type RidingPose } from './MotorcycleRider';
 import { MotorcycleSuspension } from './MotorcycleSuspension';
 
@@ -130,7 +130,11 @@ function interpolateRider(previous: RidingPose, current: RidingPose, alpha: numb
 export class PhysicsWorld {
   readonly timing: RaceTiming;
   private readonly cfg: PhysicsConfig;
-  private readonly track: TrackDefinition;
+  private track: TrackDefinition;
+  private fork?: { upper: Body; lower: Body };
+  get ridingTrack(): TrackDefinition { return this.track; }
+  get onBypass(): boolean { return this.track !== this.course; }
+  get atFork(): boolean { return this.fork !== undefined; }
 
   private world!: World;
   private chassis!: Body;
@@ -187,14 +191,16 @@ export class PhysicsWorld {
   private prevFront: BodyPose = { x: 0, y: 0, angle: 0 };
   private currFront: BodyPose = { x: 0, y: 0, angle: 0 };
 
-  constructor(track: TrackDefinition, config: PhysicsConfig = PHYSICS_CONFIG) {
-    this.track = track;
-    this.timing = new RaceTiming(track);
+  constructor(private readonly course: TrackDefinition, config: PhysicsConfig = PHYSICS_CONFIG) {
+    this.track = course;
+    this.timing = new RaceTiming(course);
     this.cfg = config;
     this.reset();
   }
 
   public reset(override?: { startX?: number; startVx?: number }): void {
+    this.track = this.course;
+    this.fork = undefined;
     this.accumulator = 0;
     this.timing.reset();
     this.rearGroundContacts = 0;
@@ -235,14 +241,31 @@ export class PhysicsWorld {
   }
 
   private buildTerrain(): void {
-    const terrainBody = this.world.createBody({
-      type: 'static',
-      position: Vec2(0, 0),
-    });
-    terrainBody.setUserData('ground');
+    const fork = this.course.bypass;
+    if (!fork) {
+      this.addGround(this.course);
+      return;
+    }
+    // Shared approaches retain all contacts. Only swap the two short chains
+    // ahead of the rider, outside the solver and before either wheel arrives.
+    this.addGround(this.course, -Infinity, fork.splitX);
+    this.addGround(this.course, fork.joinX);
+    this.fork = {
+      upper: this.addGround(this.course, fork.splitX, fork.joinX),
+      lower: this.addGround(fork.track, fork.splitX, fork.joinX, false),
+    };
+  }
 
-    const chainVerts = terrainProfile(this.track).map((p) => Vec2(p.x, p.y));
-    const chain = new ChainShape(chainVerts, false);
+  private addGround(road: TrackDefinition, from = -Infinity, to = Infinity, active = true): Body {
+    const profile = terrainProfile(road);
+    const first = lowerBoundX(profile, from);
+    const last = Math.min(profile.length - 1, lowerBoundX(profile, to));
+    const vertices = profile.slice(first, last + 1).map(p => Vec2(p.x, p.y));
+    const chain = new ChainShape(vertices, false);
+    if (first > 0) chain.setPrevVertex(Vec2(profile[first - 1]));
+    if (last < profile.length - 1) chain.setNextVertex(Vec2(profile[last + 1]));
+    const terrainBody = this.world.createBody({ type: 'static', active });
+    terrainBody.setUserData('ground');
     terrainBody.createFixture({
       shape: chain,
       friction: ROAD_FRICTION,
@@ -251,6 +274,19 @@ export class PhysicsWorld {
       filterMaskBits: CAT_CHASSIS | CAT_WHEEL | CAT_HEAD | CAT_PROP,
       userData: 'ground',
     });
+    return terrainBody;
+  }
+
+  private chooseLane(x: number, vx: number): void {
+    const fork = this.course.bypass;
+    if (!this.fork || !fork || x < fork.gateX) return;
+    // Lock once, including if the player stops or reverses in the passage.
+    if (x < fork.splitX && Math.round(Math.hypot(vx, this.chassis.getLinearVelocity().y) * 3.6) <= fork.limitKmh) {
+      this.fork.upper.setActive(false);
+      this.fork.lower.setActive(true);
+      this.track = fork.track;
+    }
+    this.fork = undefined;
   }
 
   private buildObstacles(): void {
@@ -618,6 +654,7 @@ export class PhysicsWorld {
 
       // capturePoses replaces each pose, so previous samples can share the old objects.
       const vxBefore = this.chassis.getLinearVelocity().x;
+      if (this.fork) this.chooseLane(this.currChassis.x, vxBefore);
       if (driver && !this.finished && !this.crashedReason) {
         controls = driver({ chassis: this.currChassis, chassisVelX: vxBefore,
           rearGrounded: this.rearGroundContacts > 0, frontGrounded: this.frontGroundContacts > 0 }, fixedDt);
@@ -930,9 +967,13 @@ export class PhysicsWorld {
         ? (Math.max(0, rollingSpeed) + .65 + launchSlip * this.sandBreakaway) / this.cfg.wheels.radius
           + this.chassis.getAngularVelocity()
         : drive.targetWheelOmega;
+      // In the sheltered wash the rear tire sinks into a deeper band of
+      // loose sand. Ease into the shorter effective gearing at both edges.
+      const drift = this.track.deepSand;
+      const depth = drift && rearGrounded ? Math.max(0, Math.min(1, (x - drift[0]) / 5, (drift[1] - x) / 5)) : 0;
       const targetOmega = tuneBike && !grounded
         ? drive.targetWheelOmega * (1.035 + .105 * (engineResponse - 1))
-        : Math.max(0, Math.min(drive.targetWheelOmega, looseTarget));
+        : Math.max(0, Math.min(drive.targetWheelOmega * (1 - .21 * depth), looseTarget));
       this.rearJoint.setMotorSpeed(-targetOmega);
       if (tuneBike && !grounded && this.rearJoint instanceof RevoluteJoint) {
         // Opening the throttle must never slow an already faster wheel at takeoff.

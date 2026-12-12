@@ -1,7 +1,7 @@
 import { sampleTrackHeight, type TrackDefinition } from './desertTrackData';
 import { lowerBoundX } from './trackProfile';
 
-export interface Pickup { id: string; kind: 'coin' | 'fuel'; x: number; y: number; collected: boolean }
+export interface Pickup { id: string; kind: 'coin' | 'fuel'; x: number; y: number; collected: boolean; value?: number; available?: boolean }
 export interface CollectedPickup extends Omit<Pickup, 'collected'> { amount: number }
 
 export const LOW_FUEL_THRESHOLD = .18;
@@ -21,6 +21,7 @@ export class RideCollectibles {
   readonly pickups: Pickup[] = [];
   coins = 0;
   fuel = 1;
+  private onBypass = false;
   private capacity = 1;
   private previous: { x: number; y: number } | null = null;
 
@@ -49,11 +50,29 @@ export class RideCollectibles {
     if (track.airborneCoins?.length || track.fuelStops || track.fuelRangeM) this.pickups.sort((a, b) => a.x - b.x);
   }
 
+  // Keep the pickup IDs and the order used by both the renderer and the
+  // swept contact test. Only the section between the two junctions changes.
+  setRoad(road: TrackDefinition): void {
+    const fork = this.track.bypass;
+    if (!fork || this.onBypass === (road === fork.track)) return;
+    this.onBypass = road === fork.track;
+    for (const p of this.pickups) {
+      if (p.x < fork.splitX || p.x > fork.joinX) continue;
+      if (p.id.startsWith('airborne-coin:')) {
+        p.available = !this.onBypass;
+        continue;
+      }
+      p.y = sampleTrackHeight(road, p.x) + (p.kind === 'fuel' ? .62 : .55);
+      if (p.kind === 'coin') p.value = this.onBypass ? 2 : 1;
+    }
+  }
+
   setFuelCapacity(multiplier: number): void {
     this.capacity = Math.max(1, Math.min(2, Number.isFinite(multiplier) ? multiplier : 1));
   }
 
   reset(): void {
+    this.setRoad(this.track);
     this.coins = 0;
     this.fuel = 1;
     this.previous = null;
@@ -72,7 +91,7 @@ export class RideCollectibles {
     const end = lowerBoundX(this.pickups, Math.max(a.x, x) + PICKUP_RADIUS + .000001);
     for (let i = begin; i < end; i++) {
       const pickup = this.pickups[i];
-      if (pickup.collected) continue;
+      if (pickup.collected || pickup.available === false) continue;
       const fraction = lengthSq ? Math.max(0, Math.min(1, ((pickup.x - a.x) * dx + (pickup.y - a.y) * dy) / lengthSq)) : 0;
       if (Math.hypot(pickup.x - a.x - fraction * dx, pickup.y - a.y - fraction * dy) > PICKUP_RADIUS) continue;
       touches.push({ pickup, fraction });
@@ -83,9 +102,9 @@ export class RideCollectibles {
     const collected = touches.map(({ pickup, fraction }) => {
       if (range) this.spendFuel(distanceBurn * (fraction - spentThrough));
       spentThrough = fraction;
-      const amount = pickup.kind === 'coin' ? 1 : Math.min(range ? 1 : .42, 1 - this.fuel);
+      const amount = pickup.kind === 'coin' ? (pickup.value ?? 1) : Math.min(range ? 1 : .42, 1 - this.fuel);
       pickup.collected = true;
-      if (pickup.kind === 'coin') this.coins++;
+      if (pickup.kind === 'coin') this.coins += amount;
       else this.fuel = Math.min(1, this.fuel + amount);
       return { id: pickup.id, kind: pickup.kind, x: pickup.x, y: pickup.y, amount };
     });

@@ -64,7 +64,10 @@ export const WINDCATCHER_TRACK: TrackDefinition = {
   checkpointPoleXs: [-1.8, 186, 447, 659],
   fuelRangeM: 112,
   fuelStops: [100, 193, 290, 390, QANAT.fuelX, 584, 684, 786, 881],
-  coinGroupStarts: [31, 144, 249, 355, 486, 625, 746, 878],
+  coinGroupStarts: [31, 144, 249, 355, 460.25, 486, 625, 746, 878],
+  airborneCoins: [
+    { x: 461, height: 2.9 }, { x: 463, height: 3.26 }, { x: 465, height: 2.92 },
+  ],
   softSandRanges: [[73, 155], [249, 299], [351, 412], [532, 580], [642, 696]],
   cobbleRanges: [[-18, 71], [830, 945]],
   roadFeatures: [

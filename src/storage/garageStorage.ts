@@ -1,3 +1,4 @@
+import { CARAVAN } from '../story/bridgeTrack';
 import { loadBestTimeMs } from './bestTimeStorage';
 import { BRIDGE_GOALS, BRIDGE_TIME_TARGET_MS, type BridgeGoalId, type BridgeGoalResult } from '../story/bridgeGoals';
 import {
@@ -30,6 +31,7 @@ export interface GarageProgress {
   friday?: { scene: number; place?: FridayPlace };
   bridgeGoals?: BridgeGoalId[];
   bridgeFinished?: true;
+  caravanSun?: true;
   windcatcherFinished?: true;
 }
 export const GARAGE_KEY = "kavirsavar_garage_v1";
@@ -67,6 +69,7 @@ export function validateGarage(value: unknown): GarageProgress {
         : 0,
     owned,
     ...(bridgeGoals.length ? { bridgeGoals } : {}),
+    ...(raw.caravanSun === true ? { caravanSun: true as const } : {}),
     ...(raw.bridgeFinished === true ? { bridgeFinished: true as const } : {}),
     ...(raw.windcatcherFinished === true ? { windcatcherFinished: true as const } : {}),
     ...(scene || place ? { friday: { scene, ...(place ? { place } : {}) } } : {}),
@@ -122,6 +125,16 @@ export function creditRideCoins(amount: number): GarageProgress {
         coins: Math.min(1_000_000_000, state.coins + amount),
       })
     : state;
+}
+
+// Persist the discovery and the award in the same save, even on a retry.
+export function claimCaravanSun(): { progress: GarageProgress; earned: number } {
+  const state = loadGarage();
+  if (state.caravanSun || campaignStageStatus(state).bridge === 'locked') {
+    return { progress: state, earned: 0 };
+  }
+  const earned = Math.min(CARAVAN.prize, 1_000_000_000 - state.coins);
+  return { progress: saveGarage({ ...state, caravanSun: true, coins: state.coins + earned }), earned };
 }
 
 export function advanceFridayScene(expected: number): GarageProgress {

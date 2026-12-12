@@ -65,9 +65,12 @@ export interface TrackDefinition {
   fuelRangeM?: number;
   cleanLandingImpactLimit?: number;
   cobbleRanges?: ReadonlyArray<readonly [number, number]>;
+  deepSand?: readonly [startX: number, endX: number];
   softSandRanges?: ReadonlyArray<readonly [number, number]>;
   coinGroupStarts?: readonly number[];
   paintedFinish?: boolean;
+  /** Both lanes meet at authored vertices. Commit before the first wheel reaches the split. */
+  bypass?: { gateX: number; limitKmh: number; splitX: number; joinX: number; track: TrackDefinition };
   bridgeRavine?: { startX: number; endX: number; bedY: number };
 }
 
