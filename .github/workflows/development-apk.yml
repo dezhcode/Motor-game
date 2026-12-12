@@ -110,7 +110,7 @@ jobs:
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
-            if gradle -p android --no-daemon --max-workers=2 :app:assembleDebug 2>&1 | tee /tmp/kavirsavar-gradle.log; then
+            if gradle -p android -PpreviewStore="$HOME/.android/debug.keystore" --no-daemon --max-workers=2 :app:assembleDebug 2>&1 | tee /tmp/kavirsavar-gradle.log; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ] || ! rg -q '429|Too Many Requests|Read timed out|Connection reset' /tmp/kavirsavar-gradle.log; then
@@ -123,7 +123,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.7.0-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.7.1-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -156,11 +156,14 @@ jobs:
           PY
           cp docs/artwork/KavirSavar-Android-Icon.png apk/
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "apk/$name" > apk/SIGNATURE.txt
+          expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | sha256sum | cut -d' ' -f1)
+          grep -Fiq "certificate SHA-256 digest: $expected" apk/SIGNATURE.txt
+          echo "Verified that the APK uses the restored preview signing identity"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "apk/$name" > apk/ANDROID-INFO.txt
           python3 - <<'PY'
           from pathlib import Path
           info = Path('apk/ANDROID-INFO.txt').read_text()
-          assert "package: name='com.aistudio.kavirsavar.qmxzpk.test'" in info, 'Test package must install separately from the previous game'
+          assert "package: name='com.aistudio.kavirsavar.qmxzpk.preview'" in info, 'Test package must install separately from the previous game'
           assert "launchable-activity: name='com.aistudio.kavirsavar.qmxzpk.MainActivity'" in info, 'Native launcher must resolve to the existing activity namespace'
           print('Verified isolated test package and launchable native activity')
           PY
@@ -192,8 +195,8 @@ jobs:
           Offline game: rebuilt dist/ verified byte-for-byte inside the APK.
           Debug-signed for Android phone testing.
 
-          Installs separately as KavirSavar Test (com.aistudio.kavirsavar.qmxzpk.test), so testing does not require uninstalling the previous game or deleting its local progress.
+          Installs as کویرسوار پیش‌نمایش alongside the Studio app and earlier Test builds. Keep the old app installed to retain its progress. This preview starts with a separate save.
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.7.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.7.1 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false

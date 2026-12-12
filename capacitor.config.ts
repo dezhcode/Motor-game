@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.aistudio.kavirsavar.qmxzpk.test',
-  appName: 'کویرسوار تست',
+  appId: 'com.aistudio.kavirsavar.qmxzpk.preview',
+  appName: 'کویرسوار پیش‌نمایش',
   webDir: 'dist',
   android: {
     path: 'android',

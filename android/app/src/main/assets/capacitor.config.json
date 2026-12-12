@@ -1,6 +1,6 @@
 {
-	"appId": "com.aistudio.kavirsavar.qmxzpk",
-	"appName": "کویرسوار",
+	"appId": "com.aistudio.kavirsavar.qmxzpk.preview",
+	"appName": "کویرسوار پیش‌نمایش",
 	"webDir": "dist",
 	"android": {
 		"path": "android",

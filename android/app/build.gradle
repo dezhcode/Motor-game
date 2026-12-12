@@ -4,16 +4,25 @@ android {
     namespace "com.aistudio.kavirsavar.qmxzpk"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.aistudio.kavirsavar.qmxzpk.test"
+        applicationId "com.aistudio.kavirsavar.qmxzpk.preview"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10
-        versionName "1.7.0"
+        versionCode 11
+        versionName "1.7.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // GitHub's Android user directory may differ from the restored cache.
+    // Bind just the preview debug build to the selected test signing file.
+    if (project.hasProperty('previewStore')) {
+        signingConfigs {
+            debug {
+                storeFile file(project.property('previewStore'))
+            }
         }
     }
     buildTypes {

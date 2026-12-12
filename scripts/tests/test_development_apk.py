@@ -11,7 +11,7 @@ spec.loader.exec_module(module)
 
 
 class DevelopmentApkVerificationTests(unittest.TestCase):
-    def fixture(self, root, altered=False, stale=False, server=False, reaction=False, app_id='com.aistudio.kavirsavar.qmxzpk.test'):
+    def fixture(self, root, altered=False, stale=False, server=False, reaction=False, app_id='com.aistudio.kavirsavar.qmxzpk.preview'):
         dist = root / 'dist'
         (dist / 'assets').mkdir(parents=True)
         (dist / 'index.html').write_text('<script src="./assets/game.js"></script>')
@@ -39,6 +39,12 @@ class DevelopmentApkVerificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             apk, dist = self.fixture(Path(tmp))
             self.assertEqual(module.verify(apk, dist)['fileCount'], 3)
+
+    def test_old_test_package_is_not_a_side_by_side_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apk, dist = self.fixture(Path(tmp), app_id='com.aistudio.kavirsavar.qmxzpk.test')
+            with self.assertRaisesRegex(ValueError, 'Unexpected Android app ID'):
+                module.verify(apk, dist)
 
     def test_changed_stale_or_remote_bundles_are_rejected(self):
         for options in [{'altered': True}, {'stale': True}, {'server': True}, {'app_id': 'com.aistudio.kavirsavar.qmxzpk'}]:
