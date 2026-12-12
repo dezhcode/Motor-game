@@ -54,6 +54,7 @@ function buildTutorialPracticeTrack(): TrackDefinition {
     minX: -12,
     maxX: 206,
     hints: [],
+    jumpZones: [{ takeoffX: 140, landingStartX: 145.2, landingEndX: 153 }],
     rampVisualRanges: [[130, 140]],
     checkpointPoleXs: [0.6, 125],
     roadFeatures: [

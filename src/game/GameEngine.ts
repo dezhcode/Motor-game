@@ -82,6 +82,7 @@ export interface HudSnapshot {
   trial?: TrialState;
   lastLapDeltaMs?: number;
   airGuide?: AirGuide;
+  jumpView?: boolean;
   villageGate?: { distanceM: number; speedKmh: number; crossed: boolean };
   storyReplay?: boolean;
   bridgeGoals?: readonly BridgeGoalResult[];
@@ -1169,6 +1170,7 @@ export class GameEngine {
       split: this.splits?.current(this.physics.timing.splitsMs, this.elapsedMs),
       lastLapDeltaMs: this.lastLapDeltaMs,
       airGuide: this.guide,
+      jumpView: this.camera.inJumpView,
       villageGate: this.mode === 'windcatcher' && this.chassisX >= WINDCATCHER_VILLAGE_ENTRY.x - 40 &&
         this.chassisX <= WINDCATCHER_VILLAGE_ENTRY.x + 22 ? {
           speedKmh: this.windcatcherEntryKmh ?? this.gateSpeed,

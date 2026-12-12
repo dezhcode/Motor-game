@@ -461,3 +461,44 @@
   .race-clock { padding-block: 2px 8px; }
   .painted-hud .hint-banner { margin-top: 4px; max-width: min(52vw, 410px); }
 }
+
+/* Keep the grip hit areas fixed as the analog dash gives the landing more room. */
+.painted-dashboard .vehicle-gauge {
+  transform-origin: bottom center;
+  transition: opacity .2s, transform .32s ease-in-out;
+}
+.jump-view .vehicle-gauge { opacity: 0; transform: translateY(28%) scale(.52); }
+.jump-readout {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 11px;
+  border: 1px solid #eaba76b8;
+  border-radius: 10px;
+  background: linear-gradient(135deg,#372c2ef5,#10282df2);
+  box-shadow: 0 2px 8px #29162c55;
+  font-size: clamp(16px,5vh,24px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: #fff6db;
+  transform: translate(-50%, 55%);
+  opacity: 0;
+  transition: opacity .18s, transform .25s ease-out;
+}
+.jump-readout small { color: #ffdb8d; font-size: .52em; }
+.jump-view .jump-readout { opacity: 1; transform: translate(-50%, 0); transition-delay: .12s; }
+.painted-hud .windcatcher-radio.short-radio {
+  width: fit-content;
+  background: #152e34ec;
+  padding: 3px 12px;
+  font-weight: 800;
+  border-radius: 16px;
+}
+.short-radio img { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .painted-dashboard :is(.vehicle-gauge, .jump-readout) { transition: none; }
+}

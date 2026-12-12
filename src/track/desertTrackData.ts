@@ -39,7 +39,15 @@ export interface HazardSawDef {
   spinSpeed: number;
 }
 
+export interface JumpZone {
+  takeoffX: number;
+  landingStartX: number;
+  landingEndX: number;
+}
+
 export interface TrackDefinition {
+  /** View and signage only. Never used to adjust the vehicle or collisions. */
+  jumpZones?: readonly JumpZone[];
   points: TrackPoint[];
   startX: number;
   startY: number;
@@ -212,6 +220,10 @@ function buildHandcraftedDesertTrack(): TrackDefinition {
 
   return {
     points,
+    jumpZones: [
+      { takeoffX: 172, landingStartX: 177.8, landingEndX: 185 },
+      { takeoffX: 262, landingStartX: 269.4, landingEndX: 276 },
+    ],
     softSandRanges: [[35, 68], [105, 143], [192, 223], [278, 306]],
     startX: 4,
     startY: 0.72, // Start with both tires at the surface, instead of visibly hovering before gas.

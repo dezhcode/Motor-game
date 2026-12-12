@@ -58,6 +58,7 @@ export const WINDCATCHER_TRACK: TrackDefinition = {
     hills[hills.length - 1],
   ],
   startX: 4, startY: .72, finishX, minX: -18, maxX: 945,
+  jumpZones: [{ takeoffX: QANAT.lipX, landingStartX: QANAT.landingStartX, landingEndX: QANAT.landingEndX }],
   paintedFinish: true,
   cleanLandingImpactLimit: 10.5,
   checkpointPoleXs: [-1.8, 186, 447, 659],

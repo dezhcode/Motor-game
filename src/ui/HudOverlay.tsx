@@ -175,7 +175,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </section>
         )}
         {routeDialogue && (
-          <div className="windcatcher-radio" dir="rtl">
+          <div className={hud.jumpView ? "windcatcher-radio short-radio" : "windcatcher-radio"} dir="rtl">
             <img src={fridayArt(routeDialogue.speaker)} alt="" />
             <p><b>{FRIDAY_NAMES[routeDialogue.speaker]}</b> {routeDialogue.line}</p>
           </div>

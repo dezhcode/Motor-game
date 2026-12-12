@@ -63,9 +63,11 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
     {hud.mode !== 'tutorial' && <RideCue hud={hud} />}
   </div>
   {hud.mode !== 'tutorial' && <RaceClock hud={hud} />}
-  <div className="painted-dashboard" style={{ width: gaugeWidth }}>
+  <div className={'painted-dashboard' + (hud.jumpView ? ' jump-view' : '')} style={{ width: gaugeWidth }}>
     <VehicleGauge vehicle={hud.vehicleId} speed={hud.speedKmh} fuel={hud.fuelRatio} />
-
+    <div className="jump-readout" aria-hidden="true">
+      {Math.round(hud.speedKmh)} <small>KM/H</small>
+    </div>
   </div>
   </>;
 };

@@ -41,6 +41,7 @@ export const BRIDGE_TRACK: TrackDefinition = {
     nodes[nodes.length - 1],
   ],
   startX: 4, startY: .72, finishX, minX: -12, maxX: 829,
+  jumpZones: [BRIDGE_JUMP],
   bridgeRavine: bridge,
   paintedFinish: true,
   checkpointPoleXs: [-1.8, 74, 300, 475, 650, 760],

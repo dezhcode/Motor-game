@@ -21,6 +21,7 @@ export const FRIDAY_TRACK: TrackDefinition = {
     afterCrest[afterCrest.length - 1],
   ],
   startX: 4, startY: .72, finishX: 182, minX: -12, maxX: afterCrest[afterCrest.length - 1].x,
+  jumpZones: [{ takeoffX: 134, landingStartX: 139, landingEndX: 146 }],
   paintedFinish: true,
   checkpointPoleXs: [-1.8, 65],
   fuelRangeM: 100,

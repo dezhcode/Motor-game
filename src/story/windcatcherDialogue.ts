@@ -81,5 +81,9 @@ export const WINDCATCHER_ENDINGS = { qualified: { ...scenes.qualified, file: '06
   retry: { ...scenes.retry, file: '06', audioFile: 'retry' }, };
 
 export const WINDCATCHER_RIDE_LINES = { windExit: scenes['03'], windClimb: scenes['04'],
-  windQanat: scenes['05'], windFinish: scenes['06'], windClean: scenes.clean, windLow: scenes.low };
+  windQanat: { ...scenes['05'], dialogue: [
+    { start: .16, end: 3.37, speaker: 'raha', line: 'اگه شتاب داری، از لبه بپر.' },
+    { start: 3.37, end: 6.84, speaker: 'raha', line: 'اگه سرعتت کمه، از کف گودی برو.' },
+    { start: 6.84, end: 9.355, speaker: 'raha', line: 'هر دو راه می‌رسن به قوطی بنزین.' },
+  ] }, windFinish: scenes['06'], windClean: scenes.clean, windLow: scenes.low } as const;
 export type WindcatcherRideLine = keyof typeof WINDCATCHER_RIDE_LINES;
