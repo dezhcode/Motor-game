@@ -4,6 +4,8 @@ export const PAINTED_ART = {
   'buggy-body': 'garage/buggy-body.webp',
   'jeep-body': 'garage/jeep-body.webp',
   'jeep-wheel': 'garage/jeep-wheel.webp',
+  routeLandmarks: 'routes/landmarks.webp',
+  routeLandscapes: 'routes/landscapes.webp',
   fridayCrowd: 'raha/crowd.webp',
   fridayRoadsideAtlas: 'friday-route/roadside-atlas.webp',
   fridayFence: 'friday-route/spectator-fence.webp',

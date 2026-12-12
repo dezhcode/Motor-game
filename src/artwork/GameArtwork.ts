@@ -14,6 +14,7 @@ type WorldKey = Exclude<PaintedArtKey, typeof domOnly[number]>;
 const worldKeys = (Object.keys(PAINTED_ART) as PaintedArtKey[])
   .filter((key): key is WorldKey => !(domOnly as readonly PaintedArtKey[]).includes(key));
 const distantArt = new Set<WorldKey>([
+  'routeLandmarks', 'routeLandscapes',
   'fridayCrowd', 'fridayFence', 'fridayRoadsideAtlas', 'villageOasis', 'villageWindcatchers',
   'villageCaravanserai', 'bridgeRailing', 'bridgePlanks', 'coin', 'fuel', 'sign',
   'layeredRock', 'leafBush', 'sageBush', 'dryGrass', 'sandstone', 'granite', 'pebbles',

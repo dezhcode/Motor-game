@@ -12,17 +12,17 @@ const VILLAGES = [[-18, 69], [422, 490], [831, 945]] as const;
 
 export const WINDCATCHER_VILLAGES: VillageLayout = {
   buildings: [
-    ['villageOasis', -3, 396], ['villageWindcatchers', 9, 488], ['villageCaravanserai', 22, 540],
+    ['villageOasis', -3, 396], ['cistern', 9.8, 832], ['villageCaravanserai', 25, 467],
     ['villageOasis', 36, 401], ['villageWindcatchers', 48, 383], ['villageOasis', 61, 400],
     ['villageOasis', 427, 433], ['villageCaravanserai', 439, 459], ['villageWindcatchers', 449, 273],
     ['villageWindcatchers', 477, 367], ['villageOasis', 487, 404],
     ['villageOasis', 839, 376], ['villageWindcatchers', 852, 475], ['villageCaravanserai', 866, 483],
     ['villageOasis', 880, 392], ['villageWindcatchers', 893, 455], ['villageCaravanserai', 912, 465],
   ],
-  pennants: [[11, 249, 1], [25, 255, 2], [56, 205, 0], [439, 222, 2], [481, 248, 3],
+  pennants: [[18.8, 195, 1], [25, 255, 2], [56, 205, 0], [439, 222, 2], [481, 248, 3],
     [853, 249, 1], [879, 252, 2], [898, 249, 3], [911, 220, 0]],
   roadsideProps: [
-    ['kilim-rack', 2, 108], ['date-cart', 17, 110], ['water-jars', 26, 84],
+    ['kilim-rack', 2, 108], ['date-cart', 14.1, 102], ['water-jars', 26, 84],
     ['tea-stand', 43, 113], ['date-palms', 62, 140],
     ['water-jars', 431, 81], ['date-palms', 441, 136], ['water-jars', 486, 68],
     ['date-palms', 840, 152], ['kilim-rack', 851, 100], ['water-jars', 869, 76],

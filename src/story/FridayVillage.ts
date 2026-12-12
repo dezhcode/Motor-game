@@ -1,5 +1,6 @@
 import { Container, Graphics, MeshPlane, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
+import { routeTexture } from '../artwork/routeArt';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
 import { ROAD_NEAR_EDGE } from '../track/roadDepth';
@@ -21,6 +22,8 @@ type RoadsideProp = keyof typeof ROADSIDE_FRAMES;
 const roadsideTextures = new WeakMap<Texture, Partial<Record<RoadsideProp, Texture>>>();
 
 const BUILDING_FOOTINGS = {
+  garage: [.021, .968, .975],
+  cistern: [.012, .981, .991],
   villageCaravanserai: [.014, .986, .936],
   villageWindcatchers: [.024, .986, .927],
   villageOasis: [.038, .958, .952],
@@ -149,22 +152,25 @@ export interface VillageLayout {
 function fridayLayout(track: TrackDefinition): VillageLayout {
   const finish = track.finishX;
   const lastDeparture = track.bridgeRavine ? 61.5 + 362 / (2 * ppm) : 84 + 332 / (2 * ppm);
+  const start: VillageLayout['buildings'] = track.bridgeRavine
+    ? [['villageOasis', 3, 303], ['villageCaravanserai', 13.6, 426]]
+    : [['garage', 7.5, 748]];
   return {
     buildings: [
-      ['villageOasis', 3, 303], ['villageCaravanserai', 13.6, 426],
+      ...start,
       ['villageWindcatchers', 25, 300], ['villageCaravanserai', 38, 394],
       ['villageOasis', 50.4, 362], ['villageWindcatchers', 61.5, 362],
       ...(track.bridgeRavine ? [] : [['villageOasis', 84, 332]] as const),
       ['villageWindcatchers', finish - 24, 299], ['villageCaravanserai', finish - 7, 450],
     ],
-    pennants: [[6, 232, 0], [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [finish - 16, 255, 4], [finish - 5, 208, 5]],
+    pennants: [...(track.bridgeRavine ? [[6, 232, 0]] as const : []), [18, 256, 1], [34.5, 278, 2], [51, 222, 3], [finish - 16, 255, 4], [finish - 5, 208, 5]],
     roadsideProps: [
-      ['repair-bench', 1.3, 97], ['date-cart', 29.1, 98], ['water-jars', 40.5, 64],
+      ['repair-bench', track.bridgeRavine ? 1.3 : -.2, 97], ['date-cart', 29.1, 98], ['water-jars', 40.5, 64],
       ['kilim-rack', 48.3, 102], ['tea-stand', 57.3, 96], ['date-palms', 75, 138],
       ['fountain', 92.8, 77], ['date-cart', 106.7, 91], ['repair-bench', finish - 35, 82],
       ['water-jars', finish - 17.5, 58], ['prize-podium', finish + 4.2, 119],
     ],
-    crowds: [[8.3, 72, 0], [12.2, 61, 2], [18.7, 66, 1], [35, 60, 3], [finish - 13.5, 73, 6], [finish - 5.9, 63, 5]],
+    crowds: [...(track.bridgeRavine ? [[8.3, 72, 0], [12.2, 61, 2]] as const : [[13.2, 66, 2]] as const), [18.7, 66, 1], [35, 60, 3], [finish - 13.5, 73, 6], [finish - 5.9, 63, 5]],
     nearFences: [[2.4, 135], [15.6, 120], [finish - 16, 132], [finish - 6.7, 124], [finish + 5, 135]],
     openRoad: [lastDeparture, finish - 24 - 299 / (2 * ppm)],
     defaultFinishArch: true,
@@ -196,7 +202,7 @@ export class FridayVillage {
     };
     const building = (key: keyof typeof BUILDING_FOOTINGS, x: number, width: number) => {
       const [left, right, base] = BUILDING_FOOTINGS[key];
-      const view = new Sprite(art[key]);
+      const view = new Sprite(key === 'garage' || key === 'cistern' ? routeTexture(art, key) : art[key]);
       view.anchor.set(.5, base);
       view.width = width;
       view.height = view.texture.height * width / view.texture.width;
@@ -204,6 +210,7 @@ export class FridayVillage {
       const wallBase = Math.min(...span.map(point => point.y)) + 2;
       const group = new Container({ label: `friday:${key}` });
       group.addChild(masonryFooting(span, wallBase), view);
+      if (key === 'garage') group.addChild(workshopSign(width, view.height));
       add(this.root, group, x, wallBase, width / 2);
     };
     for (const [key, x, width] of layout.buildings) building(key, x, width);
@@ -264,6 +271,28 @@ export class FridayVillage {
       if (view.visible) animate?.(time);
     }
   }
+}
+
+/** Painted enamel bolted to the roof above the open bay. Typeset at runtime
+ * so the sign stays legible at the same resolution as the finish arch. */
+function workshopSign(width: number, height: number): Container {
+  const sign = new Container({ label: 'friday:nahid-sign' });
+  sign.position.set(-width * .135, -height * .75);
+  const board = new Graphics();
+  board.roundRect(-74, -12, 148, 32, 6).fill({ color: 0x401e19, alpha: .55 });
+  board.roundRect(-74, -16, 148, 32, 6).fill(0x493027);
+  board.roundRect(-72, -14, 144, 28, 5).fill(0x146061).stroke({ color: 0xffdb92, width: 1.8 });
+  for (const side of [-1, 1]) {
+    const x = side * 62;
+    board.poly([x, -5, x + 5, 0, x, 5, x - 5, 0]).fill(0xecad51);
+    board.circle(x, 0, 1.7).fill(0x774832);
+  }
+  const text = new Text({ text: 'تعمیرگاه ناهید', resolution: 3,
+    style: { fontFamily: 'Ray, sans-serif', fontWeight: '900', fontSize: 20, fill: 0xfff7d7 } });
+  text.anchor.set(.5);
+  text.scale.set(Math.min(1, 108 / text.width));
+  sign.addChild(board, text);
+  return sign;
 }
 
 function spectatorFence(texture: Texture, width: number, height: number, side: 'far' | 'near', groundDelta: (localX: number) => number): MeshPlane {
