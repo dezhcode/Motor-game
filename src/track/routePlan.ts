@@ -18,8 +18,8 @@ export interface Viewpoint {
 
 const garden = (x: number, radius = 42): Viewpoint =>
   ({ art: 'oasis', x, radius, depth: .34, width: 1230, base: 222 });
-const fort = (x: number): Viewpoint =>
-  ({ art: 'citadel', x, radius: 50, depth: .40, width: 955, base: 251 });
+const fort = (x: number, radius = 50): Viewpoint =>
+  ({ art: 'citadel', x, radius, depth: .40, width: 955, base: 251 });
 const rocks = (x: number, radius = 63): Viewpoint =>
   ({ art: 'kaluts', x, radius, depth: .225, width: 1590, base: 255 });
 const lake = (x: number, radius: number): Viewpoint =>
@@ -32,8 +32,8 @@ export function routePlan(track: TrackDefinition): readonly Viewpoint[] {
   if (track.bridgeRavine) return [fort(199), rocks(566, 72), garden(692, 46)];
   if (track === WINDCATCHER_TRACK) return [rocks(114, 52), fort(364), garden(553, 50), lake(707, 93)];
   if (track === TUTORIAL_TRACK) return [garden(28), rocks(96, 33)];
-  if (track === TIME_TRIAL_TRACK) return [lake(34, 67), fort(128), garden(220, 33)];
-  return [rocks(6), garden(113, 39), fort(219)];
+  if (track === TIME_TRIAL_TRACK) return [lake(26, 59), fort(121, 36), garden(220, 28)];
+  return [rocks(6), garden(113, 39), fort(224, 30)];
 }
 
 export function fadeAtEdge(distance: number, radius: number, blend = 13): number {
@@ -48,4 +48,23 @@ export function panoramaWidth(view: Viewpoint, cam: CameraTransform): number {
   return view.art === 'saltLake'
     ? Math.max(view.width, designWidth + 2 * view.radius * PHYSICS_CONFIG.world.pixelsPerMeter * view.depth + 4)
     : view.width;
+}
+
+// Trigger on arrival, independent of how long riders spend at the grid. The
+// simulation clock freezes on pause. Returning to the start arms a fresh pass.
+export class TrainCrossing {
+  private arrival?: number;
+
+  position(cameraX: number, seconds: number, reduced: boolean): number {
+    if (cameraX < 70) this.arrival = undefined;
+    if (cameraX >= 82) this.arrival ??= seconds;
+    if (reduced) return -191;
+    return this.arrival === undefined ? 592 : 592 - (seconds - this.arrival) * 331;
+  }
+}
+
+/** A row turns on a few metres ahead of the rider, after the speed gate. */
+export function lanternLight(ahead: number): number {
+  const p = Math.max(0, Math.min(1, (5 - ahead) / 3.5));
+  return p * p * (3 - 2 * p);
 }

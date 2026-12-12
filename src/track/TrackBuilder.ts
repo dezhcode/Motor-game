@@ -22,6 +22,7 @@ import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayVillage } from '../story/FridayVillage';
 import { WINDCATCHER_VILLAGES, WindcatcherScenery } from '../story/WindcatcherScenery';
 import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
+import { VillageLights } from '../story/VillageLights';
 
 const INK = 0x141e26;
 const ESCARPMENT = { startX: 257, widthM: 55, parallax: .62, lastX: 404 };
@@ -53,6 +54,7 @@ export class TrackRenderer {
   private readonly terrain: ReturnType<typeof createPaintedTerrain>;
   private readonly fridayVillage?: FridayVillage;
   private readonly windcatcherScenery?: WindcatcherScenery;
+  private readonly lanterns?: VillageLights;
   private readonly woodenBridge?: Container;
   private readonly escarpment?: Sprite;
 
@@ -109,6 +111,10 @@ export class TrackRenderer {
     this.backgroundContainer.addChild(this.motion.birds);
     this.light.foreground.addChild(this.motion.near);
     this.worldContainer.addChild(this.light.veil);
+    if (windcatcher) {
+      this.lanterns = new VillageLights(art.windcatcherGate);
+      this.worldContainer.addChild(this.lanterns.root);
+    }
     if (this.woodenBridge) this.worldContainer.addChild(this.woodenBridge);
     this.jumps = new JumpMarkers(track, x => this.roadsideBaseY(x));
     this.worldContainer.addChild(this.scenery, this.markers, this.jumps.root, this.terrain.root);
@@ -372,6 +378,7 @@ export class TrackRenderer {
     const left = cam.worldX * ppm - halfView - 160, right = cam.worldX * ppm + halfView + 160;
     this.fridayVillage?.update(left, right, time);
     this.windcatcherScenery?.update(cam, left, right, baseline);
+    this.lanterns?.update(cam, left, right, time, quality, reducedMotion);
     this.terrain.updateView(left,right);
     this.jumps.update(left, right, reducedMotion || quality === 'low' ? 0 : time);
     const escarpment = this.escarpment;
@@ -408,7 +415,7 @@ export class TrackRenderer {
     if (this.villageHillside) {
       const { village, sand } = this.villageHillside;
       if (this.track.bridgeRavine) {
-        const departure = Math.max(0, Math.min(1, (159 - cam.worldX) / 42));
+        const departure = Math.max(0, Math.min(1, (89 - cam.worldX) / 26));
         const arrival = Math.max(0, Math.min(1, (cam.worldX - (this.track.finishX - 75)) / 42));
         sand.alpha = village.alpha = Math.max(departure, arrival);
         sand.visible = village.visible = village.alpha > 0;
@@ -426,6 +433,7 @@ export class TrackRenderer {
   }
 
   dispose(): void {
+    this.lanterns?.dispose();
     this.motion.dispose();
     this.jumps.dispose();
     this.light.dispose();

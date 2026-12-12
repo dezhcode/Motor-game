@@ -7,6 +7,7 @@ import type { GraphicsQuality } from '../config/renderBudget';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
 import type { TrackDefinition } from './desertTrackData';
+import { CanyonRailway } from './CanyonRailway';
 import { fadeAtEdge, panoramaWidth, routePlan, type Viewpoint } from './routePlan';
 
 // A second, low bank of sand grounds the paintings even when the road drops
@@ -99,13 +100,19 @@ function landscape(art: GameArtwork, view: Viewpoint, track: TrackDefinition) {
 export class RouteScenery {
   readonly root = new Container({ label: 'valley:landmarks' });
   private readonly scenes: ReturnType<typeof landscape>[];
+  private readonly railway?: CanyonRailway;
 
   constructor(art: GameArtwork, track: TrackDefinition) {
+    if (track.bridgeRavine) {
+      this.railway = new CanyonRailway();
+      this.root.addChild(this.railway.root);
+    }
     this.scenes = routePlan(track).map(view => landscape(art, view, track));
     for (const scene of this.scenes) this.root.addChild(scene.group);
   }
 
   update(cam: CameraTransform, time: number, quality: GraphicsQuality, reduced: boolean) {
+    this.railway?.update(cam, time, quality, reduced);
     const unit = cam.viewportHeight / 390;
     const animate = !reduced && quality !== 'low';
     for (const { view, group, toy, ripples } of this.scenes) {

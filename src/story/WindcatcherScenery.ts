@@ -20,7 +20,7 @@ export const WINDCATCHER_VILLAGES: VillageLayout = {
     ['villageOasis', 880, 392], ['villageWindcatchers', 893, 455], ['villageCaravanserai', 912, 465],
   ],
   pennants: [[18.8, 195, 1], [25, 255, 2], [56, 205, 0], [439, 222, 2], [481, 248, 3],
-    [853, 249, 1], [879, 252, 2], [898, 249, 3], [911, 220, 0]],
+    [853, 249, 1], [911, 220, 0]],
   roadsideProps: [
     ['kilim-rack', 2, 108], ['date-cart', 14.1, 102], ['water-jars', 26, 84],
     ['tea-stand', 43, 113], ['date-palms', 62, 140],
