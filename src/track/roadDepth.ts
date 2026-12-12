@@ -28,3 +28,12 @@ export function groundedRockPlacement(
   }));
   return { rotation, y: floor + 3 };
 }
+
+/** Conservative screen baseline for flat-bottomed distant artwork, even when
+ * a descent or gully exposes the horizon under one side of the sprite. */
+export function skylineBase(cameraX: number, cameraY: number, halfWidth: number, pixelsPerMeter: number,
+  screenHeight: number, heightAt: (x: number) => number): number {
+  let lowest = cameraY;
+  for (let i = -6; i <= 6; i++) lowest = Math.min(lowest, heightAt(cameraX + halfWidth * i / 6));
+  return Math.min(screenHeight * 1.07, screenHeight * .5 + (cameraY - lowest) * pixelsPerMeter + screenHeight * .046);
+}

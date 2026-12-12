@@ -1100,7 +1100,7 @@ export class GameEngine {
     );
 
     this.trackRenderer.syncObstacles(snap.dynamicProps, this.animSec);
-    this.trackRenderer.updateParallax(cam, this.animSec);
+    this.trackRenderer.updateParallax(cam, this.animSec, this.settings.graphicsQuality, this.reducedMotion);
     return cam;
   }
 

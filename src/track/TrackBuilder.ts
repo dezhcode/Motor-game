@@ -3,6 +3,8 @@ import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { DESERT_PALETTE } from '../config/palette';
+import type { GraphicsQuality } from '../config/renderBudget';
+import { DesertLight } from './desertLight';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { DynamicPropSnapshot } from '../physics/PhysicsWorld';
 import { sampleTrackHeight, type TrackDefinition } from './desertTrackData';
@@ -11,7 +13,7 @@ import { createDynamicPropGraphic, createSawWheelGraphic, drawRoadSign } from '.
 import { lowerBoundX } from './trackProfile';
 import { createPaintedTerrain } from './PaintedTerrain';
 import { createWoodenBridge } from './WoodenBridge';
-import { farShoulderOffset, groundedRockPlacement, ROAD_FAR_EDGE } from './roadDepth';
+import { farShoulderOffset, groundedRockPlacement, ROAD_FAR_EDGE, skylineBase } from './roadDepth';
 import type { Pickup } from './RideCollectibles';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayVillage } from '../story/FridayVillage';
@@ -27,8 +29,7 @@ export class TrackRenderer {
   readonly rideEffectLayer = new Container({ label: 'road:ride-shadows' });
   readonly riderLayer = new Container({ label: 'road:riders' });
   readonly foregroundDustLayer = new Container({ label: 'road:foreground-dust' });
-  private readonly sky: Sprite;
-  private readonly haze: Sprite;
+  private readonly light: DesertLight;
   private firstPickup = 0;
   private lastPickup = 0;
   private readonly villageHillside?: { village: Sprite; sand: Sprite };
@@ -49,13 +50,16 @@ export class TrackRenderer {
   private readonly escarpment?: Sprite;
 
   constructor(private readonly track: TrackDefinition, private readonly art: GameArtwork) {
-    this.sky = new Sprite({ texture: art.desertPanorama, label: 'desert:hd-panorama' });
-    this.sky.anchor.set(.5, 1);
-    this.backgroundContainer.addChild(this.sky);
     const windcatcher = track === WINDCATCHER_TRACK;
     const storyVillage = track === FRIDAY_TRACK || Boolean(track.bridgeRavine);
+    const daylight = windcatcher ? 'sunset' : track.bridgeRavine ? 'canyon' :
+      track === TIME_TRIAL_TRACK ? 'trial' : track === FRIDAY_TRACK ? 'dawn' : 'desert';
+    this.light = new DesertLight(track, art, daylight);
+    this.backgroundContainer.addChild(this.light.sky);
     if (!storyVillage && !windcatcher) {
       this.distantVillage = new Sprite(art.village);
+      this.distantVillage.tint = this.light.palette.village;
+      this.distantVillage.alpha = .79;
       this.distantVillage.anchor.set(.5, 1);
       this.backgroundContainer.addChild(this.distantVillage);
     }
@@ -66,45 +70,40 @@ export class TrackRenderer {
       const sand = new Sprite(new Texture({
         source: texture.source, frame: new Rectangle(0, texture.height - 2, texture.width, 2),
       }));
+      village.tint = sand.tint = this.light.palette.village;
       this.villageHillside = { village, sand };
       this.backgroundContainer.addChild(sand, village);
     }
     this.terrain = createPaintedTerrain(track, art);
+    this.terrain.root.tint = this.light.palette.ground;
     if (windcatcher) {
       this.windcatcherScenery = new WindcatcherScenery(art);
+      this.windcatcherScenery.background.tint = 0xc0909f;
+      this.windcatcherScenery.background.alpha = .84;
       this.backgroundContainer.addChild(this.windcatcherScenery.background);
     }
     if (storyVillage || windcatcher) {
       this.fridayVillage = new FridayVillage(art, track, x => this.roadsideBaseY(x),
         windcatcher ? WINDCATCHER_VILLAGES : undefined);
+      this.fridayVillage.root.tint = this.light.palette.village;
       this.worldContainer.addChild(this.fridayVillage.root);
     }
     if (track.bridgeRavine) {
       this.woodenBridge = createWoodenBridge(track, track.bridgeRavine, art);
 
       this.escarpment = this.placeEscarpment();
-      this.scenery.addChild(this.escarpment);
     }
-    // One narrow gradient, stretched over the scenery. Only the background
-    // and village catch the warm haze, leaving tires, track and pickups crisp.
-    const strip = document.createElement('canvas');
-    strip.width = 2;
-    strip.height = 128;
-    const ctx = strip.getContext('2d')!;
-    const gradient = ctx.createLinearGradient(0, 0, 0, strip.height);
-    gradient.addColorStop(0, 'rgba(52, 119, 158, .16)');
-    gradient.addColorStop(.34, 'rgba(255, 231, 179, .12)');
-    gradient.addColorStop(.61, 'rgba(255, 221, 158, .29)');
-    gradient.addColorStop(1, 'rgba(255, 211, 146, .05)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, strip.width, strip.height);
-    this.haze = new Sprite({texture: Texture.from(strip), label: 'desert:sun-haze'});
-    this.worldContainer.addChild(this.haze);
+    if (this.escarpment) {
+      this.escarpment.alpha = .81;
+      this.worldContainer.addChild(this.escarpment);
+    }
+    this.worldContainer.addChild(this.light.veil);
     if (this.woodenBridge) this.worldContainer.addChild(this.woodenBridge);
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     if (this.windcatcherScenery) this.worldContainer.addChild(this.windcatcherScenery.foreground);
-    this.worldContainer.addChild(this.obstacleLayer, this.rideEffectLayer, this.riderLayer, this.foregroundDustLayer, this.pickupLayer);
+    this.worldContainer.addChild(this.light.grade, this.obstacleLayer, this.rideEffectLayer,
+      this.riderLayer, this.foregroundDustLayer, this.light.foreground, this.pickupLayer);
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
   }
 
@@ -340,21 +339,21 @@ export class TrackRenderer {
     return -this.lookupY(x) * ppm + edge + 5;
   }
 
-  updateParallax(cam: CameraTransform, time = 0): void {
-    const skyRatio = this.sky.texture.width / this.sky.texture.height;
-    this.sky.height = Math.max(cam.viewportHeight * 1.30, cam.viewportWidth * 1.23 / skyRatio);
-    this.sky.width = this.sky.height * skyRatio;
-    const travel = Math.min(1, Math.max(0, (cam.worldX - this.track.startX) / (this.track.finishX - this.track.startX)));
-    this.sky.x = cam.viewportWidth / 2 + (this.sky.width - cam.viewportWidth) * (.45 - travel * .9);
-    this.sky.y = cam.viewportHeight;
+  updateParallax(cam: CameraTransform, time = 0, quality: GraphicsQuality = 'balanced', reducedMotion = false): void {
+    const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const halfView = cam.viewportWidth / (2 * cam.scale);
     const halfHeight = cam.viewportHeight / (2 * cam.scale);
-    this.haze.position.set(cam.worldX * 44 - halfView, -cam.worldY * 44 - halfHeight);
-    this.haze.width = halfView * 2;
-    this.haze.height = halfHeight * 2;
-    const left = cam.worldX * 44 - halfView - 160, right = cam.worldX * 44 + halfView + 160;
+    const baseline = skylineBase(cam.worldX, cam.worldY, halfView / ppm, ppm * cam.scale, cam.viewportHeight,
+      x => this.lookupY(x));
+    this.light.update(cam, time, quality, reducedMotion, baseline);
+    // Cancel the camera transform only for screen-space light, between world layers.
+    for (const layer of [this.light.veil, this.light.grade, this.light.foreground]) {
+      layer.position.set(cam.worldX * ppm - halfView, -cam.worldY * ppm - halfHeight);
+      layer.scale.set(1 / cam.scale);
+    }
+    const left = cam.worldX * ppm - halfView - 160, right = cam.worldX * ppm + halfView + 160;
     this.fridayVillage?.update(left, right, time);
-    this.windcatcherScenery?.update(cam, left, right);
+    this.windcatcherScenery?.update(cam, left, right, baseline);
     this.terrain.updateView(left,right);
     const escarpment = this.escarpment;
     if (escarpment) {
@@ -385,7 +384,7 @@ export class TrackRenderer {
       village.height = cam.viewportHeight * .43;
       village.width = village.height * village.texture.width / village.texture.height;
       village.x = passingVillageX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);
-      village.y = cam.viewportHeight * .67 + cam.worldY * 44 * cam.scale * .045;
+      village.y = Math.max(baseline, cam.viewportHeight * .79 + cam.worldY * ppm * cam.scale * .045);
     }
     if (this.villageHillside) {
       const { village, sand } = this.villageHillside;
@@ -398,7 +397,7 @@ export class TrackRenderer {
       village.height = .66 * cam.viewportHeight;
       village.width = Math.max(cam.viewportWidth * 1.28, village.height * village.texture.width / village.texture.height);
       village.x = finitePanoramaX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);
-      village.y = cam.viewportHeight * .87 + cam.worldY * 44 * cam.scale * .04;
+      village.y = cam.viewportHeight * .87 + cam.worldY * ppm * cam.scale * .04;
       // Continue the painted foreground sand outside the slice when the camera
       // rises above the road during a jump.
       sand.position.set(village.x, village.y - .75);
@@ -408,7 +407,7 @@ export class TrackRenderer {
   }
 
   dispose(): void {
-    this.haze.texture.destroy(true);
+    this.light.dispose();
     this.terrain.dispose();
   }
 }

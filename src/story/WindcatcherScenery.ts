@@ -14,8 +14,8 @@ export const WINDCATCHER_VILLAGES: VillageLayout = {
   buildings: [
     ['villageOasis', -3, 396], ['villageWindcatchers', 9, 488], ['villageCaravanserai', 22, 540],
     ['villageOasis', 36, 401], ['villageWindcatchers', 48, 383], ['villageOasis', 61, 400],
-    ['villageOasis', 427, 433], ['villageCaravanserai', 439, 459], ['villageWindcatchers', 449, 328],
-    ['villageWindcatchers', 477, 437], ['villageOasis', 487, 404],
+    ['villageOasis', 427, 433], ['villageCaravanserai', 439, 459], ['villageWindcatchers', 449, 273],
+    ['villageWindcatchers', 477, 367], ['villageOasis', 487, 404],
     ['villageOasis', 839, 376], ['villageWindcatchers', 852, 475], ['villageCaravanserai', 866, 483],
     ['villageOasis', 880, 392], ['villageWindcatchers', 893, 455], ['villageCaravanserai', 912, 465],
   ],
@@ -38,7 +38,7 @@ const middleDistance = [
   { key: 'windcatcherTown', x: 32, depth: .23, width: 1040, elevation: .84, mirror: false },
   { key: 'windcatcherRocks', x: 192, depth: .43, width: 810, elevation: .83, mirror: true },
   { key: 'windcatcherRocks', x: 262, depth: .44, width: 1140, elevation: .83, mirror: false },
-  { key: 'windcatcherTown', x: 447, depth: .26, width: 1120, elevation: .85, mirror: true },
+  { key: 'windcatcherTown', x: 447, depth: .26, width: 1120, elevation: .86, mirror: true },
   { key: 'windcatcherRocks', x: 560, depth: .43, width: 1010, elevation: .84, mirror: true },
   { key: 'windcatcherRocks', x: 718, depth: .42, width: 940, elevation: .83, mirror: false },
   { key: 'windcatcherTown', x: 867, depth: .25, width: 1130, elevation: .83, mirror: false },
@@ -60,7 +60,8 @@ export class WindcatcherScenery {
       return { ...landmark, sprite };
     });
 
-    this.portal = this.place(art.windcatcherPortal, QANAT.landingEndX + .8, 190, 106, 'windcatcher:qanat');
+    this.portal = this.place(art.windcatcherPortal, (QANAT.landingStartX + QANAT.landingEndX) / 2 + .8, 190, 109, 'windcatcher:qanat');
+    this.portal.tint = 0xfbc7a7;
     const gate = this.place(art.windcatcherGate, FINISH, 241, 16, 'windcatcher:gate');
     const flag = new Graphics({ label: 'windcatcher:finish-flag' });
     const flagX = FINISH * PPM - 110;
@@ -92,11 +93,13 @@ export class WindcatcherScenery {
     return fraction * fraction * (3 - 2 * fraction);
   }
 
-  update(cam: CameraTransform, visibleLeft: number, visibleRight: number): void {
+  update(cam: CameraTransform, visibleLeft: number, visibleRight: number, baseline: number): void {
     const { worldX, worldY, scale, viewportWidth, viewportHeight } = cam;
     for (const { sprite, x, depth, width, elevation, mirror } of this.landmarks) {
-      const center = viewportWidth / 2 + (x - worldX) * PPM * scale * depth;
-      const displayedWidth = width * scale * .72;
+      const center = viewportWidth / 2 + (x - worldX) * PPM * (viewportHeight / 390) * depth;
+      // Anchor the middle distance to the horizon so opening the jump view
+      // does not pull the skyline in and out with the bike.
+      const displayedWidth = width * (.74 * viewportHeight / 390 + .12 * scale);
       sprite.visible = center + displayedWidth / 2 >= 0 && center - displayedWidth / 2 <= viewportWidth;
       if (!sprite.visible) continue;
       const ownHeight = sampleTrackHeight(WINDCATCHER_TRACK, x);
@@ -104,7 +107,7 @@ export class WindcatcherScenery {
       sprite.width = displayedWidth;
       sprite.height = displayedWidth * sprite.texture.height / sprite.texture.width;
       sprite.scale.x = (mirror ? -1 : 1) * Math.abs(sprite.scale.x);
-      sprite.position.set(center, y);
+      sprite.position.set(center, Math.max(y, baseline));
     }
     this.portal.visible = this.portal.x + 110 >= visibleLeft && this.portal.x - 110 <= visibleRight;
     this.finish.visible = FINISH * PPM + 140 >= visibleLeft && FINISH * PPM - 140 <= visibleRight;
