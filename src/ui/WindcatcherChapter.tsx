@@ -3,7 +3,7 @@ import { formatTimeEnglish } from '../storage/bestTimeStorage';
 import { WINDCATCHER_ENDINGS, WINDCATCHER_PANELS, WINDCATCHER_TITLE, windcatcherArt, windcatcherVoice } from '../story/windcatcherDialogue';
 import { WINDCATCHER_TARGET_MS, WINDCATCHER_VILLAGE_ENTRY, qualifiedForCityRace } from '../story/windcatcherTrack';
 import { StoryboardChapter } from './BridgeChapter';
-import { menuNumber } from './MenuControls';
+import { MenuButton, menuNumber } from './MenuControls';
 
 interface Props {
   active: boolean;
@@ -11,14 +11,16 @@ interface Props {
   onToggleMute: () => void;
   onRace: () => void;
   onExit: () => void;
+  onPractice?: () => void;
   result?: {
+    skillScore?: number;
     elapsedMs: number; bestTimeMs: number | null; isNewRecord: boolean;
     lastLapDeltaMs?: number;
     entryKmh: number | null; cleanJump: boolean; prize: number;
   };
 }
 
-export function WindcatcherChapter({ result, ...props }: Props) {
+export function WindcatcherChapter({ result, onPractice, ...props }: Props) {
   const ending = result && (qualifiedForCityRace(result.elapsedMs, result.entryKmh) ? WINDCATCHER_ENDINGS.qualified : WINDCATCHER_ENDINGS.retry);
   return <StoryboardChapter
     {...props}
@@ -39,6 +41,8 @@ export function WindcatcherChapter({ result, ...props }: Props) {
         {result.lastLapDeltaMs !== undefined && <span>{lapDifference(result.lastLapDeltaMs)}</span>}
         {result.cleanJump && <strong>فرود تمیز قنات</strong>}
         {result.bestTimeMs !== null && !result.isNewRecord && <span>بهترین <bdi>{formatTimeEnglish(result.bestTimeMs)}</bdi></span>}
+        {!!result.skillScore && <span>{menuNumber.format(result.skillScore)} امتیاز مهارت</span>}
+        {onPractice && <MenuButton className="friday-action" onClick={onPractice}>تمرین همین پرش</MenuButton>}
         {result.isNewRecord && <strong>رکورد جدید</strong>}
       </p>
     )}

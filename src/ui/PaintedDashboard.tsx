@@ -11,6 +11,7 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
   const countersRef = useRef<HTMLDivElement>(null);
   const remainingMeters = Math.ceil(hud.distanceToFinishM);
   const gap = Math.round(Math.abs(hud.gapM ?? 0));
+  const shadow = hud.ghost?.gap;
   const lowFuel = hud.fuelRatio < LOW_FUEL_THRESHOLD;
   useEffect(() => {
     const counters = countersRef.current;
@@ -32,7 +33,7 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
   }, [engine]);
   return <>
   <div ref={countersRef} className="painted-counters" dir="ltr">
-    <div className="painted-counter-panel">
+    <div className="painted-counter-panel" style={hud.practice ? { visibility: 'hidden' } : undefined}>
       <div className="painted-counter painted-coin-counter" aria-label={`سکه ${hud.coins}`}>
         <span className="pickup-hud-icon" data-pickup-target="coin"><img key={hud.coinPulse} className={hud.coinPulse ? 'pickup-arrival coin' : ''} src={paintedUrl('coin')} alt=""/></span>
         <strong>{hud.coins}</strong>
@@ -60,9 +61,13 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
         <span>{gap < 1 ? 'شانه‌به‌شانه' : menuNumber.format(gap) + (hud.racePlace === 1 ? ' متر جلوتر' : ' متر عقب‌تر')}</span>
       </div>
     )}
+    {shadow !== undefined && !hud.airGuide && <div className="painted-counter friday-position ghost-gap" dir="rtl">
+      <b>رکورد</b>
+      <span>{Math.abs(shadow) < .5 ? 'شانه‌به‌شانه' : menuNumber.format(Math.round(Math.abs(shadow))) + (shadow > 0 ? ' متر جلوتری' : ' متر عقب‌تری')}</span>
+    </div>}
     {hud.mode !== 'tutorial' && <RideCue hud={hud} />}
   </div>
-  {hud.mode !== 'tutorial' && <RaceClock hud={hud} />}
+  {hud.mode !== 'tutorial' && !hud.practice && <RaceClock hud={hud} />}
   <div className="painted-dashboard" style={{ width: gaugeWidth }}>
     <VehicleGauge vehicle={hud.vehicleId} speed={hud.speedKmh} fuel={hud.fuelRatio} />
   </div>

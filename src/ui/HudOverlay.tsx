@@ -1,4 +1,5 @@
 import { paintedUrl } from "../artwork/paintedManifest";
+import { SkillRibbon } from "./RideProgress";
 import { PaintedDashboard } from "./PaintedDashboard";
 import React, { useEffect, useState } from "react";
 import type { GameEngine, HudSnapshot } from "../game/GameEngine";
@@ -104,7 +105,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     : hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
   const cue = hud.roadCue;
   const routeDialogue = cue ? undefined : hud.routeDialogue;
-  const paused = hud.phase === "paused";
+  const paused = hud.phase === "paused" || hud.practice?.stage === "loading" || hud.practice?.stage === "done";
+  const skill = !cue && !routeDialogue && !hud.trial?.bonusMs &&
+    (hud.skills?.notice || hud.skills?.progress || hud.skills?.unlock !== undefined);
 
   return (
     <div className={`hud-layer painted-hud${isTutorial ? " painted-hud--tutorial" : ""}`}
@@ -191,7 +194,15 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <p><b>{FRIDAY_NAMES[routeDialogue.speaker]}</b> {routeDialogue.line}</p>
           </div>
         )}
-        {!isTutorial && bannerText && !cue && !routeDialogue && (
+        {skill && <SkillRibbon hud={hud} />}
+        {hud.practice && <>
+          <button type="button" className="practice-exit" onClick={() => engine?.leavePractice()}>پایان تمرین</button>
+          <div className="race-clock practice-clock" dir="rtl">
+            <strong>تمرین پرش{hud.practice.toLip > 0 && ' • ' + menuNumber.format(Math.ceil(hud.practice.toLip)) + ' متر تا پرش'}</strong>
+          </div>
+          {hud.practice.stage === 'ready' && <div className="road-choice is-ready" dir="rtl">برای شروع تمرین گاز بده</div>}
+        </>}
+        {!isTutorial && !hud.practice && !skill && bannerText && !cue && !routeDialogue && (
           <div style={{ display: "flex", justifyContent: "center" }}>
             <div className="hint-banner">{bannerText}</div>
           </div>

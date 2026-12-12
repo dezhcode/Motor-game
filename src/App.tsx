@@ -16,6 +16,7 @@ import {
   resetControlLayoutOnly,
   type GameSettings,
 } from './storage/settingsStorage';
+import { PracticeOverlay, RideSummary } from './ui/RideProgress';
 import { HudOverlay } from './ui/HudOverlay';
 import {
   CrashOverlay,
@@ -277,6 +278,8 @@ export const App: React.FC = () => {
     engineRef.current?.exitToStartMenu();
   };
 
+  const rideSummary = <RideSummary hud={hud} engine={engineRef.current} />;
+
   const handleRestart = () => {
     engineRef.current?.restartRun();
   };
@@ -423,8 +426,9 @@ export const App: React.FC = () => {
         />
       )}
 
-      {hud.phase === 'paused' && !settingsOpen && (
-        <PauseOverlay
+      {hud.practice && !settingsOpen && <PracticeOverlay hud={hud} engine={engineRef.current} resume={handleResume} />}
+      {hud.phase === 'paused' && !hud.practice && !settingsOpen && (
+        <PauseOverlay summary={rideSummary}
           mode={hud.mode}
           clockMs={hud.trial?.remainingMs ?? hud.elapsedMs}
           tutorialState={hud.tutorialState}
@@ -436,11 +440,11 @@ export const App: React.FC = () => {
         />
       )}
 
-      {hud.phase === 'timeout' && hud.trial && <TrialTimeout trial={hud.trial} onRetry={handleRestart}
+      {hud.phase === 'timeout' && hud.trial && <TrialTimeout summary={rideSummary} trial={hud.trial} onRetry={handleRestart}
         onBack={leaveRace} />}
 
       {hud.phase === 'crashed' && !settingsOpen && (
-        <CrashOverlay
+        <CrashOverlay summary={rideSummary}
           reason={hud.crashReason}
           progressRatio={hud.progressRatio}
           exitLabel={hud.mode === 'timed' ? 'انتخاب حالت' : hud.mode === 'story' ? 'بازگشت به داستان' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : undefined}
@@ -469,7 +473,7 @@ export const App: React.FC = () => {
       )}
 
       {hud.phase === 'finished' && hud.storyReplay && hud.racePlace && !settingsOpen && (
-        <StoryReplayFinishOverlay
+        <StoryReplayFinishOverlay summary={rideSummary}
           elapsedMs={hud.elapsedMs}
           place={hud.racePlace}
           onReplay={handleRestart}
@@ -480,13 +484,14 @@ export const App: React.FC = () => {
       {windcatcherFinished && !settingsOpen && (
         <WindcatcherChapter active={appActive && !showLoading && !isPortrait} muted={hud.muted}
           onToggleMute={handleToggleMute} onExit={handleExitWindcatcherResult} onRace={handleRestart}
-          result={{ elapsedMs: hud.elapsedMs, lastLapDeltaMs: hud.lastLapDeltaMs, bestTimeMs: hud.bestTimeMs, isNewRecord: hud.isNewRecord,
+          onPractice={hud.canPractice ? () => engineRef.current?.practiceJump() : undefined}
+          result={{ skillScore: hud.skills?.score, elapsedMs: hud.elapsedMs, lastLapDeltaMs: hud.lastLapDeltaMs, bestTimeMs: hud.bestTimeMs, isNewRecord: hud.isNewRecord,
             entryKmh: hud.windcatcherResult?.entryKmh ?? null, cleanJump: hud.windcatcherResult?.cleanJump ?? false,
             prize: hud.windcatcherResult?.prize ?? 0 }} />
       )}
 
       {hud.phase === 'finished' && hud.mode !== 'story' && !windcatcherFinished && !settingsOpen && (
-        <FinishOverlay
+        <FinishOverlay summary={rideSummary}
           elapsedMs={hud.elapsedMs}
           bestTimeMs={hud.bestTimeMs}
           isNewRecord={hud.isNewRecord}
