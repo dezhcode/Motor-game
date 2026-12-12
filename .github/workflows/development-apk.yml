@@ -49,6 +49,7 @@ jobs:
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
           for art in home/arash-17-jump.webp loading/arash-raha-race.webp \
             friday-route/grounded-village.webp painted/mesas.webp \
+            routes/landmarks.webp routes/landscapes.webp \
             rider-v6/arash-bike-17-body.webp rider-v6/arash-head.webp rider-v6/wheel.png; do
             cmp "public/assets/art/$art" "dist/assets/art/$art"
           done
@@ -122,7 +123,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.6.0-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.7.0-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -179,9 +180,10 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          Experience morning light in the first village, the sunlit bridge canyon and a sunset over the qanat.
-          A wider camera shows the landing ahead of time. Red flags mark the takeoff, teal flags mark the landing.
-          Choose light, balanced or high graphics in Settings. Existing campaign progress, handling and timing are unchanged.
+          Start at Nahid’s workshop and follow a kite over the date palms.
+          Catch the train above the wooden bridge, ride past the citadel and look through the sandstone arch.
+          Look for the tiled cistern, the sunset on the salt lake and lanterns leading to the finish.
+          Story progress, race timing, motor tuning and controls are unchanged.
           The offline build includes music and Persian voice clips.
 
           Source branch: codex/development
@@ -194,4 +196,4 @@ jobs:
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.6.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.7.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false

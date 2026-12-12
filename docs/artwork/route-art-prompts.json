@@ -1,0 +1,28 @@
+[
+  {
+    "file": "public/assets/art/routes/landmarks.webp",
+    "size": [
+      1774,
+      887
+    ],
+    "rows": [
+      "garage",
+      "citadel",
+      "cistern"
+    ],
+    "prompt": "Create one high quality production-ready transparent game atlas for an original 2D hand-painted side-scrolling motorcycle adventure set in the Iranian desert. WIDE landscape canvas. Exactly THREE independent panoramic cutout illustrations STACKED VERTICALLY in three separate horizontal strips, one in the top third, one in the middle third, one in the bottom third. Each vignette is around 4.8 to 5 times as wide as tall. No contact or overlap between strips, leave completely transparent horizontal gutters. Each whole vignette visible edge to edge with a little transparent margin. Use wide panoramic FRONT elevation, straight side-on camera, very little perspective, level horizontal bases for all buildings. No text or letters or symbols, no people, no vehicles. No sky, no landscape beyond each asset, no road or foreground, no borders and no panels.\nTop third: a long sunbaked adobe family motorcycle repair workshop in an Iranian village. A cozy heroic wide open bay with dark cool interior, hand tools silhouettes hanging inside, weathered turquoise blue wooden shutters, apricot and ivory striped canvas shade, spare motorcycle tires neatly on one side, small rustic turquoise door, low flat parapets and brick ornament, climbing pink bougainvillea on an annex, tall cypress pair at far right. Leave the fascia blank.\nMiddle third: isolated long horizontal ancient Persian hilltop citadel of sunlit ochre adobe on a low ledge of striated red sandstone, two impressive round corner watchtowers with crenellations, arched entrance and rising irregular terraces of a desert fort in Bam, Iran, little arched openings and stepped ruined walls along the ridge, varies in height, strong graphic silhouette and small ledge rocks. \nBottom third: elegant historic Persian water reservoir skyline, a broad ribbed turquoise-tiled dome in the middle, gracefully proportioned tall rectangular fluted sand-coloured badgir windcatcher towers on either side, traditional pointed arch Persian tile entryway, flanked by rammed earth compound walls, paired date palms and tall dark cypresses. Front elevation. \nStyle throughout: polished traditionally painted game background art, delicate dark terracotta contour ink and layered flat gouache shadow shapes, tiny sun-cracked stucco highlights, true graphic shapes and chunky readable forms, matte clean warm palette of apricot, gold, rust and cool turquoise teal shadow accents. Rich hand-drawn detail with restraint, confident professional art direction. Warm sunlight from upper right. Genuine transparent alpha around all silhouettes, ALL objects isolated. No black matte."
+  },
+  {
+    "file": "public/assets/art/routes/landscapes.webp",
+    "size": [
+      2172,
+      724
+    ],
+    "rows": [
+      "oasis",
+      "kaluts",
+      "saltLake"
+    ],
+    "prompt": "Production art asset, a panoramic game sprite atlas. Landscape composition made of THREE long independent LANDSCAPE ISLAND CUTOUTS stacked one above another. Transparent alpha background all around and between the three rows. Each island spans most of the canvas width, each no more than one quarter the total canvas height, wide enough to use as a separate parallax layer. Have generous clear horizontal transparent gutters between rows. Absolutely no contact or overlap. NO sky, no clouds, no sun, no backplate, no borders, no labels, no text. Show three distinctive natural landscapes of Iran’s deserts as if viewed from the side in a hand-painted 2D adventure game. Straight-on elevation, horizontally aligned, tiny flat base below each. Composition is low and extremely broad each row.\nTOP row: luxurious isolated date palm oasis, a spring surrounded by groups of dark jade date palms of different heights, tan and ochre boulders, pomegranates and tamarisk, cream reeds and a long sunlit strip of lagoon with little strokes of turquoise reflected light, gaps between palm clusters. A narrow run of carved stone irrigation channel and a water wheel at one edge. No houses or people.\nMIDDLE row: breathtaking panoramic red ochre Iranian Lut desert, bold Kalut formations with pronounced wind-sculpted vertical grooves. Angular castellated sandstone fins, slender winding spires, an impressive natural arch with a completely transparent hole through it, small plateaux trailing off, rich red-violet shadows, amber rim light. A low spread-out rocky base. No vegetation. \nBOTTOM row: pearly white salt pan in the high desert at dusk, a narrow pale cyan reflective lake with white geometric salt polygons and a few rose salt crystals in the foreground, a long jagged delicate indigo lavender and peach mountain range reflected in the still water. Lovely warm highlights. Long fine level horizon. No buildings.\nArt direction: crisp stylized illustrated environment sprites for a premium side-scrolling motor racing game, readable bold silhouettes, thin sienna ink edges, hand-painted gouache colour blocks, clean simplified cel-shaded forms, gently layered brush details with clarity and no noise, sharp at all scales. Warm directional sunlight from upper right. No photographic rendering, no blurry horizon, no road, no vehicle, no people. Keep all three complete silhouettes isolated on true transparent pixels."
+  }
+]
