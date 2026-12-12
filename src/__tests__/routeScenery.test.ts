@@ -2,13 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PAINTED_ART } from '../artwork/paintedManifest';
 import { ROUTE_FRAMES } from '../artwork/routeArt';
-import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { TIME_TRIAL_TRACK } from '../game/TimeTrial';
 import { BRIDGE_TRACK } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
 import { DESERT_TRACK } from '../track/desertTrackData';
-import { fadeAtEdge, lanternLight, panoramaWidth, routePlan, TrainCrossing } from '../track/routePlan';
+import { bankHeight, inFrame, lanternLight, routePlan, sceneX, TrainCrossing } from '../track/routePlan';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
 
 const rides = [FRIDAY_TRACK, BRIDGE_TRACK, WINDCATCHER_TRACK, TUTORIAL_TRACK, DESERT_TRACK, TIME_TRIAL_TRACK];
@@ -43,7 +42,7 @@ describe('Painted route landmarks', () => {
       for (const view of views) {
         expect(view.x).toBeGreaterThan(track.startX);
         expect(view.x).toBeLessThan(track.finishX);
-        expect(fadeAtEdge(0, view.radius)).toBe(1);
+        expect(view.x - view.radius).toBeGreaterThan(track.startX);
         for (const zone of track.jumpZones ?? []) {
           expect(view.x + view.radius <= zone.takeoffX - 4 ||
             view.x - view.radius >= zone.landingEndX + 5).toBe(true);
@@ -52,18 +51,29 @@ describe('Painted route landmarks', () => {
     }
   });
 
-  it('keeps the salt horizon beyond both screen edges for the entire pass', () => {
+  it('scrolls each painting through both edges at constant speed, even while zooming', () => {
     for (const [viewportWidth, viewportHeight] of [[640, 320], [844, 390], [1280, 720], [1600, 540]]) {
-      for (const view of rides.flatMap(routePlan).filter(v => v.art === 'saltLake')) {
-        const cam = { viewportWidth, viewportHeight, worldX: view.x, worldY: 0, scale: 1 };
-        const travel = PHYSICS_CONFIG.world.pixelsPerMeter * view.radius * view.depth;
-        expect((panoramaWidth(view, cam) - 2 * travel) * viewportHeight / 390).toBeGreaterThan(viewportWidth);
+      for (const { x, radius, width } of rides.flatMap(routePlan)) {
+        const half = width * viewportHeight / 780;
+        const positions = [-1, -.5, 0, .5, 1].map(t => {
+          const cam = { viewportWidth, viewportHeight, worldX: x + t * radius, worldY: t * 25, scale: 1 - t * .4 };
+          return sceneX(cam, x, radius, width);
+        });
+        expect(positions[0] - half).toBeCloseTo(viewportWidth);
+        expect(positions[2]).toBeCloseTo(viewportWidth / 2);
+        expect(positions[4] + half).toBeCloseTo(0);
+        for (let i = 1; i < 5; i++) {
+          expect(positions[i - 1] - positions[i]).toBeCloseTo((viewportWidth + 2 * half) / 4);
+        }
       }
     }
   });
 
-  it('softens both transitions before culling an illustration', () => {
-    expect([-44, -40, -33.5, 0, 33.5, 40, 44].map(x => fadeAtEdge(x, 40))).toEqual([0, 0, .5, 1, .5, 0, 0]);
+  it('keeps the bank in view until the last pixel leaves, and covers both sharp edges of the lake', () => {
+    expect([-501, -499, 0, 1343, 1345].map(x => inFrame(x, 500, 844))).toEqual([false, true, true, true, false]);
+    const lake = routePlan(TIME_TRIAL_TRACK).find(v => v.art === 'saltLake')!;
+    for (const side of [-1, 1]) expect(bankHeight(side * lake.width / 2, lake)).toBeLessThan(-89);
+    expect(bankHeight(0, lake)).toBeGreaterThan(-13);
   });
 });
 

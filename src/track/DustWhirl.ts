@@ -1,7 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { CameraTransform } from '../camera/FollowCamera';
-import { PHYSICS_CONFIG } from '../config/physicsConfig';
-import { fadeAtEdge } from './routePlan';
+import { sceneX } from './routePlan';
 
 /** One reusable whirl on the distant dune plane. The curves are built just
  * once. Each tier moves at a different phase as sand spirals upward. */
@@ -36,11 +35,9 @@ export class DustWhirl {
     if (!active) return;
     const site = this.sites.find(x => Math.abs(x - cam.worldX) < 42);
     if (site === undefined) return;
-    const dx = site - cam.worldX;
     this.root.visible = true;
-    this.root.alpha = fadeAtEdge(dx, 42, 18);
-    this.root.position.set(cam.viewportWidth / 2 + unit * (dx * PHYSICS_CONFIG.world.pixelsPerMeter * .19 +
-      14 * Math.sin(.68 * time)), 232 * unit);
+    // The 200 px span includes the full sway of the outermost turn.
+    this.root.position.set(sceneX(cam, site, 42, 200) + 14 * unit * Math.sin(.68 * time), 232 * unit);
     this.root.scale.set(unit * (.94 + .07 * Math.sin(time * .93)));
     for (let i = 0; i < this.turns.length; i++) {
       const tier = this.turns[i];

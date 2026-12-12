@@ -2,12 +2,13 @@ import { brakeFreeZone } from '../game/RidingSkills';
 import { TUTORIAL_TRACK } from './tutorialTrackData';
 import { BridgeEvents, createForkSign, type RideView } from './RoadEvents';
 import { TIME_TRIAL_TRACK, GATE_BONUS_MS } from '../game/TimeTrial';
-import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
-import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
+import { Container, Graphics, MeshPlane, Sprite, Text } from 'pixi.js';
+import { passingVillageX } from '../artwork/SceneryPlan';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { DESERT_PALETTE } from '../config/palette';
 import type { GraphicsQuality } from '../config/renderBudget';
 import { RoadsideMotion } from './RoadsideMotion';
+import { inFrame, sceneX } from './routePlan';
 import { RouteScenery } from './RouteScenery';
 import { JumpMarkers } from './JumpMarkers';
 import { DesertLight } from './desertLight';
@@ -29,6 +30,8 @@ import { VillageLights } from '../story/VillageLights';
 
 const INK = 0x141e26;
 
+const VILLAGE_WIDTH = 960;
+
 export class TrackRenderer {
   readonly backgroundContainer = new Container();
   readonly worldContainer = new Container();
@@ -42,7 +45,7 @@ export class TrackRenderer {
   private readonly screenLayers: readonly Container[];
   private firstPickup = 0;
   private lastPickup = 0;
-  private readonly villageHillside?: { village: Sprite; sand: Sprite };
+  private readonly villageHillside?: MeshPlane;
   private readonly distantVillage?: Sprite;
   private readonly scenery = new Container();
   private readonly markers = new Graphics();
@@ -76,15 +79,22 @@ export class TrackRenderer {
       this.backgroundContainer.addChild(this.distantVillage);
     }
     if (storyVillage) {
-      const texture = art.fridayGroundedVillage;
-      const village = new Sprite({ texture, label: 'friday:grounded-village' });
-      village.anchor.y = 1;
-      const sand = new Sprite(new Texture({
-        source: texture.source, frame: new Rectangle(0, texture.height - 2, texture.width, 2),
-      }));
-      village.tint = sand.tint = this.light.palette.village;
-      this.villageHillside = { village, sand };
-      this.backgroundContainer.addChild(sand, village);
+      // Dip only the bare hills on either side of the town below the
+      // valley floor. The centre of the painting stays undistorted.
+      const village = this.villageHillside = new MeshPlane({
+        texture: art.fridayGroundedVillage, verticesX: 51, verticesY: 2,
+      });
+      village.label = 'friday:grounded-village';
+      const { positions, uvs } = village.geometry;
+      for (let i = 0; i < positions.length; i += 2) {
+        const u = uvs[i] - .5;
+        const edge = Math.max(0, (Math.abs(u) - .34) / .16);
+        positions[i] = u * VILLAGE_WIDTH;
+        positions[i + 1] = 84 + 257 * uvs[i + 1] + 93 * edge * edge;
+      }
+      village.geometry.getBuffer('aPosition').update();
+      village.tint = this.light.palette.village;
+      this.backgroundContainer.addChild(village);
     }
     this.terrain = createPaintedTerrain(track, art);
     this.terrain.root.tint = this.light.palette.ground;
@@ -422,22 +432,12 @@ export class TrackRenderer {
       village.y = cam.viewportHeight * .80;
     }
     if (this.villageHillside) {
-      const { village, sand } = this.villageHillside;
-      if (this.track.bridgeRavine) {
-        const departure = Math.max(0, Math.min(1, (89 - cam.worldX) / 26));
-        const arrival = Math.max(0, Math.min(1, (cam.worldX - (this.track.finishX - 75)) / 42));
-        sand.alpha = village.alpha = Math.max(departure, arrival);
-        sand.visible = village.visible = village.alpha > 0;
-      }
-      village.height = .66 * cam.viewportHeight;
-      village.width = Math.max(cam.viewportWidth * 1.28, village.height * village.texture.width / village.texture.height);
-      village.x = finitePanoramaX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);
-      village.y = cam.viewportHeight * .88;
-      // Continue the painted foreground sand outside the slice when the camera
-      // rises above the road during a jump.
-      sand.position.set(village.x, village.y - .75);
-      sand.width = village.width;
-      sand.height = Math.max(1, cam.viewportHeight - sand.y + 1);
+      const village = this.villageHillside;
+      const returning = this.track.bridgeRavine && cam.worldX > this.track.finishX / 2;
+      const unit = cam.viewportHeight / 390;
+      village.x = sceneX(cam, returning ? this.track.finishX - 19 : 44, returning ? 44 : 36, VILLAGE_WIDTH);
+      village.visible = inFrame(village.x, unit * VILLAGE_WIDTH / 2, cam.viewportWidth);
+      village.scale.set(unit);
     }
   }
 

@@ -3,20 +3,21 @@ import { Container, Graphics, MeshPlane, Sprite, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { routeTexture } from '../artwork/routeArt';
 import type { CameraTransform } from '../camera/FollowCamera';
-import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { GraphicsQuality } from '../config/renderBudget';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
 import type { TrackDefinition } from './desertTrackData';
 import { CanyonRailway } from './CanyonRailway';
-import { bankHeight, fadeAtEdge, panoramaWidth, routePlan, valleyFrame, type Viewpoint } from './routePlan';
+import { bankHeight, inFrame, routePlan, sceneX, valleyFrame, type Viewpoint } from './routePlan';
+
+const BANK_EXTENSION = 512;
 
 // Build once per painting. Lay the opaque strip of painted sand along the
 // shore so neither the atlas seam nor a flat rectangle shows on descents.
 function bank(art: GameArtwork, plan: Viewpoint, evening: boolean) {
   const { width } = plan;
   const base = new Container({ label: 'landscape:bank' });
-  const span = width + 1024;
+  const span = width + 2 * BANK_EXTENSION;
   const sand = new MeshPlane({ texture: art.dunes, verticesX: Math.ceil(span / 10) + 1, verticesY: 2 });
   const { positions, uvs } = sand.geometry;
   for (let i = 0; i < positions.length; i += 2) {
@@ -133,6 +134,7 @@ export class RouteScenery {
       const cliffs = this.escarpment = new Sprite({ texture: art.bridgeEscarpment,
         label: 'bridge-route:sandstone-escarpment' });
       cliffs.anchor.set(.5, 1);
+      cliffs.alpha = .81;
       this.root.addChild(cliffs);
       this.railway = new CanyonRailway();
     }
@@ -153,24 +155,19 @@ export class RouteScenery {
     this.floor.position.set(x, y);
     this.floor.setSize(width, height);
     if (this.escarpment) {
-      const offset = 330 - cam.worldX;
       const cliffs = this.escarpment;
-      cliffs.alpha = .81 * fadeAtEdge(offset, 79);
-      cliffs.visible = cliffs.alpha > 0;
+      const centre = sceneX(cam, 330, 79, 1340);
+      cliffs.visible = inFrame(centre, 670 * unit, cam.viewportWidth);
       cliffs.scale.set(1340 * unit / cliffs.texture.width);
-      cliffs.position.set(cam.viewportWidth / 2 + offset * PHYSICS_CONFIG.world.pixelsPerMeter * .22 * unit,
-        369 * unit);
+      cliffs.position.set(centre, 369 * unit);
     }
     const animate = !reduced && quality !== 'low';
     for (const { view, group, toy, ripples } of this.scenes) {
-      const offset = view.x - cam.worldX;
-      const fade = fadeAtEdge(offset, view.radius);
-      group.visible = fade > 0;
+      const centre = sceneX(cam, view.x, view.radius, view.width);
+      group.visible = inFrame(centre, (view.width / 2 + BANK_EXTENSION) * unit, cam.viewportWidth);
       if (!group.visible) continue;
-      group.position.set(cam.viewportWidth / 2 + offset * PHYSICS_CONFIG.world.pixelsPerMeter * view.depth * unit,
-        view.base * unit);
-      group.scale.set(unit * panoramaWidth(view, cam) / view.width, unit);
-      group.alpha = fade;
+      group.position.set(centre, view.base * unit);
+      group.scale.set(unit);
       if (toy) {
         toy.rig.rotation = animate ? .09 * Math.sin(1.7 * time) : 0;
         toy.sail.rotation = -.32 + (animate ? .24 * Math.sin(2.8 * time) : 0);

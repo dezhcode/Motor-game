@@ -120,7 +120,18 @@ describe('Grounded scenery', () => {
       for (const view of routePlan(track)) {
         const heights = Array.from({length: 401}, (_, i) => bankHeight(view.width * (i / 400 - .5), view));
         expect(Math.max(...heights)).toBeLessThan(-2);
-        expect(Math.min(...heights)).toBeGreaterThan(-15);
+        // Only the two exposed ends of the lake and kaluts rise above the
+        // low bank. Preserve the shallow overlap across the entire oasis.
+        const lake = view.art === 'saltLake';
+        const rim = lake ? 175 : view.art === 'kaluts' ? 87 : 0;
+        const inset = Math.ceil(400 * rim / view.width);
+        expect(Math.min(...heights.slice(inset, heights.length - inset))).toBeGreaterThan(-15);
+        if (rim) {
+          for (const edge of [heights[0], heights[400]]) {
+            expect(edge).toBeLessThan(lake ? -89 : -30);
+            expect(edge).toBeGreaterThan(lake ? -105 : -44);
+          }
+        }
       }
     }
   });

@@ -1,15 +1,18 @@
 import { Container, Graphics } from 'pixi.js';
 import type { CameraTransform } from '../camera/FollowCamera';
 import type { GraphicsQuality } from '../config/renderBudget';
-import { fadeAtEdge, TrainCrossing } from './routePlan';
+import { inFrame, sceneX, TrainCrossing } from './routePlan';
 
 const SPAN = 132;
+const ARCHES_PER_SIDE = 5;
+const EDGE = SPAN * ARCHES_PER_SIDE;
+const WIDTH = 2 * (EDGE + 152);
 
 // The far railway is a silhouette on the opposite wall of the ravine. Its
 // archways are open all the way to the valley floor, behind the wooden road.
 function viaduct() {
   const masonry = new Graphics({ label: 'canyon:viaduct' });
-  for (let i = -8; i < 8; i++) {
+  for (let i = -ARCHES_PER_SIDE; i < ARCHES_PER_SIDE; i++) {
     const x = SPAN * i;
     masonry.moveTo(x - 10, 265).lineTo(x - 10, 5).lineTo(x + SPAN + 10, 5)
       .lineTo(x + SPAN + 10, 265).lineTo(x + SPAN - 13, 265).lineTo(x + SPAN - 11, 76)
@@ -38,10 +41,28 @@ function viaduct() {
       masonry.rect(x - 9 + j * 11 % 17, 44 + j * 7, j % 3 + 4, 2).fill(0xab6758);
     }
   }
-  const edge = SPAN * 8;
+  const edge = EDGE;
   masonry.rect(-edge, -5, 2 * edge, 1.3).rect(-edge, 0, 2 * edge, 4).fill(0x613c46)
     .rect(-edge, 3, 2 * edge, 3).fill(0xf8bf77).rect(-edge, 6, 2 * edge, 4).fill(0x9a5346);
   return masonry;
+}
+
+// Rock faces frame the track ends. When the player stops, the train
+// can finish its crossing and disappear behind the left abutment.
+function abutments() {
+  const rocks = new Graphics();
+  for (const side of [-1, 1]) {
+    const x = (offset: number) => side * (EDGE + offset);
+    rocks.poly([x(-24), 263, x(-19), 84, x(-8), 49, x(-12), 3, x(-8), -42,
+      x(12), -54, x(36), -46, x(53), 8, x(67), 23, x(74), 84, x(118), 117,
+      x(151), 185, x(151), 263]).fill(0xab604c);
+    rocks.poly([x(-8), -42, x(12), -54, x(36), -46, x(16), -36, x(6), 49,
+      x(-13), 91, x(0), 40]).fill(0xe6965f);
+    rocks.poly([x(25), -31, x(53), 8, x(67), 23, x(74), 84, x(40), 128,
+      x(49), 25]).fill(0xcc7852);
+    rocks.poly([x(-19), 84, x(5), 47, x(20), 44, x(9), 115, x(-24), 178]).fill(0x894945);
+  }
+  return rocks;
 }
 
 function train() {
@@ -92,20 +113,22 @@ export class CanyonRailway {
 
   constructor() {
     this.engine.addChild(this.rod, ...this.steam);
-    this.root.addChild(viaduct(), this.engine);
+    const opening = new Graphics().rect(-EDGE, -128, EDGE * 2, 140).fill(0xffffff);
+    this.root.addChild(viaduct(), this.engine, opening, abutments());
+    this.engine.mask = opening;
+    this.root.alpha = .86;
   }
 
   update(cam: CameraTransform, time: number, quality: GraphicsQuality, reduced: boolean) {
     const x = cam.worldX;
     const trainX = this.clock.position(x, time, reduced);
-    const fade = fadeAtEdge(x - 106, 34, 14);
-    this.root.visible = fade > 0;
-    if (!this.root.visible) return;
     const unit = cam.viewportHeight / 390;
-    this.root.position.set(cam.viewportWidth / 2 + (106 - x) * unit * 8, unit * 151);
+    const centre = sceneX(cam, 106, 48, WIDTH);
+    this.root.visible = inFrame(centre, WIDTH * unit / 2, cam.viewportWidth);
+    if (!this.root.visible) return;
+    this.root.position.set(centre, unit * 151);
     this.root.scale.set(unit);
-    this.root.alpha = fade * .86;
-    this.engine.visible = trainX > -1400;
+    this.engine.visible = trainX + 392 > -EDGE;
     if (!this.engine.visible) return;
     this.engine.x = trainX;
     // Crank angle follows distance, so the linkage stops with the wheels.
