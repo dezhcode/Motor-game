@@ -5,7 +5,9 @@ import { ARASH_HEAD, RIDER_SPRITE, RIDER_SPRITE_FILES } from '../bike/riderSprit
 import { PAINTS, challenges, loadBook, nextFriday, selectPaint, toggleGhost, weekIndex } from '../game/FridayChallenges';
 import { SKILLS } from '../game/RidingSkills';
 import { fridayArt } from '../story/dustyFridays';
-import { MenuButton, MenuCoin, MenuIcon, menuNumber } from './MenuControls';
+import { Pennant } from './rally/Decor';
+import { RallyButton } from './rally/Controls';
+import { menuArt, MenuCoin, MenuIcon, menuNumber } from './MenuControls';
 import './friday-board.css';
 
 const fa = menuNumber.format;
@@ -34,9 +36,12 @@ function NahidPortrait() {
 export function WeeklyEntry({ open }: { open: () => void }) {
   const [book] = useBook();
   const count = challenges(book.week).filter((m,i) => book.counts[i] === m.target).length;
-  return <button type="button" className="friday-entry" onClick={open}>
-    <NahidPortrait />چالش‌های جمعه
-    <b dir="ltr">{fa(count)} / ۳</b>
+  return <button type="button" className="challenge" onClick={open} aria-label={`چالش جمعه، ${fa(count)} از ۳`}>
+    <Pennant/><img src={menuArt('ui-bitmaps/icon-trophy')} alt="" />
+    <b>چالش جمعه</b>
+    <span className="challenge-dots" aria-hidden="true">
+      {[0, 1, 2].map(i => <i key={i} className={i < count ? 'earned' : ''}/>)}
+    </span>
   </button>;
 }
 
@@ -44,9 +49,9 @@ export function SkillRecord() {
   const [book, setBook] = useBook();
   return <>
     <p className="skill-record">بهترین امتیاز مهارت در یک دور <b>{fa(book.best)}</b></p>
-    <MenuButton tone="teal" aria-pressed={book.ghost} onClick={() => setBook(toggleGhost())}>
+    <RallyButton w={495} aria-pressed={book.ghost} onClick={() => setBook(toggleGhost())}>
       سایهٔ رکورد زمانی {book.ghost ? 'روشن' : 'خاموش'}
-    </MenuButton>
+    </RallyButton>
   </>;
 }
 
@@ -102,7 +107,7 @@ function MotorPreview({ id }: { id: number | null }) {
   return <canvas ref={ref} width={785} height={548} aria-label="پیش‌نمایش موتور آرش" />;
 }
 
-export function FridayBoard({ back, race }: { back: () => void; race: () => void }) {
+export function FridayBoard({ race }: { race: () => void }) {
   const [book, setBook] = useBook();
   const [guide, setGuide] = useState(false);
   const goals = challenges(book.week);
@@ -146,19 +151,16 @@ export function FridayBoard({ back, race }: { back: () => void; race: () => void
         </div>
         <div className="friday-equip">
           <span>گنجینهٔ طرح‌ها <b dir="ltr">{fa(book.unlocked.length)} / {fa(PAINTS.length)}</b></span>
-          <MenuButton tone={installed || locked ? 'steel' : 'amber'} disabled={installed || locked}
-            icon={installed ? 'check' : locked ? 'lock' : 'wrench'} onClick={() => setBook(selectPaint(id))}>
+          <RallyButton w={410} tone={installed || locked ? 'ink' : 'sunny'} disabled={installed || locked}
+            icon={installed ? 'check' : locked ? 'lock' : 'tools'} onClick={() => setBook(selectPaint(id))}>
             {locked ? 'چالش رو کامل کن' : installed ? 'روی موتور آرش' : 'نصب روی موتور آرش'}
-          </MenuButton>
+          </RallyButton>
         </div>
       </div>
     </section>
     <footer className="front-footer">
-      <div>
-        <MenuButton tone="amber" icon="clock" onClick={race}>مسابقهٔ زمانی</MenuButton>
-        <MenuButton tone="teal" icon="book" onClick={() => setGuide(!guide)}>{guide ? 'چالش‌های این هفته' : 'راهنمای مهارت‌ها'}</MenuButton>
-      </div>
-      <MenuButton onClick={back}>برگشت</MenuButton>
+      <RallyButton w={370} tone="sunny" icon="time" onClick={race}>مسابقهٔ زمانی</RallyButton>
+      <RallyButton w={430} icon="book" onClick={() => setGuide(!guide)}>{guide ? 'چالش‌های این هفته' : 'راهنمای مهارت‌ها'}</RallyButton>
     </footer>
   </>;
 }

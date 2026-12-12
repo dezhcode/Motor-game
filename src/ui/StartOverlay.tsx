@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatTimeEnglish, loadBestTimeMs } from '../storage/bestTimeStorage';
 import { buyUpgrade, buyVehicle, selectVehicle, type GarageProgress } from '../storage/garageStorage';
-import { fridayArt, FRIDAY_COMPLETE, FRIDAY_TITLE } from '../story/dustyFridays';
+import { FRIDAY_COMPLETE } from '../story/dustyFridays';
 import { UPGRADE_INFO } from '../vehicles/vehicleUpgrades';
 import { VEHICLES, type VehicleId } from '../vehicles/vehicleCatalog';
 import { GarageSelection } from './GarageScreens';
 import { HomeRiderArt } from './HomeRiderArt';
 import { MenuCanvas } from './MenuCanvas';
-import { MenuButton, MenuCoin, MenuIcon, menuArt, menuNumber } from './MenuControls';
-import { ChapterMenu, ModeMenu, StageMenu } from './CampaignMenus';
+import { MenuButton, menuArt, menuNumber } from './MenuControls';
+import { ChapterMenu, ModeMenu, StageMenu, stages, nextStop } from './CampaignMenus';
+import { Icon, Plate, RallyButton, RallyPaint, Round, Wallet, Wing } from './rally/Controls';
+import { Wind } from './rally/Decor';
 import './front-menu.css';
 import { FridayBoard, SkillRecord, WeeklyEntry } from './FridayBoard';
 
@@ -16,6 +18,8 @@ type RegularMenu = 'home' | 'modes' | 'chapters' | 'stages' | 'garage' | 'record
 export type MenuScreen = RegularMenu | 'story' | 'bridge-story' | 'windcatcher-story';
 
 interface Props {
+  muted: boolean;
+  onToggleMute: () => void;
   tutorialDone: boolean;
   progress: GarageProgress;
   screen: RegularMenu;
@@ -35,11 +39,12 @@ interface Props {
 
 const titles: Record<RegularMenu, string> = {
   home: 'کویرسوار', modes: 'انتخاب حالت', chapters: 'انتخاب فصل',
-  stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من', weekly: 'چالش‌های جمعه',
+  stages: 'نقشهٔ سفر', garage: 'گاراژ', records: 'رکورد من', weekly: 'چالش‌های جمعه',
 };
 
-export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBack, onProgress, onUpgradeSuccess, onStart, onTimeTrial, onReplayStory, onBridgeStory, onWindcatcherStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
+export function StartOverlay({ muted, onToggleMute, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onUpgradeSuccess, onStart, onTimeTrial, onReplayStory, onBridgeStory, onWindcatcherStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
   const [preview, setPreview] = useState<VehicleId>(progress.selected);
+  const [selectedStop, setSelectedStop] = useState(() => nextStop(progress));
   const [confirming, setConfirming] = useState(false);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -79,50 +84,65 @@ export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBac
   const garage = screen === 'garage';
   const scene = progress.friday?.scene ?? 0;
   const vehicle = VEHICLES[preview];
-  const background = menuArt(garage ? 'garage/workshop' : 'loading/desert-splash');
+  const journal = screen === 'weekly' || screen === 'records';
+  // A placing is saved before the epilogue and its garage reward are finished.
+  const resume = scene < FRIDAY_COMPLETE ? 0 : nextStop(progress);
+  const continueStory = { friday: openStory, bridge: onBridgeStory, windcatcher: onWindcatcherStory }[stages[resume].id];
+  const openMap = () => onNavigate('stages');
+  const currentTitle = titles[screen];
   return (
-    <section className={`front-menu front-screen-${screen}${home || garage ? '' : ' front-browser'}`} aria-label={titles[screen]} dir="rtl">
-      <img className="front-background" src={background} alt="" draggable={false} />
+    <section className={`front-menu front-screen-${screen}`} aria-label={currentTitle} dir="rtl">
       <MenuCanvas>
-        <header className="front-topbar">
-          {home ? <WeeklyEntry open={() => onNavigate('weekly')} /> : <div className="front-location">
-            <img src={menuArt('home/logo')} alt="کویرسوار" />
-            {screen === 'stages' ? FRIDAY_TITLE : screen === 'chapters' ? 'داستان' : titles[screen]}
-          </div>}
-          <div className="front-status">
-            <div className="front-wallet" aria-label={`موجودی ${menuNumber.format(progress.coins)} سکه`}>
-              <MenuCoin /><b>{menuNumber.format(progress.coins)}</b>
-            </div>
-            <MenuButton className="front-settings" icon="gear" onClick={onOpenSettings} aria-label="تنظیمات" />
+        {journal && <img className="journal-scene bg" src={menuArt('loading/desert-splash')} alt=""/>}
+        <RallyPaint/>
+        {!home && <header className="menu-header">
+          <div className="leftTools">
+            <Wallet coins={progress.coins} />
+            <Round icon="settings" aria-label="تنظیمات" onClick={onOpenSettings}/>
           </div>
-        </header>
-        {home ? <>
-          <HomeRiderArt className="front-hero" />
-          <div className="front-home-content">
-            <h1 ref={titleRef} tabIndex={-1}><img src={menuArt('home/logo')} alt="کویرسوار" /></h1>
-            <div className="front-home-actions">
-              <MenuButton tone="amber" icon="play" onClick={() => onNavigate('modes')}>شروع بازی</MenuButton>
-              <MenuButton tone="teal" icon="book" onClick={() => onNavigate('chapters')}>فصل‌ها</MenuButton>
-              <MenuButton tone="teal" icon="garage" onClick={openGarage} aria-label="گاراژ و فروشگاه">گاراژ</MenuButton>
+          <div className="titleSign"><Wing/><h1 ref={titleRef} tabIndex={-1}>{currentTitle}</h1><Wing/></div>
+          <RallyButton tone="ink" icon="back" className="back" w={222} h={92} onClick={onBack}>برگشت</RallyButton>
+        </header>}
+        {home && <div className="screen home">
+          <img className="bg" src={menuArt('loading/desert-splash')} alt=""/>
+          <div className="shade"/><Wind/><div className="heroGround"/>
+          <HomeRiderArt className="hero"/>
+          <div className="leftTools">
+            <Round icon="settings" aria-label="تنظیمات" onClick={onOpenSettings}/>
+            <Round icon={muted ? 'mute' : 'sound'} aria-label="صدا" aria-pressed={!muted} onClick={onToggleMute}/>
+            <Wallet coins={progress.coins}/>
+          </div>
+          <div className="homeMain">
+            <h1 className="homeTitle" ref={titleRef} tabIndex={-1}>
+              <img src={menuArt('loading/kavirsavar-wordmark')} alt="کویرسوار"/>
+            </h1>
+            <RallyButton className="homeStart" tone="sunny" w={596} h={140} icon="play" onClick={() => onNavigate('modes')}>شروع بازی</RallyButton>
+            <div className="homeDuo">
+              <RallyButton icon="map" onClick={openMap}>نقشهٔ سفر</RallyButton>
+              <RallyButton icon="tools" onClick={openGarage}>گاراژ</RallyButton>
             </div>
-            <button type="button" className="front-resume" onClick={openStory}>
-              <img src={fridayArt('06-start-line')} alt="" />
-              <div><small>{scene === FRIDAY_COMPLETE ? 'مشاهدهٔ پایان مرحله' : scene ? 'ادامهٔ داستان' : 'شروع داستان'}</small><strong>{FRIDAY_TITLE}</strong></div>
-              <MenuIcon name="left" />
+          </div>
+          <div className="minors">
+            <button type="button" onClick={() => onNavigate('records')}><Icon name="rank"/>رکوردها</button>
+            <button type="button" aria-label={tutorialDone ? 'مرور آموزش رانندگی' : 'آموزش رانندگی'} onClick={onTutorial}>
+              <Icon name="helmet"/>آموزش
             </button>
-            <div className="front-home-tools">
-              <button type="button" onClick={onTutorial}>{tutorialDone ? 'مرور آموزش رانندگی' : 'آموزش رانندگی'}</button>
-              <button type="button" onClick={() => onNavigate('records')}>رکورد من</button>
-            </div>
           </div>
-        </> : <h1 ref={titleRef} className="front-title" tabIndex={-1}>{titles[screen]}</h1>}
-
-        {screen === 'modes' && <ModeMenu onBack={onBack} onGarage={openGarage} onStory={() => onNavigate('chapters')} onStart={onStart} onTimeTrial={onTimeTrial} />}
-        {screen === 'chapters' && <ChapterMenu progress={progress} onBack={onBack} onGarage={openGarage} onStages={() => onNavigate('stages')} />}
-        {screen === 'stages' && <StageMenu progress={progress} onBack={onBack} onGarage={openGarage} onStory={openStory} onReplay={onReplayStory} onBridgeStory={onBridgeStory} onWindcatcherStory={onWindcatcherStory} />}
+          <button type="button" className="continue" onClick={continueStory}>
+            <Plate tone="ink" w={466} h={132}/>
+            <span className="pic"><img src={menuArt(`campaign-covers/${stages[resume].art}`)} alt=""/></span>
+            <span className="info"><small>{scene ? 'ادامهٔ داستان' : 'شروع داستان'}</small><strong>{stages[resume].title}</strong></span>
+            <Icon name="left"/>
+          </button>
+          <WeeklyEntry open={() => onNavigate('weekly')}/>
+        </div>}
+        {screen === 'modes' && <ModeMenu onGarage={openGarage} onStory={openMap} onStart={onStart} onTimeTrial={onTimeTrial} />}
+        {screen === 'chapters' && <ChapterMenu progress={progress} onGarage={openGarage} onStages={openMap} />}
+        {screen === 'stages' && <StageMenu progress={progress} selected={selectedStop} setSelected={setSelectedStop}
+          onChapters={() => onNavigate('chapters')} onGarage={openGarage} onStory={openStory} onReplay={onReplayStory} onBridgeStory={onBridgeStory} onWindcatcherStory={onWindcatcherStory} />}
         {garage && <GarageSelection preview={preview} progress={progress} onPreview={id => { setPreview(id); setNotice(''); }}
           onSelect={() => { onProgress(selectVehicle(preview)); onBack(); }}
-          onBack={onBack} onPurchase={() => setConfirming(true)}
+          onPurchase={() => setConfirming(true)}
           onUpgrade={(part, level) => {
             const result = buyUpgrade(preview, part, level);
             onProgress(result.progress);
@@ -134,7 +154,7 @@ export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBac
             }
           }}
           onTest={() => { onProgress(selectVehicle(preview)); onTestVehicle(); }} />}
-        {screen === 'weekly' && <FridayBoard back={onBack} race={onTimeTrial} />}
+        {screen === 'weekly' && <FridayBoard race={onTimeTrial} />}
         {screen === 'records' && <>
           <article className="front-records">
             <h2>بهترین زمان کویر مرکزی</h2>
@@ -143,7 +163,10 @@ export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBac
             {trialBest !== null && <p>رکورد زمانی <bdi dir="ltr">{formatTimeEnglish(trialBest)}</bdi></p>}
             <SkillRecord />
           </article>
-          <footer className="front-footer"><div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسابقه</MenuButton><MenuButton icon="clock" onClick={onTimeTrial}>مسابقهٔ زمانی</MenuButton><MenuButton onClick={onBack}>برگشت</MenuButton></div></footer>
+          <footer className="front-footer">
+            <RallyButton tone="sunny" icon="play" w={370} onClick={onStart}>شروع مسابقه</RallyButton>
+            <RallyButton icon="time" w={370} onClick={onTimeTrial}>مسابقهٔ زمانی</RallyButton>
+          </footer>
         </>}
         {notice && <div className="front-notice" role="status">{notice}</div>}
       </MenuCanvas>

@@ -1,25 +1,20 @@
-.friday-entry, .friday-board button:not(.front-button) {
-  font: 800 30px/1.35 var(--game-font);
+.friday-board button:not(.btn) {
+  font: 900 29px/1.35 Rally, var(--game-font);
   color: var(--front-cream);
   border: 2px solid #92bdb17a;
   border-radius: 16px;
   background: linear-gradient(122deg,#29504d,#14363a);
   box-shadow: inset 0 2px #fff1, 0 5px 0 #0d1e21, 0 8px 20px #06171c61;
 }
-.friday-entry {
-  display:flex; align-items:center; gap:18px; padding:1px 2px 1px 18px;
-  border-color:#e7bd79; border-radius:44px 10px 10px 44px; color:#ffeabf;
-}
 .front-menu .friday-portrait {
   position:relative; display:block; overflow:hidden; flex:none;
   width:76px; height:76px; object-fit:cover; border-radius:50%; background:#f5c47f;
   border:3px solid #ffda8c; box-shadow:0 3px 6px #0e1b1fa1;
 }
-.friday-entry b,.friday-task strong { color:#ffcf72; font-size:27px; white-space:nowrap; }
-.friday-entry:active, .friday-board button:active:not(:disabled) { transform:translateY(3px); }
-.front-screen-weekly .front-title { clip-path:inset(100%); width:1px; height:1px; overflow:hidden; }
+.friday-task strong { color:#ffcf72; font-size:27px; white-space:nowrap; }
+.friday-board button:active:not(:disabled) { transform:translateY(3px); }
 .friday-board {
-  position:absolute; inset:132px var(--front-pad) 145px; display:grid;
+  position:absolute; inset:145px var(--front-pad) 148px; display:grid;
   grid-template-columns:1.13fr 1fr; gap:35px;
 }
 .friday-goals { display:grid; grid-auto-rows:1fr; grid-template-rows:101px; gap:14px; }
@@ -64,9 +59,10 @@
 .friday-view .front-icon { width:48px; height:48px; }
 .friday-equip { display:flex; align-items:center; justify-content:space-between; padding:0 22px; font-size:26px; text-align:center; }
 .friday-equip b { display:block; color:var(--front-gold); }
-.friday-board .friday-equip .front-button { min-height:84px; font-size:29px; padding-inline:20px; }
+.friday-board .friday-equip .btn { width: 61%; height: 88px; font-size: 30px; }
+.friday-board .friday-equip .stamp { width: 52px; height: 52px; }
 .front-menu .skill-record { color:#ffc977; margin:12px 0 22px; font-size:28px; }
-.front-screen-records .front-records { top:216px; width:770px; font-size:25px; }
+
 
 .front-menu .friday-portrait img {
   position:absolute; top:5%; left:50%; width:245%; max-width:none; transform:translateX(-50%);

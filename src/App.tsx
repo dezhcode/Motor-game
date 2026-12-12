@@ -55,19 +55,19 @@ export const App: React.FC = () => {
   const menuScreenRef = useRef(menuScreen);
   menuScreenRef.current = menuScreen;
   const garageReturn = useRef<MenuScreen>('home');
-  const chaptersReturn = useRef<MenuScreen>('home');
+  const stagesReturn = useRef<MenuScreen>('home');
   const navigateMenu = useCallback((screen: MenuScreen) => {
     const current = menuScreenRef.current;
     if (screen === 'garage' && current !== 'garage') garageReturn.current = current;
-    if (screen === 'chapters' && (current === 'home' || current === 'modes')) {
-      chaptersReturn.current = current;
+    if (screen === 'stages' && (current === 'home' || current === 'modes')) {
+      stagesReturn.current = current;
     }
     setMenuScreen(screen);
   }, []);
   const goBackFromMenu = useCallback(() => {
     const current = menuScreenRef.current;
     setMenuScreen(current === 'garage' ? garageReturn.current :
-      current === 'stages' ? 'chapters' : current === 'chapters' ? chaptersReturn.current : 'home');
+      current === 'stages' ? stagesReturn.current : current === 'chapters' ? 'stages' : 'home');
   }, []);
 
   const [settings, setSettings] = useState<GameSettings>(() => loadGameSettings());
@@ -408,6 +408,7 @@ export const App: React.FC = () => {
 
       {hud.phase === 'start' && menuScreen !== 'story' && !chapterVisible && !settingsOpen && (
         <StartOverlay
+          muted={hud.muted} onToggleMute={handleToggleMute}
           tutorialDone={hud.tutorialDone}
           onStart={handleStart}
           onReplayStory={() => handleFridayRace(true)}

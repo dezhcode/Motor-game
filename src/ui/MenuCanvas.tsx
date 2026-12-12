@@ -9,14 +9,16 @@ export function MenuCanvas({ children }: { children: ReactNode }) {
     const fit = () => {
       const { clientWidth: width, clientHeight: height } = host;
       if (!width || !height) return;
-      const frameWidth = Math.min(1830, Math.max(1440, 810 * width / height));
+      const designHeight = 840;
+      const frameWidth = Math.min(1960, Math.max(1450, designHeight * width / height));
+      frame.classList.toggle('compact', frameWidth < 1650);
       frame.style.width = `${frameWidth}px`;
-      frame.style.setProperty('--front-scale', `${Math.min(width / frameWidth, height / 810)}`);
+      frame.style.setProperty('--front-scale', `${Math.min(width / frameWidth, height / designHeight)}`);
     };
     const observer = new ResizeObserver(fit);
     observer.observe(host);
     fit();
     return () => observer.disconnect();
   }, []);
-  return <div className="front-frame" ref={ref}>{children}</div>;
+  return <div className="front-frame rally-ui" ref={ref}>{children}</div>;
 }

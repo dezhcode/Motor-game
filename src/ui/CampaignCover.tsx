@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { menuArt } from './MenuControls';
 
 interface RiderPlacement {
@@ -52,22 +51,17 @@ export type CampaignCoverId = keyof typeof scenes;
 
 export function CampaignCover({ id }: { id: CampaignCoverId }) {
   const { aspect, riders }: { aspect: number; riders: RiderPlacement[] } = scenes[id];
-  const src = menuArt(`campaign-covers/${id}`);
-  return (
-    <div className="front-cover" aria-hidden="true">
-      <img className="front-cover-fill" src={src} alt="" draggable={false} />
-      <div className="front-cover-scene" style={{ '--cover-aspect': aspect } as CSSProperties}>
-        <img className="front-cover-subject" src={src} alt="" draggable={false} />
-        {riders.map(({ rider, x, ground, width, pitch = 0, lift = 0 }) => (
-          <div className="front-cover-rider" key={rider}
-            style={{ left: `${x}%`, top: `${ground}%`, width: `${width}%`,
-              '--rider-lift': `${lift * riderAspect / (aspect * (width / 100))}%`,
-              '--rider-pitch': `${pitch}deg` } as CSSProperties}>
-            <span className={`front-cover-contact${lift ? ' is-airborne' : ''}`} />
-            <img src={menuArt(`campaign-covers/${rider}-ride`)} alt="" draggable={false} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  // The scene and its riders share a viewBox so a poster can crop them as one.
+  return <svg className="front-cover" aria-hidden="true" viewBox={`0 0 100 ${100 / aspect}`}
+    preserveAspectRatio="xMidYMid slice">
+    <image href={menuArt(`campaign-covers/${id}`)} width="100" height={100 / aspect} preserveAspectRatio="none"/>
+    {riders.map(({ rider, x, ground, width, pitch = 0, lift = 0 }) => {
+      const height = width / riderAspect;
+      return <g key={rider} transform={`translate(${x} ${ground / aspect})`}>
+        <ellipse rx={width * .42} ry={height * .044} fill="#442712" opacity={lift ? .26 : .5}/>
+        <image href={menuArt(`campaign-covers/${rider}-ride`)} width={width} height={height}
+          x={-width / 2} y={-height - lift / aspect} transform={`rotate(${pitch})`}/>
+      </g>;
+    })}
+  </svg>;
 }
