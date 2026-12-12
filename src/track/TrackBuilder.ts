@@ -4,6 +4,7 @@ import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { DESERT_PALETTE } from '../config/palette';
 import type { GraphicsQuality } from '../config/renderBudget';
+import { RoadsideMotion } from './RoadsideMotion';
 import { JumpMarkers } from './JumpMarkers';
 import { DesertLight } from './desertLight';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
@@ -32,6 +33,8 @@ export class TrackRenderer {
   readonly foregroundDustLayer = new Container({ label: 'road:foreground-dust' });
   private readonly light: DesertLight;
   private readonly jumps: JumpMarkers;
+  private readonly motion: RoadsideMotion;
+  private readonly screenLayers: readonly Container[];
   private firstPickup = 0;
   private lastPickup = 0;
   private readonly villageHillside?: { village: Sprite; sand: Sprite };
@@ -57,6 +60,7 @@ export class TrackRenderer {
     const daylight = windcatcher ? 'sunset' : track.bridgeRavine ? 'canyon' :
       track === TIME_TRIAL_TRACK ? 'trial' : track === FRIDAY_TRACK ? 'dawn' : 'desert';
     this.light = new DesertLight(track, art, daylight);
+    this.screenLayers = [this.light.veil, this.light.grade, this.light.foreground];
     this.backgroundContainer.addChild(this.light.sky);
     if (!storyVillage && !windcatcher) {
       this.distantVillage = new Sprite(art.village);
@@ -94,11 +98,12 @@ export class TrackRenderer {
       this.woodenBridge = createWoodenBridge(track, track.bridgeRavine, art);
 
       this.escarpment = this.placeEscarpment();
-    }
-    if (this.escarpment) {
       this.escarpment.alpha = .81;
       this.worldContainer.addChild(this.escarpment);
     }
+    this.motion = new RoadsideMotion(track, art);
+    this.backgroundContainer.addChild(this.motion.birds);
+    this.light.foreground.addChild(this.motion.near);
     this.worldContainer.addChild(this.light.veil);
     if (this.woodenBridge) this.worldContainer.addChild(this.woodenBridge);
     this.jumps = new JumpMarkers(track, x => this.roadsideBaseY(x));
@@ -337,7 +342,7 @@ export class TrackRenderer {
     return this.fridayVillage?.crowdIntensityAt(x) ?? 0;
   }
 
-  private lookupY(x: number): number { return sampleTrackHeight(this.track, x); }
+  private readonly lookupY = (x: number) => sampleTrackHeight(this.track, x);
 
   private roadsideBaseY(x: number): number {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
@@ -351,11 +356,11 @@ export class TrackRenderer {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const halfView = cam.viewportWidth / (2 * cam.scale);
     const halfHeight = cam.viewportHeight / (2 * cam.scale);
-    const baseline = skylineBase(cam.worldX, cam.worldY, halfView / ppm, ppm * cam.scale, cam.viewportHeight,
-      x => this.lookupY(x));
+    const baseline = skylineBase(cam.worldX, cam.worldY, halfView / ppm, ppm * cam.scale, cam.viewportHeight, this.lookupY);
     this.light.update(cam, time, quality, reducedMotion, baseline);
+    this.motion.update(cam, time, quality, reducedMotion);
     // Cancel the camera transform only for screen-space light, between world layers.
-    for (const layer of [this.light.veil, this.light.grade, this.light.foreground]) {
+    for (const layer of this.screenLayers) {
       layer.position.set(cam.worldX * ppm - halfView, -cam.worldY * ppm - halfHeight);
       layer.scale.set(1 / cam.scale);
     }
@@ -416,6 +421,7 @@ export class TrackRenderer {
   }
 
   dispose(): void {
+    this.motion.dispose();
     this.jumps.dispose();
     this.light.dispose();
     this.terrain.dispose();

@@ -38,7 +38,7 @@ const middleDistance = [
   { key: 'windcatcherTown', x: 32, depth: .23, width: 1040, elevation: .84, mirror: false },
   { key: 'windcatcherRocks', x: 192, depth: .43, width: 810, elevation: .83, mirror: true },
   { key: 'windcatcherRocks', x: 262, depth: .44, width: 1140, elevation: .83, mirror: false },
-  { key: 'windcatcherTown', x: 447, depth: .26, width: 1120, elevation: .86, mirror: true },
+  { key: 'windcatcherTown', x: 461, depth: .26, width: 1120, elevation: .88, mirror: true },
   { key: 'windcatcherRocks', x: 560, depth: .43, width: 1010, elevation: .84, mirror: true },
   { key: 'windcatcherRocks', x: 718, depth: .42, width: 940, elevation: .83, mirror: false },
   { key: 'windcatcherTown', x: 867, depth: .25, width: 1130, elevation: .83, mirror: false },

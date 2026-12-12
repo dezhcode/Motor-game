@@ -86,5 +86,14 @@ export function createWoodenBridge(
     const plank = piece('planks', art.bridgePlanks, i * w, -12, w + .45, 26);
     if (i % 3 === 1) plank.tint = 0xf4e2cc;
   }
+  // Sunlight through the railing, clipped to the top of the deck.
+  const shade = new Graphics({ label: 'wooden-bridge:railing-shadow' });
+  for (let i = 1; i < bays; i++) {
+    const x = width * i / bays;
+    shade.poly([x - 7,-11, x + 8,-11, x - 11,10, x - 29,10]).fill({ color: 0x552434, alpha: .29 });
+  }
+  shade.rect(0, 1, width, 3).fill({ color: 0x552434, alpha: .17 });
+  shade.rect(0, 11, width, 1.4).fill({ color: 0xffde8d, alpha: .88 });
+  root.addChild(shade);
   return root;
 }

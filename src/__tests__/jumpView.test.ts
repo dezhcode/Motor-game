@@ -1,3 +1,4 @@
+import { skylineBase } from '../track/roadDepth';
 import { describe, expect, it } from 'vitest';
 import { FollowCamera } from '../camera/FollowCamera';
 import { jumpView, landingFlags } from '../camera/jumpView';
@@ -64,5 +65,21 @@ describe('Framing the landing', () => {
     expect(settle().worldY).toBeCloseTo(v.worldY, 4);
     c.reset(4, .72);
     expect(c.inJumpView).toBe(false);
+  });
+});
+
+describe('Destination visibility', () => {
+  it('keeps the ground behind the distant town on the long descent and at the qanat', () => {
+    const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+    const at = (x: number) => sampleTrackHeight(WINDCATCHER_TRACK, x);
+    const height = 390;
+    for (const [x, y, scale] of [[379, 12.5, 1.11], [463, 8.87, .78], [847, 2.8, 1.12]]) {
+      const half = 844 / (2 * ppm * scale);
+      const base = skylineBase(x, y, half, scale * ppm, height, at);
+      for (let i = 0; i <= 140; i++) {
+        const screenY = height / 2 + (y - at(x + (i / 70 - 1) * half)) * ppm * scale;
+        expect(base).toBeGreaterThan(Math.min(height, screenY));
+      }
+    }
   });
 });
