@@ -49,7 +49,7 @@ jobs:
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
           for art in home/arash-17-jump.webp loading/arash-raha-race.webp \
             friday-route/grounded-village.webp painted/mesas.webp painted/dunes.webp \
-            routes/landmarks.webp routes/landscapes.webp \
+            routes/landmarks.webp routes/landscapes.webp routes/caravan-sun.svg \
             rider-v6/arash-bike-17-body.webp rider-v6/arash-head.webp rider-v6/wheel.png; do
             cmp "public/assets/art/$art" "dist/assets/art/$art"
           done
@@ -123,7 +123,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.7.2-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.8.0-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -183,10 +183,11 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          Mountains and distant towns hold their height through bumps, landings and camera zoom.
-          Painted dunes, the oasis shoreline and planted roadside shrubs close gaps in the scenery.
-          Speed and fuel stay full size during jumps. The camera keeps the two race pits in view.
-          Story progress, race timing, motor tuning and controls are unchanged.
+          در مسابقهٔ آبادی، کنار تابلو با سرعت ۲۷ یا کمتر مسیر پایین را بگیر و سکهٔ دوبرابر جمع کن. برای پرش از بالا سریع‌تر برو.
+          پیش از پل چوبی، با سرعت ۲۴ یا کمتر از کنار نشان فیروزه‌ای بگذر. اولین کشف خورشید فیروزه‌ای ۴۰ سکه دارد.
+          در قنات با پرش از سه سکهٔ هوایی رد شو یا برای هفت سکه از کف گذرگاه برو.
+          ریزش خاک پل، گردبادهای دور، پنجره‌های روشن و تشویق تماشاگرها به مسیر اضافه شدند.
+          The preview retains fixed-size gauges and the stable mountain horizon.
           The offline build includes music and Persian voice clips.
 
           Source branch: codex/development
@@ -195,8 +196,8 @@ jobs:
           Offline game: rebuilt dist/ verified byte-for-byte inside the APK.
           Debug-signed for Android phone testing.
 
-          Updates کویرسوار پیش‌نمایش 1.7.1 in place. The Studio app and older Test app have their own saves.
+          Updates کویرسوار پیش‌نمایش 1.7.2 in place. The Studio app and older Test app have their own saves.
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.7.2 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.8.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
