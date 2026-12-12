@@ -441,3 +441,5 @@
 .front-picture.front-trial { border-color: #7cddd3; }
 .front-trial .front-ribbon { background: #153d40ed; color: #abf7e5; border-color: #87d4c7; }
 .front-trial:active { transform: translateY(3px); }
+.front-stage-data .caravan-medal { display: inline-flex; align-items: center; gap: .32em; border-color: #e2bd76; color: #acf5e6; }
+.caravan-medal img { width: 1.4em; height: 1.4em; }

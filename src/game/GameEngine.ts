@@ -1,3 +1,4 @@
+import { cheerStrength, roadCue, type RoadCue } from './RoadChoice';
 import { TIME_TRIAL_TRACK, TimeTrial, type TrialState } from './TimeTrial';
 import { RaceSplits, airGuide, racePlace, type AirGuide, type RaceSplit } from './RaceTelemetry';
 import { fuelCapacityMultiplier } from "../vehicles/vehicleUpgrades";
@@ -27,13 +28,13 @@ import {
 import { ContactShadowSprite } from '../track/contactShadow';
 import { DESERT_TRACK, roadSurfaceAt, sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
 import { LOW_FUEL_THRESHOLD, RideCollectibles } from '../track/RideCollectibles';
-import { campaignStageStatus, creditRideCoins, finishBridgeRace, finishFirstFridayRace, finishWindcatcherRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
+import { campaignStageStatus, claimCaravanSun, creditRideCoins, finishBridgeRace, finishFirstFridayRace, finishWindcatcherRace, loadGarage, garageLevels, type GarageProgress } from '../storage/garageStorage';
 import { vehiclePhysics, type VehicleId } from '../vehicles/vehicleCatalog';
 import { TrackRenderer } from '../track/TrackBuilder';
 import { TUTORIAL_TRACK } from '../track/tutorialTrackData';
 import { TutorialController, type TutorialSnapshot } from '../tutorial/TutorialController';
 import type { BridgeGoalResult } from '../story/bridgeGoals';
-import { BRIDGE_JUMP, BRIDGE_TRACK } from '../story/bridgeTrack';
+import { BRIDGE_JUMP, BRIDGE_TRACK, CARAVAN } from '../story/bridgeTrack';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { QANAT, WINDCATCHER_CUES, WINDCATCHER_TRACK, WINDCATCHER_VILLAGE_ENTRY, qualifiedForCityRace, windcatcherPrize } from '../story/windcatcherTrack';
 import { WINDCATCHER_RIDE_LINES, type WindcatcherRideLine } from '../story/windcatcherDialogue';
@@ -63,6 +64,7 @@ export interface HudSnapshot {
   progressRatio: number;
   crashReason: CrashReason | null;
   activeHint: string | null;
+  roadCue?: RoadCue;
   tutorialVisible: boolean;
   tutorialDone: boolean;
   tutorialState: TutorialSnapshot | null;
@@ -127,6 +129,11 @@ export class GameEngine {
   private storyFinishPlace?: 1 | 2;
   private bridgeGoals?: BridgeGoalResult[];
   private bridgeCleanLanding = false;
+  private sunClaimed = false;
+  private sunAward = 0;
+  private sunNoticeUntil = 0;
+  private crossedFloor = false;
+  private cleanLandingX = -Infinity;
   private windcatcherCueIndex = 0;
   private windcatcherRouteSpoken = false;
   private windcatcherEntryKmh: number | null = null;
@@ -575,6 +582,10 @@ export class GameEngine {
     this.storyFinishPlace = undefined;
     this.bridgeGoals = undefined;
     this.bridgeCleanLanding = false;
+    this.sunClaimed = !!loadGarage().caravanSun;
+    this.sunAward = this.sunNoticeUntil = 0;
+    this.crossedFloor = false;
+    this.cleanLandingX = -Infinity;
     this.windcatcherCueIndex = 0;
     this.windcatcherRouteSpoken = false;
     this.windcatcherEntryKmh = null;
@@ -656,7 +667,7 @@ export class GameEngine {
     if (this.crashAftermath) {
       const { pose } = this.crashAftermath;
       this.animSec += clampedDt;
-      this.dust.update(clampedDt, this.windAt(pose.chassis.x), this.activeTrack);
+      this.dust.update(clampedDt, this.windAt(pose.chassis.x), this.physics.ridingTrack);
       this.renderSnapshot(pose, this.input.getState(), clampedDt);
       this.app?.renderer.render(this.app.stage);
       this.needsStaticRedraw = false;
@@ -706,7 +717,7 @@ export class GameEngine {
         }
       }
       const bike = this.renderedConfig.motorcycle;
-      this.guide = isRace && bike && !this.reducedMotion ? airGuide(this.activeTrack, snap,
+      this.guide = isRace && bike && !this.reducedMotion ? airGuide(this.physics.ridingTrack, snap,
         this.renderedConfig.world.gravityY * (bike.airborneGravityScale ?? 1)) : undefined;
       const rival = this.storyRival?.rider;
       rival?.step(clampedDt, this.timerStarted);
@@ -716,13 +727,28 @@ export class GameEngine {
         this.gateSpeed = Math.max(0, snap.chassisVelX) * 3.6;
         this.windcatcherEntryKmh = timing.gateKmh ?? null;
       }
+      this.collectibles.setRoad(this.physics.ridingTrack);
+      if (this.mode === 'bridge' && this.physics.onBypass && !this.sunClaimed &&
+        this.chassisX < CARAVAN.sunX && snap.chassis.x >= CARAVAN.sunX && !snap.crashedReason) {
+        const { progress, earned } = claimCaravanSun();
+        this.sunClaimed = !!progress.caravanSun;
+        if (earned) {
+          this.sunAward = earned;
+          this.sunNoticeUntil = this.animSec + 2.5;
+          this.collectibles.coins += earned;
+          this.coinPulse++;
+          this.onGarageSync?.(progress);
+          this.audio.playPickup('coin', 3, 0);
+          this.audio.playPickup('coin', 5, .12);
+        }
+      }
       this.chassisX = snap.chassis.x;
       const wind = this.windAt(this.chassisX);
       const collected = this.collectibles.update(clampedDt, snap.chassis.x, snap.chassis.y, resolveEffectiveControls(controls).throttleActive, isRace && this.timerStarted);
       if (isRace) {
         this.updateRaceAmbience(snap, this.timerStarted && this.collectibles.fuel < LOW_FUEL_THRESHOLD, wind);
       }
-      const earnedCoins = isRace ? collected.filter(pickup => pickup.kind === 'coin').length : 0;
+      const earnedCoins = isRace ? collected.reduce((sum, p) => p.kind === 'coin' ? sum + p.amount : sum, 0) : 0;
       if (earnedCoins) {
         const progress = creditRideCoins(earnedCoins);
         this.onGarageSync?.(progress);
@@ -746,8 +772,8 @@ export class GameEngine {
       }
 
       const radius = this.renderedConfig.wheels.radius;
-      const rear = projectTirePatch(this.activeTrack, snap.rearWheel, radius, snap.rearGrounded);
-      const front = projectTirePatch(this.activeTrack, snap.frontWheel, radius, snap.frontGrounded);
+      const rear = projectTirePatch(this.physics.ridingTrack, snap.rearWheel, radius, snap.rearGrounded);
+      const front = projectTirePatch(this.physics.ridingTrack, snap.frontWheel, radius, snap.frontGrounded);
       const rearOnSand = isLooseSurface(rear.surface);
       const frontOnSand = isLooseSurface(front.surface);
       const looseSand = rear.surface === 'sand' || front.surface === 'sand';
@@ -758,7 +784,8 @@ export class GameEngine {
         const challenge = this.mode === 'bridge' &&
           landing.x >= BRIDGE_JUMP.landingStartX && landing.x <= BRIDGE_JUMP.landingEndX;
         if (challenge && landing.quality === 'clean') this.bridgeCleanLanding = true;
-        if (this.mode === 'windcatcher' && landing.quality === 'clean' &&
+        if (landing.quality === 'clean') this.cleanLandingX = landing.x;
+        if (this.mode === 'windcatcher' && !this.crossedFloor && landing.quality === 'clean' &&
           landing.x >= QANAT.landingStartX && landing.x <= QANAT.landingEndX) this.windcatcherCleanJump = true;
         if (challenge || landing.airSeconds >= .36 || snap.justLandedStrength >= 3.5) {
           this.landingHint = {
@@ -815,7 +842,7 @@ export class GameEngine {
       if (audioFeedback.justShiftedUp) this.haptics.onUpshift(audioFeedback.gear);
       this.updateRideExhaust(this.dust, clampedDt, snap, rear, throttleActive,
         audioFeedback.justShiftedUp, this.renderedConfig.vehicleShape === 'jeep');
-      this.dust.update(clampedDt, wind, this.activeTrack);
+      this.dust.update(clampedDt, wind, this.physics.ridingTrack);
 
       this.haptics.updateRideFeedback({
         nowMs: now,
@@ -932,6 +959,7 @@ export class GameEngine {
     if (this.windcatcherRouteSpoken) return;
     if (x >= QANAT.floorStartX && x <= QANAT.floorEndX && (snap.rearGrounded || snap.frontGrounded)) {
       this.windcatcherRouteSpoken = true;
+      this.crossedFloor = true;
       play('windLow');
     } else if (snap.motorcycleLanding?.quality === 'clean' &&
       x >= QANAT.landingStartX && x <= QANAT.landingEndX) {
@@ -955,10 +983,10 @@ export class GameEngine {
       this.dust.emitCrashDust(contact, pose.chassisVelX);
     } else if (pose.crashedReason !== 'out_of_bounds') {
       const { x, y } = pose.chassis;
-      const ground = sampleTrackHeight(this.activeTrack, x);
+      const ground = sampleTrackHeight(this.physics.ridingTrack, x);
       if (Math.abs(y - ground) < 1.1) {
         this.dust.emitCrashDust({ x, y: ground, clearance: y - ground, slope: contact.slope,
-          surface: roadSurfaceAt(this.activeTrack, x) }, pose.chassisVelX);
+          surface: roadSurfaceAt(this.physics.ridingTrack, x) }, pose.chassisVelX);
       }
     }
     if (!this.reducedMotion) this.camera.triggerLandingFeedback(10);
@@ -983,11 +1011,17 @@ export class GameEngine {
       angle, pose.chassisVelX, throttle && !pose.crashedReason, load, shifted);
   }
 
+  private cheering(x: number): number {
+    const leading = !!this.storyRival && this.mode !== 'windcatcher' && x > this.storyRival.rider.pose.chassis.x;
+    const controlled = this.windcatcherEntryKmh !== null && this.windcatcherEntryKmh <= WINDCATCHER_VILLAGE_ENTRY.limitKmh;
+    return cheerStrength(x - this.cleanLandingX, leading, controlled);
+  }
+
   private updateRaceAmbience(pose: PhysicsSnapshot, lowFuel: boolean, wind: RideWind): void {
     const x = pose.chassis.x;
     this.audio.updateRaceAmbience({
       lowFuel,
-      crowdIntensity: this.trackRenderer?.crowdIntensityAt(x) ?? 0,
+      crowdIntensity: (this.trackRenderer?.crowdIntensityAt(x) ?? 0) * this.cheering(x),
       windExposure: this.trackRenderer?.windExposureAt(x) ?? 1,
       gust: wind.gust,
       speedMps: pose.chassisVelX,
@@ -1006,7 +1040,7 @@ export class GameEngine {
     const pose = runoff.pose;
     const wind = this.windAt(pose.chassis.x);
     this.updateRaceAmbience(pose, false, wind);
-    this.dust.update(dt, wind, this.activeTrack);
+    this.dust.update(dt, wind, this.physics.ridingTrack);
     const camera = this.renderSnapshot(pose, fridayRunoffControls, dt, wind);
     this.app?.renderer.render(this.app.stage);
     this.needsStaticRedraw = false;
@@ -1042,7 +1076,7 @@ export class GameEngine {
       brake: brakeActive,
       windX: wind.x, gust: wind.gust,
     });
-    this.contactShadow.update(this.activeTrack, snap, this.renderedConfig.wheels.radius, dt, rear, front);
+    this.contactShadow.update(this.physics.ridingTrack, snap, this.renderedConfig.wheels.radius, dt, rear, front);
 
     const cam = this.camera.update(
       snap.chassis.x,
@@ -1052,7 +1086,7 @@ export class GameEngine {
       snap.chassisVelY,
       snap.rearGrounded || snap.frontGrounded,
       this.mode === 'story' || this.mode === 'bridge' || this.mode === 'windcatcher' ? this.activeTrack.finishX : Infinity,
-      this.activeTrack
+      this.physics.ridingTrack
     );
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const rival = this.storyRival;
@@ -1100,7 +1134,12 @@ export class GameEngine {
     );
 
     this.trackRenderer.syncObstacles(snap.dynamicProps, this.animSec);
-    this.trackRenderer.updateParallax(cam, this.animSec, this.settings.graphicsQuality, this.reducedMotion);
+    const deckRider = this.physics.onBypass ? this.storyRival?.rider.pose : snap;
+    this.trackRenderer.updateParallax(cam, this.animSec, this.settings.graphicsQuality, this.reducedMotion, {
+      x: snap.chassis.x, onBypass: this.physics.onBypass, sunClaimed: this.sunClaimed,
+      cheers: this.cheering(snap.chassis.x),
+      deckContact: deckRider?.rearGrounded ? deckRider.rearWheel.x : undefined,
+    });
     return cam;
   }
 
@@ -1109,7 +1148,7 @@ export class GameEngine {
     if (this.trialState?.bonusMs) return this.trialState.bonusMs === 1000
       ? 'فرود تمیز • ۱ ثانیه جایزه' : 'عبور از ایستگاه • ۷ ثانیه جایزه';
     if (this.landingHint && this.animSec < this.landingHint.until) return this.landingHint.text;
-    for (const hint of this.activeTrack.hints) {
+    for (const hint of this.physics.ridingTrack.hints) {
       if (chassisX >= hint.startX && chassisX <= hint.endX) {
         return hint.labelFa;
       }
@@ -1142,6 +1181,10 @@ export class GameEngine {
       progressRatio: this.progressRatio,
       crashReason: this.crashReason,
       activeHint: hint,
+      roadCue: this.phase === 'playing' && this.collectibles.fuel > 0 ? roadCue(
+        this.activeTrack, this.chassisX, this.speedKmh, this.physics.atFork,
+        this.physics.onBypass, this.sunClaimed, this.animSec < this.sunNoticeUntil ? this.sunAward : 0,
+      ) : undefined,
       tutorialVisible: this.mode !== 'tutorial' && this.phase === 'playing' && !this.timerStarted,
       tutorialDone: isTutorialFinishedOrSkipped(this.tutorialProgress),
       tutorialState,

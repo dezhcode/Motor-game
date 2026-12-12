@@ -1,3 +1,4 @@
+import { paintedUrl } from '../artwork/paintedManifest';
 import { BRIDGE_GOALS } from '../story/bridgeGoals';
 import { useState } from 'react';
 import { FRIDAY_COMPLETE, FRIDAY_TITLE } from '../story/dustyFridays';
@@ -19,9 +20,9 @@ interface CampaignActions {
 
 const stages = [
   { id: 'friday', title: 'مسابقهٔ آبادی', art: 'stage-village', track: FRIDAY_TRACK, unlockHint: '',
-    description: 'اولین مسابقهٔ آرش با رها در مسیر خاکی آبادی.' },
+    description: 'از بالای تپه بپر یا قبل از دوراهی ترمز بگیر و پایین تپه سکهٔ دوبرابر بگیر.' },
   { id: 'bridge', title: BRIDGE_TITLE, art: 'stage-bridge', track: BRIDGE_TRACK, unlockHint: 'مسابقهٔ آبادی را تمام کن',
-    description: 'از پل چوبی رد شو، از دامنهٔ کوه بالا برو و با رها تا آبادی بعدی مسابقه بده.' },
+    description: 'تا آبادی بعدی با رها مسابقه بده. پیش از پل، کنار نشان فیروزه‌ای سرعتت رو کم کن.' },
   { id: 'windcatcher', title: WINDCATCHER_TITLE, art: 'stage-windcatcher', track: WINDCATCHER_TRACK, unlockHint: 'مسابقهٔ پل چوبی را تمام کن',
     description: `از قنات بگذر و با حداکثر ${menuNumber.format(WINDCATCHER_VILLAGE_ENTRY.limitKmh)} کیلومتر بر ساعت وارد آبادی شو.` },
 ] satisfies ReadonlyArray<{
@@ -133,7 +134,10 @@ export function StageMenu({ progress, onBack, onGarage, onStory, onReplay, onBri
           <CampaignCover id={stage.art} />
           <h2>{stage.title}</h2><p>{stage.description}</p>
           <div className="front-stage-data">
-            {locked ? <span>{stage.unlockHint}</span> : <><span>{menuNumber.format(stage.track.finishX - stage.track.startX)} متر</span><span>موتور کویری</span>{selected === 1 && bridgeBest !== null && <span dir="ltr">{formatTimeEnglish(bridgeBest)}</span>}
+            {locked ? <span>{stage.unlockHint}</span> : <><span>{menuNumber.format(stage.track.finishX - stage.track.startX)} متر</span>{
+              stage.id === 'bridge' && progress.caravanSun
+                ? <span className="caravan-medal"><img src={paintedUrl('caravanSun')} alt="" />خورشید فیروزه‌ای</span>
+                : <span>موتور کویری</span>}{selected === 1 && bridgeBest !== null && <span dir="ltr">{formatTimeEnglish(bridgeBest)}</span>}
               {selected === 2 && <span>هدف <bdi>{formatTimeEnglish(WINDCATCHER_TARGET_MS)}</bdi></span>}
               {selected === 2 && windcatcherBest !== null && <span>بهترین <bdi>{formatTimeEnglish(windcatcherBest)}</bdi></span>}</>}
           </div>

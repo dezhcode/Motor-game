@@ -470,3 +470,25 @@
   border-radius: 16px;
 }
 .short-radio img { display: none; }
+
+.painted-hud .road-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .48em;
+  width: fit-content;
+  max-width: 49vw;
+  font-size: clamp(11px, min(1.75vw, 3.6vh), 17px);
+  line-height: 1.45;
+  color: #fff5d8;
+  background: linear-gradient(#294648f5, #11272cf7);
+  margin: 6px auto 0;
+  padding: .2em .62em;
+  border: 1px solid #e3b774;
+  box-shadow: 0 2px #3e2b20a8;
+  border-radius: 1.35em;
+}
+.road-choice b { color: #ffcf7a; min-width: 3.4em; border-inline-start: 1px solid #fff4; text-align: center; }
+.road-choice :is(svg,img) { width: 1.65em; height: 1.65em; object-fit: contain; }
+.painted-hud .road-choice.is-ready { border-color: #96f3d6; background: linear-gradient(#186964fa,#103c3ef7); }
+.road-choice.is-ready b { color: #aeffdb; }

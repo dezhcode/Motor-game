@@ -1,3 +1,4 @@
+import { paintedUrl } from "../artwork/paintedManifest";
 import { PaintedDashboard } from "./PaintedDashboard";
 import React, { useEffect, useState } from "react";
 import type { GameEngine, HudSnapshot } from "../game/GameEngine";
@@ -101,7 +102,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       ? "گاز بده • هر ایستگاه ۷ ثانیه جایزه"
       : "گاز بده • هر ایستگاه ۷ ثانیه، پرش بلند و تمیز ۱ ثانیه جایزه"
     : hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
-  const routeDialogue = hud.routeDialogue;
+  const cue = hud.roadCue;
+  const routeDialogue = cue ? undefined : hud.routeDialogue;
   const paused = hud.phase === "paused";
 
   return (
@@ -174,13 +176,22 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <p role="status">{tutorialState.feedbackFa ?? tutorialState.instructionFa}</p>
           </section>
         )}
+        {cue && (
+          <div className={`road-choice${cue.ready ? " is-ready" : ""}`} dir="rtl">
+            {cue.icon === "jump"
+              ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 19 5M7 5h12v12" fill="none" stroke="#a5ffdd" strokeWidth="4" /></svg>
+              : <img alt="" src={paintedUrl(cue.icon === "sun" ? "caravanSun" : "coin")} />}
+            <strong>{cue.text}</strong>
+            {cue.meters !== undefined && <b>{menuNumber.format(cue.meters)} متر</b>}
+          </div>
+        )}
         {routeDialogue && (
           <div className={hud.jumpView ? "windcatcher-radio short-radio" : "windcatcher-radio"} dir="rtl">
             <img src={fridayArt(routeDialogue.speaker)} alt="" />
             <p><b>{FRIDAY_NAMES[routeDialogue.speaker]}</b> {routeDialogue.line}</p>
           </div>
         )}
-        {!isTutorial && bannerText && !routeDialogue && (
+        {!isTutorial && bannerText && !cue && !routeDialogue && (
           <div style={{ display: "flex", justifyContent: "center" }}>
             <div className="hint-banner">{bannerText}</div>
           </div>
