@@ -5,7 +5,9 @@ import { isCar, type VehicleId } from '../vehicles/vehicleCatalog';
 // keyframes are independent of screen refresh, pauses and the next tune.
 const FPS = 30;
 const MAX_SECONDS = 36;
-const key = (vehicle: VehicleId) => 'kavirsavar_trial_trace_v1_' + vehicle;
+// v2 follows the new ridge and finish rollers. A v1 pose would pass
+// through the ground. Personal times and garage progress stay separate.
+const key = (vehicle: VehicleId) => 'kavirsavar_trial_trace_v2_' + vehicle;
 type Frame = number[];
 export interface Trace { time: number; frames: Frame[] }
 const SCALE = 1000;

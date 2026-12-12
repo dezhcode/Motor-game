@@ -2,8 +2,8 @@ import { kickerSegment, smoothSegment, type TrackDefinition } from '../track/des
 
 const beforeCrest = [
   { x: -12, y: 5 }, { x: -4, y: 0 }, { x: 22, y: 0 },
-  { x: 32, y: .85 }, { x: 43, y: .2 }, { x: 56, y: .2 },
-  { x: 78, y: 3.2 }, { x: 95, y: 3.2 }, { x: 119, y: 1 },
+  { x: 32, y: .85 }, { x: 43, y: .2 }, { x: 50, y: .59 }, { x: 56, y: .2 },
+  { x: 78, y: 3.2 }, { x: 86, y: 2.56 }, { x: 95, y: 3.2 }, { x: 119, y: 1 },
 ];
 const afterCrest = [
   { x: 134, y: 3.5 }, { x: 139, y: 2.9 }, { x: 159, y: .8 },

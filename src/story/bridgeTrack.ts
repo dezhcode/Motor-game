@@ -11,18 +11,19 @@ const nodes: TrackPoint[] = [
   { x: bridge.startX, y: 3.45 }, { x: bridge.endX, y: 3.45 },
   { x: 133, y: 4.15 }, { x: 149, y: 2.4 }, { x: 165, y: 1.2 },
   // Shallow dry washes and rolling foothills.
-  { x: 181, y: 1.2 }, { x: 194, y: 2.75 }, { x: 203, y: 1.4 },
+  { x: 173, y: .42 }, { x: 181, y: 1.2 }, { x: 194, y: 2.75 }, { x: 203, y: 1.4 },
   { x: 214, y: 3.2 }, { x: 226, y: 2 }, { x: 239, y: 2.7 },
   { x: 256, y: .35 }, { x: 273, y: 2.8 }, { x: 286, y: 4.9 }, { x: 294, y: 4.9 },
   // A long climb below the sandstone face, with two benches before the crest.
   { x: 315, y: 10.1 }, { x: 327, y: 10.9 }, { x: 341, y: 10.4 },
-  { x: 365, y: 17.3 }, { x: 377, y: 18.2 }, { x: 389, y: 18.2 },
+  { x: 365, y: 17.3 }, { x: 377, y: 18.2 }, { x: 383, y: 18.77 }, { x: 389, y: 18.2 },
   // Descend from the ridge into the gravel basin.
   { x: 411, y: 12.1 }, { x: 423, y: 12.7 }, { x: 446, y: 5.4 },
   { x: 453, y: 4.7 }, { x: BRIDGE_JUMP.takeoffX, y: 6.5 },
   { x: 469, y: 5.05 }, { x: 478, y: 3.7 }, { x: 485, y: 3.7 },
   { x: 504, y: 1.05 }, { x: 517, y: 2.1 }, { x: 531, y: .4 },
-  { x: 546, y: 2.7 }, { x: 560, y: 1.3 }, { x: 580, y: 1.3 },
+  { x: 546, y: 2.7 }, { x: 560, y: 1.3 },
+  { x: 566, y: 2.03 }, { x: 573, y: .74 }, { x: 580, y: 1.3 },
   // A chain of wind-shaped hills, then a straight approach to the finish village.
   { x: 599, y: 5.5 }, { x: 614, y: 4.2 }, { x: 634, y: 8.25 },
   { x: 650, y: 5.65 }, { x: 665, y: 4.05 }, { x: 674, y: 4.05 },

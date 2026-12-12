@@ -1,3 +1,4 @@
+import { paintStrata, paintSurfaceDetails } from './RoadDetails';
 import { paintArcade } from './CaravanVault';
 import { CanvasSource, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { GameArtwork } from '../artwork/GameArtwork';
@@ -182,6 +183,7 @@ function paintRoadLight(ctx: CanvasRenderingContext2D, path: Point[], left: numb
   ctx.save();
   ctx.globalCompositeOperation = 'source-atop';
   ctx.lineJoin = 'round';
+  paintSurfaceDetails(ctx, left, right, track, heightAt);
   for (const [offset, width, color] of [
     [27.5, 3.4, '#64293672'], [25.8, 1.55, '#ffdc95cf'], [-13.3, 1.65, '#ffe3a7b5'],
   ] as const) {
@@ -329,6 +331,7 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     soilCtx.fill();
     soilCtx.clip();
     paintBand(soilCtx, path, earth, SOIL_TOP);
+    paintStrata(soilCtx, left, right, heightAt);
     if (!lower && openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
       soilCtx.clearRect(openSpan.left, soilTop, openSpan.right - openSpan.left, bottom - soilTop);
     }

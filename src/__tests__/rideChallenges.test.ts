@@ -113,6 +113,11 @@ describe('jump practice and personal shadow', () => {
     expect(w.timing.finishMs).toEqual(finish);
     expect(trace.save(id,finish)).toBe(true);
     const replay = loadTrace(id)!;
+    const saved = data.get('kavirsavar_trial_trace_v2_' + id)!;
+    data.delete('kavirsavar_trial_trace_v2_' + id);
+    data.set('kavirsavar_trial_trace_v1_' + id, saved);
+    expect(loadTrace(id)).toBeUndefined();
+    data.set('kavirsavar_trial_trace_v2_' + id, saved);
     expect(replay.time).toBe(Math.round(finish));
     expect(ghostPose(replay,10000).chassis.x).toBeCloseTo(xs[Math.round(10/cfg.world.fixedDt)-1],2);
     expect(trace.save(id,finish+10)).toBe(false);
@@ -123,7 +128,7 @@ describe('jump practice and personal shadow', () => {
   it('ignores missing, broken and oversized traces and leaves legacy times alone', () => {
     saveBestTimeIfFaster(21970, 'sport', 'time-trial');
     for (const raw of ['', 'x', JSON.stringify({ time: 35, frames:[[1],[2]] }), '1'.repeat(257000)]) {
-      data.set('kavirsavar_trial_trace_v1_sport', raw);
+      data.set('kavirsavar_trial_trace_v2_sport', raw);
       expect(loadTrace('sport')).toBeUndefined();
       expect(loadBestTimeMs('sport','time-trial')).toBe(21970);
     }

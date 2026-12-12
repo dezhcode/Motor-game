@@ -149,15 +149,18 @@ function buildHandcraftedDesertTrack(): TrackDefinition {
     { x: 54, y: 0.25 },
     { x: 61, y: 1.35 },
     { x: 68, y: 0.4 },
+    { x: 72, y: 0.69 },
     { x: 76, y: 0.4 },
 
     // Steady uphill climb & scenic ridge
     { x: 96, y: 4.8 },
     { x: 112, y: 6.8 },
+    { x: 117, y: 6.42 },
     { x: 122, y: 6.8 },
 
     // Smooth downhill run building speed into Ramp 1
     { x: 145, y: 2.0 },
+    { x: 152, y: 1.34 },
     { x: 160, y: 2.0 },
   ];
 
@@ -188,6 +191,7 @@ function buildHandcraftedDesertTrack(): TrackDefinition {
     { x: 218, y: 1.8 },
     { x: 226, y: 3.0 },
     { x: 234, y: 2.0 },
+    { x: 241, y: 1.39 },
     { x: 248, y: 2.0 },
   ];
   for (let i = 0; i < midNodes.length - 1; i++) {
@@ -205,7 +209,9 @@ function buildHandcraftedDesertTrack(): TrackDefinition {
   // Final desert sprint & finish straight
   const endNodes: ControlNode[] = [
     { x: 298, y: 1.4 },
-    { x: 312, y: 2.2 },
+    { x: 305, y: 2.26 },
+    { x: 311, y: 1.72 },
+    { x: 317, y: 2.41 },
     { x: 324, y: 1.2 },
     { x: 360, y: 1.2 },
     { x: 368, y: 8.5 },
