@@ -1,3 +1,8 @@
+import { TrialRider } from '../bike/TrialRider';
+import { GhostRecorder, loadTrace } from './TrialGhost';
+import { JumpMemory, type JumpPractice, type PracticeHud } from './JumpPractice';
+import { RidingSkills, type SkillAward, type SkillHud } from './RidingSkills';
+import { loadBook, logActivity, toggleGhost } from './FridayChallenges';
 import { cheerStrength, roadCue, type RoadCue } from './RoadChoice';
 import { TIME_TRIAL_TRACK, TimeTrial, type TrialState } from './TimeTrial';
 import { RaceSplits, airGuide, racePlace, type AirGuide, type RaceSplit } from './RaceTelemetry';
@@ -65,6 +70,10 @@ export interface HudSnapshot {
   crashReason: CrashReason | null;
   activeHint: string | null;
   roadCue?: RoadCue;
+  skills?: SkillHud;
+  canPractice?: boolean;
+  practice?: PracticeHud;
+  ghost?: { enabled: boolean; time?: number; gap?: number; saved: boolean };
   tutorialVisible: boolean;
   tutorialDone: boolean;
   tutorialState: TutorialSnapshot | null;
@@ -119,6 +128,14 @@ export class GameEngine {
   private artwork: GameArtwork | null = null;
   private bikeRig: BikeRig | null = null;
   private storyRival: { rider: FridayRival; rig: BikeRig; name: Text } | null = null;
+  private skills?: RidingSkills;
+  private readonly skillAwards: SkillAward[] = [];
+  private memory?: JumpMemory;
+  private practice?: { session: JumpPractice; phase: GamePhase; clock: number; camera: FollowCamera };
+  private shadowRider?: TrialRider;
+  private recorder?: GhostRecorder;
+  private ghostEnabled = true;
+  private ghostSaved = false;
   private trial?: TimeTrial;
   private trialState?: TrialState;
   private splits?: RaceSplits;
@@ -222,6 +239,7 @@ export class GameEngine {
         }
       },
       onFirstControl: () => {
+        if (this.practice) { this.audio.unlock(); return; }
         if (this.phase === 'playing' && !this.timerStarted) {
           this.timerStarted = true;
           this.audio.unlock();
@@ -336,6 +354,7 @@ export class GameEngine {
     if (width > 0 && height > 0) {
       this.app.renderer.resize(width, height, worldRenderResolution(width, height, window.devicePixelRatio || 1, this.settings.graphicsQuality));
       this.camera.setViewport(width, height);
+      this.practice?.camera.setViewport(width, height);
       this.pickupEffects.resize(width, height);
       // ResizeObserver may fire during initial scene setup. Render on the owned
       // frame loop after the camera and full scene are ready, rather than here.
@@ -364,6 +383,7 @@ export class GameEngine {
     if (id !== this.renderedVehicle) {
       this.renderedVehicle = id;
       if (this.bikeRig && this.artwork) {
+        this.bikeRig.setPaint(null);
         this.bikeRig.root.removeFromParent();
         this.bikeRig.root.destroy({ children: true });
         this.bikeRig = new BikeRig(this.artwork, id);
@@ -475,6 +495,7 @@ export class GameEngine {
   }
 
   public restartRun(): void {
+    if (this.practice) { this.practiceJump(); return; }
     if (this.phase === 'finishing') return;
     if (this.mode === 'story' && this.phase === 'finished' && !this.storyReplay) return;
     if (this.mode === 'tutorial') {
@@ -486,8 +507,111 @@ export class GameEngine {
     this.resetInternal('playing', undefined, true);
   }
 
+  public toggleRecordRider(): void {
+    this.ghostEnabled = toggleGhost().ghost;
+    if (this.shadowRider) this.shadowRider.root.visible = this.ghostEnabled;
+    this.needsStaticRedraw = true;
+    this.pushHud(true);
+  }
+
+  public practiceJump(): void {
+    if (!this.practice && !['paused', 'crashed', 'finished', 'timeout'].includes(this.phase)) return;
+    const session = this.memory?.start();
+    if (!session) return;
+    const phase = this.practice?.phase ?? this.phase;
+    const clock = this.practice?.clock ?? this.animSec;
+    const camera = new FollowCamera();
+    if (this.app) camera.setViewport(this.app.screen.width, this.app.screen.height);
+    this.practice = { session, phase, clock, camera };
+    this.phase = 'playing';
+    this.input.setLocked(true);
+    this.haptics.stopAll();
+    this.audio.pause();
+    this.pickupEffects.setVisible(false);
+    this.trackRenderer?.showPickups(false);
+    this.rivalShadow.graphic.visible = false;
+    if (this.storyRival) this.storyRival.rig.root.visible = false;
+    if (this.shadowRider) this.shadowRider.root.visible = false;
+    this.rivalDust.reset();
+    this.dust.reset();
+    this.contactShadow.reset();
+    this.bikeRig?.reset();
+    this.pushHud(true);
+  }
+
+  public leavePractice(): void {
+    if (!this.practice) return;
+    this.phase = this.practice.phase;
+    this.animSec = this.practice.clock;
+    this.practice = undefined;
+    this.trackRenderer?.showPickups(true);
+    this.input.setLocked(true);
+    this.audio.pause();
+    this.dust.reset();
+    this.bikeRig?.reset();
+    this.contactShadow.reset();
+    const pose = this.physics.step(0, this.input.getState(), false);
+    this.renderSnapshot(pose, this.input.getState(), 0);
+    this.app?.renderer.render(this.app.stage);
+    this.lastTimestamp = performance.now();
+    this.pushHud(true);
+  }
+
+  private advancePractice(session: JumpPractice, dt: number, now: number): void {
+    if (this.phase !== 'playing' || session.done) return;
+    const controls = this.input.getState();
+    if (session.loading) {
+      session.reconstruct();
+      if (session.loading) {
+        if (now - this.lastHudPushTime > 80) { this.pushHud(true); this.lastHudPushTime = now; }
+        return;
+      }
+      this.input.setLocked(false);
+      this.practice?.camera.reset(session.pose.chassis.x, session.pose.chassis.y);
+      this.audio.resetEngineState();
+      this.lastTimestamp = performance.now();
+    } else {
+      // Freeze the staging frame until the player deliberately starts.
+      if (session.ready && !controls.anyActive && !this.needsStaticRedraw) return;
+      session.ride(dt, controls);
+    }
+    if (session.ready) {
+      this.renderSnapshot(session.pose, controls, 0);
+      this.app?.renderer.render(this.app.stage);
+      this.needsStaticRedraw = false;
+      this.pushHud(true);
+      return;
+    }
+    const s = session.pose;
+    const road = session.world.ridingTrack;
+    const wind = this.windAt(s.chassis.x);
+    const rear = projectTirePatch(road, s.rearWheel, this.renderedConfig.wheels.radius, s.rearGrounded);
+    const front = projectTirePatch(road, s.frontWheel, this.renderedConfig.wheels.radius, s.frontGrounded);
+    const { throttleActive: throttle, brakeActive: brake, leanDir } = resolveEffectiveControls(controls);
+    this.animSec += dt;
+    this.dust.maybeEmitRollingDust({ dt, rear, front, rearSlipMps: s.rearSlipMps, speedX: s.chassisVelX,
+      throttle, brake, leanInput: leanDir, poweredMotorcycle: !!this.renderedConfig.motorcycle });
+    if (s.justLandedStrength) {
+      const feedback = landingFeedback(s.justLandedStrength, s.motorcycleLanding?.quality);
+      this.audio.playLandingThud(feedback.strength, feedback.rough, rear.surface ?? front.surface);
+      this.dust.emitLandingSplash(rear, front, s.chassisVelX, feedback.dust, feedback.rough);
+    }
+    this.dust.update(dt, wind, road);
+    this.audio.updateEngine(throttle, brake, s.chassisVelX, !session.done, dt, s.rearGrounded, s.frontGrounded, s.chassisVelY);
+    this.renderSnapshot(s, controls, dt, wind, rear, front);
+    this.app?.renderer.render(this.app.stage);
+    if (session.done) {
+      this.input.setLocked(true);
+      this.audio.pause();
+    }
+    if (session.done || now - this.lastHudPushTime > 45) {
+      this.pushHud(true);
+      this.lastHudPushTime = now;
+    }
+  }
+
   public pause(): void {
-    if (this.phase !== 'playing') return;
+    if (this.phase !== 'playing' || this.practice?.session.done) return;
     this.phase = 'paused';
     this.input.setLocked(true);
     this.input.clearAll();
@@ -499,7 +623,7 @@ export class GameEngine {
   public resume(): void {
     if (this.phase !== 'paused') return;
     this.phase = 'playing';
-    this.input.setLocked(false);
+    this.input.setLocked(!!this.practice?.session.loading);
     this.audio.unlock();
     this.haptics.tapButton('ui');
     this.lastTimestamp = performance.now();
@@ -573,6 +697,53 @@ export class GameEngine {
     this.audio.pause(true);
   }
 
+  private setupRiding(active: boolean) {
+    this.practice = undefined;
+    this.trackRenderer?.showPickups(true);
+    this.shadowRider?.destroy();
+    this.shadowRider = undefined;
+    this.recorder = undefined;
+    this.ghostSaved = false;
+    this.memory = undefined;
+    this.skills = undefined;
+    this.skillAwards.length = 0;
+    const book = loadBook();
+    this.bikeRig?.setPaint(book.equipped);
+    if (!active || this.mode === 'tutorial') return;
+    this.memory = new JumpMemory(this.activeTrack, this.renderedConfig);
+    this.skills = new RidingSkills(this.activeTrack, !!this.renderedConfig.motorcycle,
+      award => this.skillAwards.push(award));
+    if (this.mode === 'timed' && this.artwork && this.trackRenderer) {
+      this.ghostEnabled = book.ghost;
+      this.recorder = new GhostRecorder();
+      const trace = loadTrace(this.renderedVehicle);
+      if (trace) {
+        this.shadowRider = new TrialRider(this.artwork, this.renderedVehicle, trace);
+        this.trackRenderer.riderLayer.addChildAt(this.shadowRider.root, 0);
+      }
+    }
+    this.physics.onRideStep = tick => {
+      this.memory?.record(tick);
+      this.recorder?.record(tick);
+      this.skills?.step(tick);
+    };
+  }
+
+  private awardSkills(): number {
+    if (!this.skills || !this.skillAwards.length) return 0;
+    const score = this.skills.snapshot().score;
+    let coins = 0;
+    for (const award of this.skillAwards) {
+      coins += award.coins;
+      const earned = logActivity({ award, score });
+      if (earned !== undefined) this.skills.unlocked(earned);
+    }
+    this.skillAwards.length = 0;
+    this.collectibles.coins += coins;
+    this.coinPulse++;
+    return coins;
+  }
+
   private resetInternal(
     nextPhase: GamePhase,
     spawnOverride?: { startX?: number; startVx?: number },
@@ -596,6 +767,7 @@ export class GameEngine {
     this.storyRunoff = null;
     this.crashAftermath = null;
     this.configureRunVehicle();
+    this.setupRiding(nextPhase === 'playing');
     this.trial = this.mode === 'timed' ? new TimeTrial() : undefined;
     this.trialState = this.trial?.update(0, this.activeTrack.startX, []);
     this.lastLapDeltaMs = undefined;
@@ -660,6 +832,10 @@ export class GameEngine {
     const rawDt = Math.max(0, (now - this.lastTimestamp) / 1000);
     this.lastTimestamp = now;
     const clampedDt = Math.min(rawDt, PHYSICS_CONFIG.world.maxFrameDt);
+    if (this.practice) {
+      this.advancePractice(this.practice.session, clampedDt, now);
+      return;
+    }
     if (this.phase === 'finishing' && this.storyRunoff) {
       this.advanceStoryRunoff(clampedDt, this.storyRunoff);
       return;
@@ -748,7 +924,7 @@ export class GameEngine {
       if (isRace) {
         this.updateRaceAmbience(snap, this.timerStarted && this.collectibles.fuel < LOW_FUEL_THRESHOLD, wind);
       }
-      const earnedCoins = isRace ? collected.reduce((sum, p) => p.kind === 'coin' ? sum + p.amount : sum, 0) : 0;
+      const earnedCoins = isRace ? this.awardSkills() + collected.reduce((sum, p) => p.kind === 'coin' ? sum + p.amount : sum, 0) : 0;
       if (earnedCoins) {
         const progress = creditRideCoins(earnedCoins);
         this.onGarageSync?.(progress);
@@ -893,6 +1069,9 @@ export class GameEngine {
         this.pushHud(true);
       } else if (snap.finished) {
         this.progressRatio = 1;
+        const unlock = logActivity({ finish: true, timed: this.mode === 'timed' });
+        if (unlock !== undefined) this.skills?.unlocked(unlock);
+        if (this.recorder) this.ghostSaved = this.recorder.save(this.renderedVehicle, this.elapsedMs);
         this.lastLapDeltaMs = this.splits?.complete(timing.splitsMs, this.elapsedMs);
         this.input.setLocked(true);
         this.input.clearAll();
@@ -1071,14 +1250,18 @@ export class GameEngine {
     if (!this.bikeRig || !this.trackRenderer) return;
     const { throttleActive, brakeActive, leanDir } = resolveEffectiveControls(controls);
 
+    const world = this.practice?.session.world ?? this.physics;
+    if (this.shadowRider && !this.practice) {
+      this.shadowRider.sync(world.timing.elapsedMs, snap.chassis.x, dt, this.ghostEnabled);
+    }
     this.bikeRig.sync(snap, leanDir, dt, {
       throttle: throttleActive,
       brake: brakeActive,
       windX: wind.x, gust: wind.gust,
     });
-    this.contactShadow.update(this.physics.ridingTrack, snap, this.renderedConfig.wheels.radius, dt, rear, front);
+    this.contactShadow.update(world.ridingTrack, snap, this.renderedConfig.wheels.radius, dt, rear, front);
 
-    const cam = this.camera.update(
+    const cam = (this.practice?.camera ?? this.camera).update(
       snap.chassis.x,
       snap.chassis.y,
       snap.chassisVelX,
@@ -1086,10 +1269,10 @@ export class GameEngine {
       snap.chassisVelY,
       snap.rearGrounded || snap.frontGrounded,
       this.mode === 'story' || this.mode === 'bridge' || this.mode === 'windcatcher' ? this.activeTrack.finishX : Infinity,
-      this.physics.ridingTrack
+      world.ridingTrack
     );
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
-    const rival = this.storyRival;
+    const rival = this.practice ? null : this.storyRival;
     if (rival) {
       // Keep Raha's simulation active but avoid skinning, shadows and particle emission out of view.
       const visible = Math.abs(rival.rider.pose.chassis.x - cam.worldX) < cam.viewportWidth / (2 * ppm * cam.scale) + 3;
@@ -1134,9 +1317,9 @@ export class GameEngine {
     );
 
     this.trackRenderer.syncObstacles(snap.dynamicProps, this.animSec);
-    const deckRider = this.physics.onBypass ? this.storyRival?.rider.pose : snap;
+    const deckRider = world.onBypass ? rival?.rider.pose : snap;
     this.trackRenderer.updateParallax(cam, this.animSec, this.settings.graphicsQuality, this.reducedMotion, {
-      x: snap.chassis.x, onBypass: this.physics.onBypass, sunClaimed: this.sunClaimed,
+      x: snap.chassis.x, onBypass: world.onBypass, sunClaimed: this.sunClaimed,
       cheers: this.cheering(snap.chassis.x),
       deckContact: deckRider?.rearGrounded ? deckRider.rearWheel.x : undefined,
     });
@@ -1171,7 +1354,15 @@ export class GameEngine {
           : this.resolveHint(this.chassisX)
         : null;
 
+    const practice = this.practice?.session;
+    const pose = practice?.pose;
     this.onHudChange({
+      skills: this.skills?.snapshot(),
+      canPractice: !!this.memory?.launch && !practice,
+      ghost: this.mode === 'timed' && !practice ? {
+        enabled: this.ghostEnabled, time: this.shadowRider?.trace.time, saved: this.ghostSaved,
+        gap: this.ghostEnabled && this.shadowRider && this.timerStarted ? this.chassisX - this.shadowRider.x : undefined,
+      } : undefined,
       mode: this.mode,
       vehicleId: this.renderedVehicle,
       phase: this.phase,
@@ -1225,6 +1416,14 @@ export class GameEngine {
       racePlace: this.mode === 'windcatcher' ? undefined : this.storyFinishPlace ?? (this.storyRival
         ? (this.storyRival.rider.pose.finished || this.storyRival.rider.pose.chassis.x > this.chassisX ? 2 : 1)
         : undefined),
+      ...(practice && pose ? {
+        practice: practice.snapshot(), speedKmh: Math.hypot(pose.chassisVelX, pose.chassisVelY) * 3.6,
+        distanceToFinishM: Math.max(0, this.activeTrack.finishX - pose.chassis.x),
+        fuelRatio: 1, racePlace: undefined, routeDialogue: undefined, roadCue: undefined,
+        villageGate: undefined, skills: undefined, activeHint: null, trial: undefined,
+        airGuide: this.renderedConfig.motorcycle && !this.reducedMotion ? airGuide(practice.world.ridingTrack,
+          pose, this.renderedConfig.world.gravityY * (this.renderedConfig.motorcycle.airborneGravityScale ?? 1)) : undefined,
+      } : {}),
     });
   }
 
@@ -1235,6 +1434,8 @@ export class GameEngine {
       this.rafId = null;
     }
     this.resizeObserver?.disconnect();
+    this.shadowRider?.destroy();
+    this.bikeRig?.setPaint(null);
     this.audio.destroy();
     this.pickupEffects.destroy();
     this.haptics.stopAll();
