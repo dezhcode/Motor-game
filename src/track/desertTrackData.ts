@@ -244,13 +244,13 @@ function buildHandcraftedDesertTrack(): TrackDefinition {
         id: 'balance',
         startX: 15,
         endX: 32,
-        labelFa: 'گاز: جلوی موتور بالا — ترمز: جلوی موتور پایین',
+        labelFa: 'توی هوا گاز، چرخ جلو رو بالا می‌بره و ترمز پایین میاره',
       },
       {
         id: 'jump1',
         startX: 156,
         endX: 173,
-        labelFa: 'پرش اول — فرود صاف',
+        labelFa: 'پرش اول • توی هوا گاز رو رها کن و با ضربه‌های کوتاه تعادل بگیر',
       },
       {
         id: 'jump2',

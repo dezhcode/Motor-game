@@ -49,17 +49,27 @@ export interface AirGuide { pitch: number; road: number; correction: 'brake' | '
 /** Estimate the touchdown slope for a short visual cue. No forces or inputs are changed. */
 export function airGuide(track: TrackDefinition, snap: PhysicsSnapshot, gravity: number): AirGuide | undefined {
   const { chassis, chassisVelX: vx, chassisVelY: vy } = snap;
-  if (snap.frontGrounded || snap.rearGrounded || vx < 3 || Math.abs(chassis.angle) > 1.35) return;
+  if (snap.frontGrounded || snap.rearGrounded || vx < 3) return;
   const floor = chassis.y - .78;
   if (floor - sampleTrackHeight(track, chassis.x) < .22) return;
   let x = chassis.x;
+  let t = 0;
   for (let i = 1; i <= 24; i++) {
-    const t = i * .055;
+    t = i * .055;
     x = chassis.x + vx * t;
     if (floor + vy * t + .5 * gravity * t * t <= sampleTrackHeight(track, x)) break;
   }
   const road = Math.atan2(sampleTrackHeight(track, x + .75) - sampleTrackHeight(track, x - .75), 1.5);
-  const predictedError = chassis.angle + snap.chassisAngularVelocity * .17 - road;
-  return { pitch: chassis.angle, road, correction: predictedError > .19 ? 'brake'
+  // Keep showing the controls through a steep pitch. The solver may carry
+  // accumulated rotations, so compare to the nearest upright landing.
+  const pitch = Math.atan2(Math.sin(chassis.angle), Math.cos(chassis.angle));
+  const tilt = pitch - road;
+  const error = Math.atan2(Math.sin(tilt), Math.cos(tilt));
+  // Don't flash a contradictory pedal as the rider passes upside down
+  // with too little time left to rotate back onto the tires.
+  const availableTurn = t * Math.max(5.5, Math.abs(snap.chassisAngularVelocity));
+  if (Math.abs(error) > Math.PI / 2 && Math.abs(error) > availableTurn + .25) return;
+  const predictedError = error + snap.chassisAngularVelocity * Math.min(.16, t);
+  return { pitch, road, correction: predictedError > .19 ? 'brake'
     : predictedError < -.19 ? 'throttle' : 'steady' };
 }

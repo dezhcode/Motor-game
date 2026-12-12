@@ -268,7 +268,9 @@ export class TutorialController {
         highlightControls = ['throttle', 'brake'];
         break;
       case 'jump':
-        instructionFa = 'با گاز بپر؛ در هوا با گاز و ترمز زاویهٔ فرود را تنظیم کن';
+        instructionFa = this.currentAirborne
+          ? 'جلو بالاست؟ کمی ترمز بگیر. اگه پایینه، کوتاه گاز بده.'
+          : 'تا لبه گاز بده و بعد رها کن. گاز ممتد توی هوا موتور رو برمی‌گردونه.';
         highlightControls =
           this.currentAirborne || this.jumpClearedAir || this.currentBikeX >= 139
             ? ['throttle', 'brake']

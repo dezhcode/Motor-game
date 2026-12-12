@@ -652,7 +652,7 @@ export class DesertAudio {
     frontGrounded = true,
     verticalVelY = 0,
     carvingOnSand = false,
-    surface?: { onSand: boolean; looseSand?: boolean; onWood?: boolean; onCobble?: boolean; rearSlip: number }
+    surface?: { onSand: boolean; looseSand?: boolean; onWood?: boolean; onCobble?: boolean; rearSlip: number; rearDriveRatio?: number }
   ): EngineUpdateFeedback {
     const wasThrottling = this.engineState.wasThrottling;
     const mix = stepEngineAudioMix(
@@ -667,6 +667,7 @@ export class DesertAudio {
       verticalVelY,
       carvingOnSand,
       this.useMotorcycleSamples && surface?.onSand ? surface.rearSlip : 0,
+      this.useMotorcycleSamples ? surface?.rearDriveRatio : undefined,
     );
 
     if (!this.ctx || !this.masterGain || !this.masterFilter) {
@@ -711,7 +712,8 @@ export class DesertAudio {
       // as the grip is twisted, even when the bike is still almost stationary.
       const drive = motorcycleThrottleMix(this.motorcycleLoad, mix, throttle && !brake, dt, surface?.rearSlip ?? 0);
       this.motorcycleLoad = drive.load;
-      this.peakSource?.playbackRate.setTargetAtTime(drive.playbackRate, now, mix.justShiftedUp ? .035 : .043);
+      const pitchTime = mix.unloadedRev > .05 ? .024 : mix.justShiftedUp ? .035 : .043;
+      this.peakSource?.playbackRate.setTargetAtTime(drive.playbackRate, now, pitchTime);
       this.peakGain?.gain.setTargetAtTime(drive.loopGain, now, .029);
       this.masterGain.gain.setTargetAtTime(drive.masterGain, now, .022);
       this.masterFilter.frequency.setTargetAtTime(drive.filterHz, now, .035);

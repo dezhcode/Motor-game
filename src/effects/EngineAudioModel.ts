@@ -64,6 +64,9 @@ export interface EngineAudioState {
   readyForAirLaunch: boolean;
   rearGroundedStreakSec: number;
   airTimeSec: number;
+  rearFreeSec: number;
+  unloadedRev: number;
+  limiterPhase: number;
   airLaunchCooldownSec: number;
   wasThrottling: boolean;
   barkVariationIndex: number;
@@ -90,6 +93,8 @@ export interface EngineMixOutput {
   justChokedExhaustPop: boolean;
   barkVariationIndex: number;
   airLaunchStrength: number;
+  unloadedRev: number;
+  limiterCut: number;
 }
 
 export function createInitialEngineAudioState(): EngineAudioState {
@@ -106,6 +111,9 @@ export function createInitialEngineAudioState(): EngineAudioState {
     readyForAirLaunch: false,
     rearGroundedStreakSec: 0,
     airTimeSec: 0,
+    rearFreeSec: 0,
+    unloadedRev: 0,
+    limiterPhase: 0,
     airLaunchCooldownSec: 0,
     wasThrottling: false,
     barkVariationIndex: 0,
@@ -137,11 +145,13 @@ export function stepEngineAudioMix(
   verticalVelY = 0,
   carvingOnSand = false,
   rearSlipMps = 0,
+  rearDriveRatio?: number,
 ): EngineMixOutput {
   const safeDt = Math.min(0.1, Math.max(0.001, dt));
   const absSpeed = Math.abs(speedMetersPerSec);
   const speedNorm = clamp01(absSpeed / 14.5);
   const grounded = rearGrounded || frontGrounded;
+  const hasDriveContact = rearDriveRatio === undefined ? grounded : rearGrounded;
   const forwardBraking = brake && speedMetersPerSec > 0.35;
   const reverseCreep = brake && !forwardBraking;
   const throttling = throttle && !brake;
@@ -180,6 +190,21 @@ export function stepEngineAudioMix(
     }
   }
 
+  // The motorcycle has one powered wheel. Engine load disappears even if
+  // the front is still rolling. Reject tiny contact gaps and retain a short
+  // flywheel tail when braking, chopping the throttle or landing.
+  const free = active && !rearGrounded && rearDriveRatio !== undefined;
+  state.rearFreeSec = free ? state.rearFreeSec + safeDt : 0;
+  const spin = smoothstep01(.45, 1.22, rearDriveRatio ?? 0);
+  const revTarget = free && throttling
+    ? smoothstep01(.025, .075, state.rearFreeSec) * (.30 + .70 * spin) : 0;
+  const revTime = revTarget > state.unloadedRev ? .074 : brake ? .036 : rearGrounded ? .062 : .083;
+  state.unloadedRev += (revTarget - state.unloadedRev) * (1 - Math.exp(-safeDt / revTime));
+  // Brief soft cuts on a sustained free rev use the same recorded loop.
+  const limiting = revTarget > .96 && state.unloadedRev > .9;
+  state.limiterPhase = limiting ? (state.limiterPhase + safeDt * 7.7) % 1 : 0;
+  const limiterCut = Math.max(0, Math.sin(state.limiterPhase * 2 * Math.PI)) ** 4;
+
   // Smooth throttle load & brake intensity
   const targetLoad = active && throttling ? 1 : 0;
   const loadRate = throttling ? 1.85 : 3.8;
@@ -201,7 +226,7 @@ export function stepEngineAudioMix(
     const band = GEAR_BANDS[state.gear];
     if (
       throttling &&
-      grounded &&
+      hasDriveContact &&
       state.gear < MAX_TRANSMISSION_GEAR &&
       state.gearAgeSec >= 0.78 &&
       state.shiftCooldownSec <= 0 &&
@@ -217,7 +242,7 @@ export function stepEngineAudioMix(
       justShiftedUp = true;
       barkVariationIndex = state.barkVariationIndex;
       state.barkVariationIndex = (state.barkVariationIndex + 1) % SHIFT_BARK_SEGMENTS.length;
-    } else if (state.gear > 1 && absSpeed <= band.downshiftSpeed && state.gearAgeSec >= 0.25) {
+    } else if (hasDriveContact && state.gear > 1 && absSpeed <= band.downshiftSpeed && state.gearAgeSec >= 0.25) {
       state.gear = (state.gear - 1) as 1 | 2 | 3 | 4;
       state.gearAgeSec = 0;
     }
@@ -352,6 +377,8 @@ export function stepEngineAudioMix(
     justChokedExhaustPop,
     barkVariationIndex,
     airLaunchStrength,
+    unloadedRev: state.unloadedRev,
+    limiterCut,
   };
 }
 
@@ -359,15 +386,17 @@ export function stepEngineAudioMix(
 /** Fast load envelope and midrange presence for the motorcycle's recorded loop. */
 export function motorcycleThrottleMix(previousLoad: number, mix: EngineMixOutput, throttle: boolean,
   dt: number, rearSlip: number) {
+  const { unloadedRev, limiterCut } = mix;
   const gripFlare = throttle ? clamp01(rearSlip / 4) : 0;
   const load = previousLoad + (Number(throttle) - previousLoad) *
     (1 - Math.exp(-Math.min(.1, Math.max(0, dt)) * (throttle ? 18 : 8)));
+  const roadRate = .49 + .69 * mix.rpm + .24 * load + .10 * gripFlare + (mix.gear - 1) * .025;
   return {
     load,
     masterGain: mix.masterGain * (.43 + 2.02 * load),
-    loopGain: .44 + .18 * mix.rpm + .37 * load,
-    playbackRate: .49 + .69 * mix.rpm + .24 * load + .10 * gripFlare + (mix.gear - 1) * .025,
-    filterHz: Math.max(mix.filterHz, 1150 + 4200 * load),
-    presenceDb: 5.2 * load,
+    loopGain: (.44 + .18 * mix.rpm + .37 * load) * (1 - .115 * limiterCut),
+    playbackRate: lerpNum(roadRate, 1.78 - .055 * limiterCut, unloadedRev),
+    filterHz: Math.max(mix.filterHz, 1150 + 4200 * load + 4600 * unloadedRev),
+    presenceDb: 5.2 * load + .8 * unloadedRev,
   };
 }

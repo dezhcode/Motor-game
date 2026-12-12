@@ -58,14 +58,15 @@ export function RideCue({ hud }: { hud: HudSnapshot }) {
   }
   const guide = hud.airGuide;
   if (!guide) return null;
+  const steep = Math.abs(guide.pitch - guide.road) > .8;
   return <div className={'ride-cue ' + (guide.correction === 'steady' ? 'ready' : 'caution')} dir="rtl">
     <svg viewBox="0 0 46 34" width="44" height="34" aria-hidden="true">
       <path d="M1 17h44" stroke="#ffebc5" strokeDasharray="3 2" strokeWidth="2"
         transform={'rotate(' + (-guide.road * 180 / Math.PI) + ' 23 17)'} />
       <g transform={'rotate(' + (-guide.pitch * 180 / Math.PI) + ' 23 17)'} stroke="currentColor" fill="#132d33" strokeWidth="2.6">
-        <path d="M10 17h26"/><circle cx="10" cy="17" r="4"/><circle cx="36" cy="17" r="4"/>
+        <path d="M10 17h26l-4-8h-4" fill="none" strokeLinejoin="round"/><circle cx="10" cy="17" r="4"/><circle cx="36" cy="17" r="4"/>
       </g>
     </svg>
-    <strong>{{brake: 'ترمز کوتاه', throttle: 'کمی گاز بده', steady: 'زاویه خوبه'}[guide.correction]}</strong>
+    <strong>{{brake: steep ? 'ترمز بگیر' : 'ترمز کوتاه', throttle: steep ? 'گاز بده' : 'کمی گاز بده', steady: 'زاویه خوبه'}[guide.correction]}</strong>
   </div>;
 }
