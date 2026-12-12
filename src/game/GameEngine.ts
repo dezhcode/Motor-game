@@ -238,7 +238,7 @@ export class GameEngine {
       antialias: true,
       autoDensity: true,
       autoStart: false,
-      resolution: worldRenderResolution(container.clientWidth, container.clientHeight, window.devicePixelRatio || 1),
+      resolution: worldRenderResolution(container.clientWidth, container.clientHeight, window.devicePixelRatio || 1, this.settings.graphicsQuality),
       backgroundColor: 0xbde0f5,
     });
 
@@ -327,7 +327,7 @@ export class GameEngine {
     const width = this.hostElement.clientWidth || window.innerWidth;
     const height = this.hostElement.clientHeight || window.innerHeight;
     if (width > 0 && height > 0) {
-      this.app.renderer.resize(width, height, worldRenderResolution(width, height, window.devicePixelRatio || 1));
+      this.app.renderer.resize(width, height, worldRenderResolution(width, height, window.devicePixelRatio || 1, this.settings.graphicsQuality));
       this.camera.setViewport(width, height);
       this.pickupEffects.resize(width, height);
       // ResizeObserver may fire during initial scene setup. Render on the owned
@@ -500,7 +500,9 @@ export class GameEngine {
   }
 
   public applySettings(nextSettings: GameSettings, options?: { silent?: boolean }): void {
+    const prevQuality = this.settings.graphicsQuality;
     this.settings = saveGameSettings(nextSettings);
+    if (prevQuality !== this.settings.graphicsQuality) this.handleResize();
     const nextMuted = !this.settings.soundEnabled;
     if (nextMuted !== this.muted) {
       this.muted = nextMuted;

@@ -59,11 +59,22 @@ describe('Stage 2 - Settings Persistence & Fault Tolerance', () => {
       }),
     });
     const loaded = loadGameSettings(outOfRange);
+    expect(loaded.graphicsQuality).toBe('balanced');
     expect(loaded.soundEnabled).toBe(false);
     expect(loaded.hapticsEnabled).toBe(true);
     expect(loaded.controls.buttonScale).toBe(CONTROL_LIMITS.buttonScale.max);
     expect(loaded.controls.edgeMarginPx).toBe(CONTROL_LIMITS.edgeMarginPx.min);
     expect(loaded.controls.buttonOpacity).toBe(CONTROL_LIMITS.buttonOpacity.min);
+  });
+
+  it('keeps graphics preferences between launches and rejects corrupt values', () => {
+    const storage = createMemoryStorage();
+    for (const graphicsQuality of ['high', 'low', 'balanced'] as const) {
+      saveGameSettings({ ...DEFAULT_GAME_SETTINGS, graphicsQuality }, storage);
+      expect(loadGameSettings(storage).graphicsQuality).toBe(graphicsQuality);
+    }
+    storage.setItem(SETTINGS_STORAGE_KEY, '{"graphicsQuality":"unknown","soundEnabled":false}');
+    expect(loadGameSettings(storage)).toMatchObject({ graphicsQuality: 'balanced', soundEnabled: false });
   });
 
   it('survives throwing localStorage without crashing', () => {
@@ -94,6 +105,7 @@ describe('Stage 2 - Settings Persistence & Fault Tolerance', () => {
     const initial = saveGameSettings(
       {
         version: 1,
+        graphicsQuality: 'high',
         soundEnabled: false,
         hapticsEnabled: false,
         controls: { buttonScale: 1.2, edgeMarginPx: 32, buttonOpacity: 0.5 },
@@ -104,6 +116,7 @@ describe('Stage 2 - Settings Persistence & Fault Tolerance', () => {
 
     const afterReset = resetControlLayoutOnly(initial, storage);
     expect(afterReset.controls).toEqual(DEFAULT_CONTROL_LAYOUT);
+    expect(afterReset.graphicsQuality).toBe('high');
     expect(afterReset.soundEnabled).toBe(false);
     expect(afterReset.hapticsEnabled).toBe(false);
     expect(isTutorialFinishedOrSkipped(loadTutorialProgress(storage))).toBe(true);

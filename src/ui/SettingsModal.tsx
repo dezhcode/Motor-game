@@ -185,6 +185,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </MenuButton>
             </div>
 
+            <div role="group" aria-label="کیفیت تصویر" className="setting-quality">
+              <strong>کیفیت تصویر</strong>
+              {([["low", "سبک"], ["balanced", "متعادل"], ["high", "بالا"]] as const).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={settings.graphicsQuality === value}
+                  onClick={() => onUpdateSettings({ ...settings, graphicsQuality: value })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
             <div className="setting-slider-card">
               <div className="setting-slider-head">
                 <label htmlFor="ctrl-scale-range">

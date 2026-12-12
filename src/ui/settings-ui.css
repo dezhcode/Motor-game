@@ -165,3 +165,33 @@
 @media (max-width: 510px) {
   .settings-body { grid-template-columns: minmax(0, 1fr); }
 }
+
+.setting-quality {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0,1fr));
+  gap: 3px;
+  align-items: center;
+  padding: 3px;
+  background: #112e34da;
+  border: 1px solid #8ab4a63d;
+  border-radius: 8px;
+  font-size: clamp(12px, 1.7vw, 15px);
+}
+.setting-quality strong { padding-inline: 5px; }
+.setting-quality button {
+  color: #e1eee2;
+  min-height: 36px;
+  padding: 2px;
+  border: 1px solid transparent;
+  background: #27494b;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.setting-quality button[aria-pressed="true"] {
+  background: linear-gradient(#ffdf94,#f0ac4f);
+  color: #31251b;
+  border-color: #ffe3a8;
+}
+.setting-quality button:focus-visible { outline: 2px solid #fff0bb; }

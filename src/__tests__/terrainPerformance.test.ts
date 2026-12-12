@@ -56,6 +56,12 @@ describe('Phone rendering work',()=>{
       expect(w*h*worldRenderResolution(w,h,3)**2).toBeLessThanOrEqual(1_900_001);
     }
   });
+  it('scales scenery separately on dense phones and retains native HUD geometry', () => {
+    const resolutions = (['low', 'balanced', 'high'] as const).map(q => worldRenderResolution(844,390,3,q));
+    expect(resolutions[0]).toBeLessThan(resolutions[1]);
+    expect(resolutions[1]).toBeLessThan(resolutions[2]);
+    expect(worldRenderResolution(844,390,1,'low')).toBe(1);
+  });
   it('does no idle effect redraws and clears only the previous flight bounds',()=>{
     const ctx={clearRect:vi.fn(),setTransform:vi.fn(),createRadialGradient:()=>({addColorStop:vi.fn()}),fillRect:vi.fn(),
       save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),arc:vi.fn(),fill:vi.fn(),translate:vi.fn(),rotate:vi.fn(),drawImage:vi.fn(),

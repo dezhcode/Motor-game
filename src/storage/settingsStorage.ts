@@ -1,3 +1,5 @@
+import type { GraphicsQuality } from '../config/renderBudget';
+
 export const SETTINGS_STORAGE_KEY = 'kavirsavar_settings_v1';
 export const TUTORIAL_STORAGE_KEY = 'kavirsavar_tutorial_v1';
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
@@ -11,6 +13,7 @@ export interface ControlLayoutSettings {
 
 export interface GameSettings {
   version: 1;
+  graphicsQuality: GraphicsQuality;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
   controls: ControlLayoutSettings;
@@ -41,6 +44,7 @@ export const DEFAULT_CONTROL_LAYOUT: Readonly<ControlLayoutSettings> = {
 
 export const DEFAULT_GAME_SETTINGS: Readonly<GameSettings> = {
   version: SETTINGS_SCHEMA_VERSION,
+  graphicsQuality: 'balanced',
   soundEnabled: true,
   hapticsEnabled: true,
   controls: { ...DEFAULT_CONTROL_LAYOUT },
@@ -102,9 +106,7 @@ export function sanitizeControlLayout(raw: unknown): ControlLayoutSettings {
 export function sanitizeGameSettings(raw: unknown): GameSettings {
   if (!raw || typeof raw !== 'object') {
     return {
-      version: SETTINGS_SCHEMA_VERSION,
-      soundEnabled: DEFAULT_GAME_SETTINGS.soundEnabled,
-      hapticsEnabled: DEFAULT_GAME_SETTINGS.hapticsEnabled,
+      ...DEFAULT_GAME_SETTINGS,
       controls: { ...DEFAULT_CONTROL_LAYOUT },
     };
   }
@@ -112,14 +114,14 @@ export function sanitizeGameSettings(raw: unknown): GameSettings {
   // Reject completely mismatched future/incompatible versions if non-numeric or invalid
   if (rec.version !== undefined && typeof rec.version !== 'number') {
     return {
-      version: SETTINGS_SCHEMA_VERSION,
-      soundEnabled: DEFAULT_GAME_SETTINGS.soundEnabled,
-      hapticsEnabled: DEFAULT_GAME_SETTINGS.hapticsEnabled,
+      ...DEFAULT_GAME_SETTINGS,
       controls: { ...DEFAULT_CONTROL_LAYOUT },
     };
   }
   return {
     version: SETTINGS_SCHEMA_VERSION,
+    graphicsQuality: rec.graphicsQuality === 'low' || rec.graphicsQuality === 'high'
+      ? rec.graphicsQuality : DEFAULT_GAME_SETTINGS.graphicsQuality,
     soundEnabled:
       typeof rec.soundEnabled === 'boolean' ? rec.soundEnabled : DEFAULT_GAME_SETTINGS.soundEnabled,
     hapticsEnabled:
@@ -161,9 +163,7 @@ export function resetControlLayoutOnly(
   storage: StorageLike | null = getBrowserStorage()
 ): GameSettings {
   const next: GameSettings = {
-    version: SETTINGS_SCHEMA_VERSION,
-    soundEnabled: current.soundEnabled,
-    hapticsEnabled: current.hapticsEnabled,
+    ...current,
     controls: { ...DEFAULT_CONTROL_LAYOUT },
   };
   return saveGameSettings(next, storage);
