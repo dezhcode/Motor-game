@@ -7,6 +7,10 @@ import "./styles/fonts.css";
 import "./ui/garage.css";
 import "./ui/rally/menu.css";
 import "./ui/race-ui.css";
+import "./ui/friday-chapter.css";
+import "./ui/rally/panels.css";
+import "./ui/rally/results.css";
+import "./ui/rally/preferences.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

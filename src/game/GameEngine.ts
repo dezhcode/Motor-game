@@ -66,6 +66,7 @@ export interface HudSnapshot {
   phase: GamePhase;
   elapsedMs: number;
   bestTimeMs: number | null;
+  previousBestTimeMs?: number | null;
   isNewRecord: boolean;
   progressRatio: number;
   crashReason: CrashReason | null;
@@ -179,6 +180,7 @@ export class GameEngine {
   private animSec = 0;
   private timerStarted = false;
   private bestTimeMs: number | null = loadBestTimeMs();
+  private previousBestTimeMs: number | null = null;
   private isNewRecord = false;
   private crashReason: CrashReason | null = null;
   private progressRatio = 0;
@@ -819,6 +821,7 @@ export class GameEngine {
     this.phase = nextPhase;
     this.elapsedMs = 0;
     this.timerStarted = false;
+    this.previousBestTimeMs = null;
     this.isNewRecord = false;
     this.crashReason = null;
     this.progressRatio = 0;
@@ -1092,6 +1095,7 @@ export class GameEngine {
         if (this.mode !== 'story') {
           const result = saveBestTimeIfFaster(this.elapsedMs, this.renderedVehicle,
             this.recordRoute());
+          this.previousBestTimeMs = result.previousBestTimeMs;
           this.bestTimeMs = result.bestTimeMs;
           this.isNewRecord = result.isNewRecord;
         }
@@ -1365,6 +1369,7 @@ export class GameEngine {
       vehicleId: this.renderedVehicle,
       phase: this.phase,
       elapsedMs: this.elapsedMs,
+      previousBestTimeMs: this.previousBestTimeMs,
       bestTimeMs: this.bestTimeMs,
       isNewRecord: this.isNewRecord,
       progressRatio: this.progressRatio,

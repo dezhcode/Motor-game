@@ -319,29 +319,6 @@ body,
   transition: opacity 80ms linear;
 }
 
-.art-ctrl-btn.is-tutorial-target::after {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 22px;
-  border: 3px solid #ffd95e;
-  box-shadow: 0 0 16px rgba(255, 217, 94, 0.72), inset 0 0 10px rgba(20, 168, 157, 0.5);
-  pointer-events: none;
-  animation: tutorial-pulse 1.05s ease-in-out infinite;
-}
-
-@keyframes tutorial-pulse {
-  0%,
-  100% {
-    transform: scale(0.97);
-    opacity: 0.75;
-  }
-  50% {
-    transform: scale(1.04);
-    opacity: 1;
-  }
-}
-
 .pedal-art-svg,
 .lean-art-svg {
   width: 100%;

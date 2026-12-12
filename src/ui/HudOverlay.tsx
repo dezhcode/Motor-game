@@ -11,9 +11,9 @@ import type {
   ControlState,
   InputManager,
 } from "../input/InputManager";
-import type { TutorialStepId } from "../tutorial/TutorialController";
+import { tutorialStepTitles } from './rally/Panels';
 import { DriveControlArt } from "./GameControlsArtwork";
-import { RallyPaint, Round } from "./rally/Controls";
+import { Icon, Round } from "./rally/Controls";
 import { FRIDAY_NAMES, fridayArt } from "../story/dustyFridays";
 import { menuNumber } from "./MenuControls";
 
@@ -23,6 +23,7 @@ interface HudOverlayProps {
   engine: GameEngine | null;
   resolvedLayout: ResolvedControlLayout;
   onPause: () => void;
+  onOpenSettings: () => void;
   onRestart: () => void;
   onToggleMute: () => void;
   onToggleHaptics: () => void;
@@ -35,12 +36,7 @@ function actionToHaptic(action: ControlAction): HapticButtonKind {
   return "lean";
 }
 
-const tutorialStepTitles: Record<TutorialStepId, string> = {
-  throttle: "گاز دادن",
-  brake: "ترمز گرفتن",
-  balance: "حفظ تعادل",
-  jump: "پرش و فرود",
-};
+
 
 export const HudOverlay: React.FC<HudOverlayProps> = ({
   hud,
@@ -48,6 +44,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   engine,
   resolvedLayout,
   onPause,
+  onOpenSettings,
   onRestart,
   onToggleMute,
   onToggleHaptics,
@@ -112,20 +109,14 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   return (
     <div className={`hud-layer painted-hud${isTutorial ? " painted-hud--tutorial" : ""}`}
       inert={paused} aria-hidden={paused || undefined}>
-      <RallyPaint />
       <PaintedDashboard hud={hud} engine={engine} gaugeWidth={placement.dashboardWidth} />
       <div>
         <div className="hud-top">
           <div className="hud-actions">
-            {isTutorial && (
-              <button
-                type="button"
-                className="race-button race-skip-button"
-                onClick={onSkipTutorial}
-              >
-                رد کردن آموزش
-              </button>
-            )}
+            {isTutorial && <div className="rally-ui race-tools lesson-tools">
+              <Round icon="settings" onClick={onOpenSettings} aria-label="تنظیمات"/>
+              <Round icon="close" onClick={onSkipTutorial} aria-label="رد کردن آموزش"/>
+            </div>}
             <div className="rally-ui race-tools">
               <Round icon={hud.muted ? 'mute' : 'sound'} onClick={onToggleMute}
                 aria-label={hud.muted ? "فعال کردن صدا" : "قطع صدا"} aria-pressed={!hud.muted}/>
@@ -141,7 +132,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           <section className={`tutorial-guide${tutorialState.feedbackFa ? " is-feedback" : ""}`}
             aria-label="آموزش رانندگی" dir="rtl">
             <header className="tutorial-guide-header">
-              <strong>{tutorialStepTitles[tutorialState.stepId]}</strong>
+              <strong><Icon name="helmet"/>{tutorialStepTitles[tutorialState.stepId]}</strong>
               <span>بخش {menuNumber.format(tutorialState.stepIndex + 1)} از {menuNumber.format(tutorialState.totalSteps)}</span>
             </header>
             <div className="tutorial-guide-progress" aria-hidden="true">
@@ -218,8 +209,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               }}
             >
               <DriveControlArt kind="brake" pressed={controlState.brake} motorcycle={placement.motorcycle} />
-              <span className="art-ctrl-label">ترمز</span>
             </div>
+            {isHighlighted("brake") && <span className="lesson-hint">ترمز<Icon name="left"/></span>}
           </button>
         </div>
 
@@ -250,8 +241,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               }}
             >
               <DriveControlArt kind="gas" pressed={controlState.throttle} motorcycle={placement.motorcycle} />
-              <span className="art-ctrl-label">گاز</span>
             </div>
+            {isHighlighted("throttle") && <span className="lesson-hint">گاز<Icon name="left"/></span>}
           </button>
         </div>
       </div>

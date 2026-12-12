@@ -76,7 +76,8 @@ const scenes = {
   },
 } as const satisfies Record<string, StoryboardPanel & { duration: number }>;
 
-export const WINDCATCHER_PANELS = [scenes['01'], scenes['02'], scenes['03'], scenes['04'], scenes['05'], scenes['06']];
+// The countdown ends the prologue. Cues 03–06 belong to the live ride only.
+export const WINDCATCHER_PANELS = [scenes['01'], scenes['02']] as const;
 export const WINDCATCHER_ENDINGS = { qualified: { ...scenes.qualified, file: '06', audioFile: 'qualified' },
   retry: { ...scenes.retry, file: '06', audioFile: 'retry' }, };
 

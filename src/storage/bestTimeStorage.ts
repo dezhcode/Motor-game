@@ -30,6 +30,7 @@ export function saveBestTimeIfFaster(
 ): {
   bestTimeMs: number;
   isNewRecord: boolean;
+  previousBestTimeMs: number | null;
 } {
   // Compare and store with the same precision so a replay cannot beat itself.
   timeMs = Math.round(timeMs);
@@ -43,9 +44,9 @@ export function saveBestTimeIfFaster(
     } catch {
       // Ignore storage quota errors in restricted webviews
     }
-    return { bestTimeMs: timeMs, isNewRecord: true };
+    return { previousBestTimeMs: currentBest, bestTimeMs: timeMs, isNewRecord: true };
   }
-  return { bestTimeMs: currentBest, isNewRecord: false };
+  return { previousBestTimeMs: currentBest, bestTimeMs: currentBest, isNewRecord: false };
 }
 
 export function formatTimeEnglish(ms: number): string {

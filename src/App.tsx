@@ -1,3 +1,5 @@
+import { FinishOverlay } from './ui/FinishOverlay';
+import { RallyPaint } from './ui/rally/Controls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameEngine, type HudSnapshot } from './game/GameEngine';
 import { readViewportMetrics, resolveControlLayout, type ViewportMetrics } from './input/controlLayout';
@@ -20,7 +22,6 @@ import { PracticeOverlay, RideSummary } from './ui/RideProgress';
 import { HudOverlay } from './ui/HudOverlay';
 import {
   CrashOverlay,
-  FinishOverlay,
   PauseOverlay,
   RotatePromptOverlay,
   StoryReplayFinishOverlay,
@@ -351,6 +352,7 @@ export const App: React.FC = () => {
 
   return (
     <main className="game-shell" ref={shellRef} onClickCapture={handleMenuClick}>
+      <RallyPaint />
       {import.meta.env.MODE === 'android' && isNativeAndroid() && (
         <BackgroundMusic
           enabled={appActive && !showLoading && !isPortrait && !storyVisible && !chapterVisible && hud.phase === 'start' && settings.soundEnabled}
@@ -365,6 +367,7 @@ export const App: React.FC = () => {
           inputManager={inputManager}
           engine={engineRef.current}
           resolvedLayout={resolvedLayout}
+          onOpenSettings={handleOpenSettings}
           onPause={handlePause}
           onRestart={handleRestart}
           onToggleMute={handleToggleMute}
@@ -377,6 +380,7 @@ export const App: React.FC = () => {
         <FridayChapter
           garage={garage}
           voiceEnabled={appActive && !showLoading && !isPortrait && settings.soundEnabled}
+          onEnableVoice={!settings.soundEnabled && appActive && !isPortrait && !showLoading ? handleToggleMute : undefined}
           resultSoundPlaying={hud.phase === 'finished'}
           onExit={handleExitStory}
           onAdvance={scene => setGarage(advanceFridayScene(scene))}
@@ -442,14 +446,14 @@ export const App: React.FC = () => {
         />
       )}
 
-      {hud.phase === 'timeout' && hud.trial && <TrialTimeout summary={rideSummary} trial={hud.trial} onRetry={handleRestart}
+      {hud.phase === 'timeout' && hud.trial && <TrialTimeout progressRatio={hud.progressRatio} summary={rideSummary} trial={hud.trial} onRetry={handleRestart}
         onBack={leaveRace} />}
 
       {hud.phase === 'crashed' && !settingsOpen && (
         <CrashOverlay summary={rideSummary}
           reason={hud.crashReason}
           progressRatio={hud.progressRatio}
-          exitLabel={hud.mode === 'timed' ? 'انتخاب حالت' : hud.mode === 'story' ? 'بازگشت به داستان' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : undefined}
+          mode={hud.mode}
           onRetry={handleRestart}
           onExitToMenu={leaveRace}
         />
@@ -493,14 +497,7 @@ export const App: React.FC = () => {
       )}
 
       {hud.phase === 'finished' && hud.mode !== 'story' && !windcatcherFinished && !settingsOpen && (
-        <FinishOverlay summary={rideSummary}
-          elapsedMs={hud.elapsedMs}
-          bestTimeMs={hud.bestTimeMs}
-          isNewRecord={hud.isNewRecord}
-          trial={hud.trial}
-          lastLapDeltaMs={hud.lastLapDeltaMs}
-          bridgePlace={hud.mode === 'bridge' ? hud.racePlace : undefined}
-          bridgeGoals={hud.mode === 'bridge' ? hud.bridgeGoals : undefined}
+        <FinishOverlay hud={hud} summary={rideSummary}
           onNextStage={hud.mode === 'bridge' ? handleOpenWindcatcherStory : undefined}
           onReplay={handleRestart}
           onExitToMenu={leaveRace}

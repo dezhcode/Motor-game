@@ -1,8 +1,11 @@
+import { Icon, Plate, RallyButton } from './rally/Controls';
+import { Cash, Notice, RouteMeter } from './rally/Panels';
+import { menuArt } from './MenuControls';
 import type { GameEngine, HudSnapshot } from '../game/GameEngine';
 import { PAINTS } from '../game/FridayChallenges';
 import { SKILLS } from '../game/RidingSkills';
 import { formatTimeEnglish } from '../storage/bestTimeStorage';
-import { MenuCoin, MenuIcon, menuNumber } from './MenuControls';
+import { MenuIcon, menuNumber } from './MenuControls';
 import './ride-progress.css';
 
 type Props = { hud: HudSnapshot; engine: GameEngine | null };
@@ -14,12 +17,14 @@ export function SkillRibbon({ hud }: { hud: HudSnapshot }) {
   if (unlock !== undefined) return <div className="road-choice is-ready" dir="rtl">
     <MenuIcon name="check" /><strong>طرح «{PAINTS[unlock][0]}» باز شد</strong>
   </div>;
-  if (notice) return <div className="road-choice skill-ribbon" dir="rtl">
+  if (notice) return <div className="rally-ui driverNote" dir="rtl">
+    <Plate tone="ink" w={525} h={125}/>
+    <img alt="" src={menuArt('ui-bitmaps/icon-star')}/><div>
     <strong>{notice.longJump ? 'پرش بلند و نرم' : SKILLS[notice.skill].title}
       {notice.chain > 1 && ' ×' + fa(notice.chain)}
       {notice.skill === 'long' && ' ' + meters(notice.distance) + ' متری'}</strong>
-    <b>{fa(notice.points)} امتیاز</b>
-    <span dir="ltr">+{fa(notice.coins)}</span><MenuCoin />
+    <span>{fa(notice.points)} امتیاز مهارت</span></div>
+    <Cash coins={notice.coins}/>
   </div>;
   if (!progress) return null;
   const value = Math.min(progress.current / progress.target, 1);
@@ -33,12 +38,13 @@ export function SkillRibbon({ hud }: { hud: HudSnapshot }) {
 export function RideSummary({ hud, engine }: Props) {
   const { skills, ghost, canPractice } = hud;
   if (!skills || !(skills.awards || ghost || canPractice)) return null;
+  const compact = hud.phase === 'crashed' || hud.phase === 'timeout' || hud.storyReplay && hud.phase === 'finished';
   return <section className="ride-summary" dir="rtl">
-    {skills.awards > 0 && <div>
+    {skills.awards > 0 && (compact ? <div className="skillStrip"><Icon name="helmet"/><span>{fa(skills.score)} امتیاز مهارت</span><i/><Cash coins={skills.coins}/></div> : <div>
       <strong>{fa(skills.score)} امتیاز مهارت</strong>
       {skills.bestChain > 1 && <span>{fa(skills.bestChain)} فرود پیاپی</span>}
       <span>{fa(skills.coins)} سکهٔ مهارت</span>
-    </div>}
+    </div>)}
     {skills.rewards && <div>طرح تازه • {skills.rewards.map(p => PAINTS[p][0]).join('، ')}</div>}
     {ghost && (ghost.saved ? <div>سایهٔ رکوردت ذخیره شد</div> :
       ghost.time ? <div>زمان سایه <bdi dir="ltr">{formatTimeEnglish(ghost.time)}</bdi></div>
@@ -61,19 +67,24 @@ export function PracticeOverlay({ hud, engine, resume }: Props & { resume: () =>
     clean: 'فرود نرم!', rough: 'فرود سنگین', stopped: 'زمان تمرین تموم شد',
     crash: 'تعادل از دست رفت', passed: 'تمرین تموم شد',
   }[p.result] : loading ? 'در حال برگشت به قبل از پرش' : 'توقف تمرین';
-  return <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-modal="true" aria-label="تمرین پرش" dir="rtl">
-    <div className="race-pause-card">
-      <span className="race-dialog-tag">تمرین پرش • بدون تغییر زمان و سکه‌های مسابقه</span>
-      <h2>{title}</h2>
-      {loading && <progress max={1} value={p.rewindProgress} />}
-      {p.distance > 0 && <p className="race-dialog-copy">طول پرش {meters(p.distance)} متر</p>}
-      {p.result === 'rough' && <p className="race-dialog-copy">در هوا با گاز و ترمز، موتور رو هم‌شیب جاده کن</p>}
-      <div className="race-pause-actions">
-        {paused && <button className="race-button race-button-primary race-pause-wide" onClick={resume} autoFocus>ادامهٔ تمرین</button>}
-        {!loading && <button className={'race-button race-pause-wide' + (paused ? '' : ' race-button-primary')}
-          onClick={() => engine?.practiceJump()} autoFocus={!paused}>تمرین دوباره</button>}
-        <button className="race-button race-pause-wide" onClick={() => engine?.leavePractice()}>برگشت به مسابقه</button>
-      </div>
-    </div>
-  </div>;
+  const good = p.result === 'clean' || p.result === 'passed';
+  const leave = () => engine?.leavePractice();
+  const again = () => engine?.practiceJump();
+  const back = <RallyButton icon="back" onClick={leave}>{paused ? 'بازگشت' : 'ادامهٔ مسابقه'}</RallyButton>;
+  return <Notice success={paused || loading || good} badge={paused || loading ? 'time' : good ? 'flag' : 'crash'}
+    title={title} caption={p.result === 'rough' ? 'توی هوا با گاز و ترمز، موتور رو هم‌شیب جاده کن.' : 'تمرین پرش'}
+    details={loading ? <RouteMeter ratio={p.rewindProgress}/> : paused ? <h3>مسابقه متوقفه</h3> :
+      <><h3>طول پرش</h3><div className="distance">{meters(p.distance)} <small>متر</small></div></>}
+    foot="زمان و سکه‌های مسابقه تغییری نمی‌کنن.">
+    {loading ? back : paused ? <>
+      <RallyButton tone="sunny" className="wide" w={412} h={108} icon="play" autoFocus onClick={resume}>ادامهٔ تمرین</RallyButton>
+      <RallyButton icon="retry" onClick={again}>تمرین دوباره</RallyButton>{back}
+    </> : good ? <>
+      <RallyButton tone="sunny" className="wide" w={412} h={108} icon="play" autoFocus onClick={leave}>ادامهٔ مسابقه</RallyButton>
+      <RallyButton icon="retry" onClick={again}>تمرین دوباره</RallyButton>
+    </> : <>
+      <RallyButton tone="sunny" className="wide" w={412} h={108} icon="retry" autoFocus onClick={again}>تمرین دوباره</RallyButton>
+      {back}
+    </>}
+  </Notice>;
 }

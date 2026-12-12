@@ -1,22 +1,12 @@
 import type { TrialState } from '../game/TimeTrial';
 import { Icon, RallyButton, Round, Wing } from './rally/Controls';
-import { lapDifference } from './RaceInstruments';
-import { BRIDGE_GOALS, type BridgeGoalResult } from '../story/bridgeGoals';
-import { SkinButton } from "./BitmapSurface";
-import { ControlCopy } from "./ControlContents";
-import React from "react";
-import type { GameMode } from "../game/GameEngine";
-import type { CrashReason } from "../physics/PhysicsWorld";
-import { formatTimeEnglish } from "../storage/bestTimeStorage";
-import type { TutorialSnapshot } from "../tutorial/TutorialController";
-import {
-  ActionBtnIconArt,
-  OverlayBadgeArt,
-  RaceActionIcon,
-  TimerStopwatchArt,
-} from "./GameUiArtwork";
-import { BitmapIcon } from "./BitmapArtwork";
-import { MenuIcon, menuNumber } from "./MenuControls";
+import { fa, Notice, RouteMeter, Steps, tutorialStepTitles } from './rally/Panels';
+import type React from 'react';
+import type { GameMode } from '../game/GameEngine';
+import type { CrashReason } from '../physics/PhysicsWorld';
+import { formatTimeEnglish } from '../storage/bestTimeStorage';
+import { TUTORIAL_STEP_ORDER, type TutorialSnapshot } from '../tutorial/TutorialController';
+import { menuArt, menuNumber } from './MenuControls';
 
 export const PauseOverlay: React.FC<{
   summary?: React.ReactNode;
@@ -102,259 +92,89 @@ function getCrashLabel(reason: CrashReason | null): string {
   }
 }
 
-export const CrashOverlay: React.FC<{
-  summary?: React.ReactNode;
-  reason: CrashReason | null;
+interface FailedRun {
   progressRatio: number;
+  summary?: React.ReactNode;
   onRetry: () => void;
-  onExitToMenu?: () => void;
-  exitLabel?: string;
-}> = ({ summary, reason, progressRatio, onRetry, onExitToMenu, exitLabel = 'گاراژ و فروشگاه' }) => {
-  const pct = Math.round(progressRatio * 100);
-  return (
-    <div className="overlay-backdrop crash-backdrop" role="dialog" aria-modal="true" aria-labelledby="crash-title">
-      <span className="crash-impact-edge" aria-hidden="true" />
-      <div className="overlay-card game-dialog-frame crash-card" dir="rtl">
-        <div className="dialog-rivets" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="crash-emblem" aria-hidden="true">
-          <OverlayBadgeArt kind="crash" />
-        </div>
-        <h2 id="crash-title" className="game-title">زمین خوردی!</h2>
-        <p className="game-subtitle">{getCrashLabel(reason)}</p>
+}
 
-        <div className="stats-row">
-          <div className="stat-pill">
-            <div>
-              <span className="stat-pill-label">پیشرفت مسیر</span>
-              <span className="stat-pill-val">{pct}%</span>
-            </div>
-          </div>
-        </div>
+function Milestone({ label, value, ratio }: { label: string; value: string; ratio: number }) {
+  return <>
+    <div className="milestone"><span>{label}</span><strong>{value}</strong></div>
+    <RouteMeter ratio={ratio}/>
+  </>;
+}
 
-        {summary}
-        <div className="btn-row">
-          <SkinButton
-            type="button"
-            className="game-action-btn primary"
-            onClick={onRetry}
-          >
-            <ActionBtnIconArt kind="replay" />
-            <ControlCopy>تلاش دوباره</ControlCopy>
-          </SkinButton>
-          {onExitToMenu && (
-            <SkinButton
-              className="game-action-btn secondary"
-              onClick={onExitToMenu}
-            >
-              <ControlCopy>{exitLabel}</ControlCopy>
-            </SkinButton>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
+export function CrashOverlay({ summary, reason, progressRatio, onRetry, onExitToMenu, mode }: FailedRun & {
+  reason: CrashReason | null;
+  onExitToMenu: () => void;
+  mode: GameMode;
+}) {
+  const [icon, exitLabel] = mode === 'timed' ? ['grid', 'انتخاب حالت'] as const
+    : mode === 'story' ? ['book', 'داستان'] as const
+    : mode === 'bridge' || mode === 'windcatcher' ? ['map', 'نقشه'] as const : ['tools', 'گاراژ'] as const;
+  return <Notice title="زمین خوردی!" caption={getCrashLabel(reason)} badge="crash" foot={summary}
+    details={<Milestone label="پیشرفت مسیر" value={fa(Math.round(progressRatio * 100)) + '٪'} ratio={progressRatio}/>}>
+    <RallyButton tone="sunny" className="wide" w={412} h={108} icon="retry" onClick={onRetry} autoFocus>تلاش دوباره</RallyButton>
+    <RallyButton icon={icon} onClick={onExitToMenu}>{exitLabel}</RallyButton>
+  </Notice>;
+}
 
-export const TutorialFailedOverlay: React.FC<{
+export function TrialTimeout({ summary, trial, progressRatio, onRetry, onBack }: FailedRun & { trial: TrialState; onBack: () => void }) {
+  const caption = trial.nextGateM === null ? 'تا خط پایان فاصلهٔ کمی مونده بود.'
+    : fa(trial.nextGateM) + ' متر تا ایستگاه بعدی مونده بود.';
+  return <Notice title="وقت تموم شد!" caption={caption} badge="time" foot={summary}
+    details={<Milestone label="ایستگاه‌ها" value={fa(trial.gates)+' از ۳'} ratio={progressRatio}/>}>
+    <RallyButton tone="sunny" className="wide" w={412} h={108} icon="retry" onClick={onRetry} autoFocus>تلاش دوباره</RallyButton>
+    <RallyButton icon="grid" onClick={onBack}>انتخاب حالت</RallyButton>
+  </Notice>;
+}
+
+export function TutorialFailedOverlay({ tutorialState, crashed, onRetryStep, onSkip }: {
   tutorialState: TutorialSnapshot;
   crashed?: boolean;
   onRetryStep: () => void;
   onSkip: () => void;
-}> = ({ tutorialState, crashed, onRetryStep, onSkip }) => {
-  return (
-    <div
-      className={`overlay-backdrop race-pause-overlay${crashed ? " crash-backdrop" : ""}`}
-      role="dialog"
-      aria-labelledby="tutorial-failed-title"
-      aria-modal="true"
-      dir="rtl"
-    >
-      {crashed && <span className="crash-impact-edge" aria-hidden="true" />}
-      <div className={`race-pause-card${crashed ? " crash-card" : ""}`}>
-        <span className="race-dialog-tag">بخش {menuNumber.format(tutorialState.stepIndex + 1)} از {menuNumber.format(tutorialState.totalSteps)}</span>
-        <h2 id="tutorial-failed-title">{crashed ? "زمین خوردی!" : "دوباره امتحان کن"}</h2>
-        <p className="race-dialog-copy">
-          {tutorialState.failReasonFa ?? "همین بخش را یک بار دیگر انجام بده."}
-        </p>
+}) {
+  const { stepId, stepIndex, totalSteps, failReasonFa } = tutorialState;
+  return <Notice title={crashed ? 'زمین خوردی!' : 'دوباره امتحان کن'} caption={failReasonFa ?? 'همین بخش رو یه بار دیگه انجام بده.'}
+    badge="crash" foot={`بخش ${fa(stepIndex + 1)} از ${fa(totalSteps)}`}
+    details={<><h3>{tutorialStepTitles[stepId]}</h3><Steps index={stepIndex} total={totalSteps}/></>}>
+    <RallyButton tone="sunny" className="wide" w={412} h={108} icon="retry" autoFocus onClick={onRetryStep}>تکرار این بخش</RallyButton>
+    <RallyButton tone="ink" icon="skip" onClick={onSkip}>رد کردن آموزش</RallyButton>
+  </Notice>;
+}
 
-        <div className="race-pause-actions">
-          <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onRetryStep} autoFocus>
-            <RaceActionIcon kind="restart" /> تلاش دوباره این بخش
-          </button>
-          <button type="button" className="race-button race-pause-wide" onClick={onSkip}>رد کردن آموزش</button>
-        </div>
-      </div>
-    </div>
-  );
-};
+export function TutorialCompletedOverlay({ onStartRace, onReplayTutorial }: { onStartRace: () => void; onReplayTutorial: () => void }) {
+  const total = TUTORIAL_STEP_ORDER.length;
+  return <Notice title="آماده‌ای!" caption="گاز، ترمز، تعادل و فرود رو تمرین کردی." success badge="trophy"
+    foot="حالا نوبت اولین مسابقه‌ست." details={<><h3>آموزش کامل شد</h3><Steps index={total} total={total}/></>}>
+    <RallyButton tone="sunny" className="wide" w={412} h={108} icon="play" autoFocus onClick={onStartRace}>شروع مسابقه</RallyButton>
+    <RallyButton icon="retry" onClick={onReplayTutorial}>تکرار آموزش</RallyButton>
+  </Notice>;
+}
 
-export const TutorialCompletedOverlay: React.FC<{
-  onStartRace: () => void;
-  onReplayTutorial: () => void;
-}> = ({ onStartRace, onReplayTutorial }) => {
-  return (
-    <div className="overlay-backdrop race-pause-overlay" role="dialog"
-      aria-labelledby="tutorial-completed-title" aria-modal="true" dir="rtl">
-      <div className="race-pause-card">
-        <span className="race-dialog-tag"><MenuIcon name="check" /> آموزش کامل شد</span>
-        <h2 id="tutorial-completed-title">آمادهٔ کویرسوار هستی</h2>
-        <p className="race-dialog-copy">
-          گاز، ترمز، تعادل و فرود را تمرین کردی. حالا نوبت مسیر اصلی است.
-        </p>
-
-        <div className="race-pause-actions">
-          <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onStartRace} autoFocus>
-            <RaceActionIcon kind="play" /> شروع مسابقه
-          </button>
-          <button type="button" className="race-button race-pause-wide" onClick={onReplayTutorial}>
-            <RaceActionIcon kind="restart" /> تکرار آموزش
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export const StoryReplayFinishOverlay: React.FC<{
+export function StoryReplayFinishOverlay({ summary, place, elapsedMs, onReplay, onExitToStory }: {
   summary?: React.ReactNode;
   place: 1 | 2;
   elapsedMs: number;
   onReplay: () => void;
   onExitToStory: () => void;
-}> = ({ summary, place, elapsedMs, onReplay, onExitToStory }) => (
-  <div className="overlay-backdrop race-pause-overlay" role="dialog"
-    aria-labelledby="story-replay-title" aria-modal="true" dir="rtl">
-    <div className="race-pause-card">
-      <span className="race-dialog-tag">رتبهٔ {menuNumber.format(place)} از ۲</span>
-      <h2 id="story-replay-title">مسابقه تمام شد</h2>
-      <div className="race-pause-time">
-        <TimerStopwatchArt />
-        <span>زمان این دور</span>
-        <strong dir="ltr">{formatTimeEnglish(elapsedMs)}</strong>
-      </div>
-      {summary}
-      <div className="race-pause-actions">
-        <button type="button" className="race-button race-button-primary race-pause-wide" onClick={onReplay} autoFocus>
-          <RaceActionIcon kind="restart" /> تکرار مسابقه
-        </button>
-        <button type="button" className="race-button race-pause-wide" onClick={onExitToStory}>بازگشت به داستان</button>
-      </div>
-    </div>
-  </div>
-);
-
-export function TrialTimeout({ summary, trial, onRetry, onBack }: { summary?: React.ReactNode; trial: TrialState; onRetry: () => void; onBack: () => void }) {
-  return <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-modal="true" aria-label="پایان زمان" dir="rtl">
-    <div className="race-pause-card">
-      <h2>وقت تموم شد!</h2>
-      <p className="race-dialog-copy">{trial.nextGateM === null ? 'تا خط پایان فاصلهٔ کمی مونده بود.'
-        : menuNumber.format(trial.nextGateM) + ' متر تا ایستگاه بعدی مونده بود.'}</p>
-      <span className="race-dialog-tag">ایستگاه‌ها • {menuNumber.format(trial.gates)} از ۳</span>
-      {summary}
-      <div className="race-pause-actions">
-        <button className="race-button race-button-primary" onClick={onRetry} autoFocus><RaceActionIcon kind="restart" />تلاش دوباره</button>
-        <button className="race-button" onClick={onBack}>انتخاب حالت</button>
-      </div>
-    </div>
-  </div>;
+}) {
+  return <Notice title={place === 1 ? 'اول شدی!' : 'دوم شدی!'} caption={'جمعه‌های خاکی • رتبهٔ '+fa(place)+' از ۲'} success
+    badge={place === 1 ? 'trophy' : 'flag'} foot={summary}
+    details={<><h3>زمان این دور</h3><div className="distance" dir="ltr">{formatTimeEnglish(elapsedMs)}</div></>}>
+    <RallyButton tone="sunny" className="wide" w={412} h={108} icon="retry" autoFocus onClick={onReplay}>تکرار مسابقه</RallyButton>
+    <RallyButton icon="book" onClick={onExitToStory}>داستان</RallyButton>
+  </Notice>;
 }
 
-export const FinishOverlay: React.FC<{
-  summary?: React.ReactNode;
-  elapsedMs: number;
-  bestTimeMs: number | null;
-  isNewRecord: boolean;
-  trial?: TrialState;
-  lastLapDeltaMs?: number;
-  bridgePlace?: 1 | 2;
-  bridgeGoals?: readonly BridgeGoalResult[];
-  onNextStage?: () => void;
-  onReplay: () => void;
-  onExitToMenu?: () => void;
-}> = ({ summary, elapsedMs, bestTimeMs, isNewRecord, trial, lastLapDeltaMs, bridgePlace, bridgeGoals, onNextStage, onReplay, onExitToMenu }) => {
-  const stars = trial ? (trial.remainingMs >= 3000 ? 3 : trial.remainingMs >= 1000 ? 2 : 1)
-    : bridgeGoals ? bridgeGoals.filter(goal => goal.achieved).length
-    : elapsedMs <= 24000 ? 3 : elapsedMs <= 32000 ? 2 : 1;
-  return (
-    <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-label="پایان مسیر" aria-modal="true" dir="rtl">
-      <div className="race-pause-card race-finish-card">
-        <div className="finish-results">
-          <div className="race-finish-heading">
-            <BitmapIcon kind="flag" />
-            <h2>{trial ? 'به‌موقع رسیدی!' : bridgePlace ? 'پایان مسیر پل چوبی' : 'مسیر تمام شد!'}</h2>
-          </div>
-          <div className="race-finish-achievements">
-            {trial && <span className="race-dialog-tag">زمان اضافه <bdi dir="ltr">{formatTimeEnglish(trial.remainingMs)}</bdi>
-              {trial.cleanJumps > 0 && ' • ' + menuNumber.format(trial.cleanJumps) + ' فرود تمیز'}</span>}
-            {bridgePlace && <span className="race-dialog-tag">رتبهٔ {menuNumber.format(bridgePlace)} از ۲</span>}
-            <div className="race-finish-stars" role="img" aria-label={`${menuNumber.format(stars)} از ۳ ستاره`}>
-              {[1, 2, 3].map(index => <BitmapIcon key={index} kind={index <= stars ? "star" : "star-empty"} />)}
-            </div>
-            {isNewRecord && (
-              <span className="race-dialog-tag race-finish-record">
-                <MenuIcon name="check" /> رکورد جدید
-              </span>
-            )}
-          </div>
-          <dl className="race-finish-stats">
-            <div className="race-pause-time">
-              <dt>زمان این دور</dt>
-              <dd dir="ltr">{formatTimeEnglish(elapsedMs)}</dd>
-            </div>
-            <div className="race-pause-time">
-              <dt>بهترین زمان</dt>
-              <dd dir="ltr">{formatTimeEnglish(bestTimeMs ?? elapsedMs)}</dd>
-            </div>
-          </dl>
-          {lastLapDeltaMs !== undefined && <span className="race-dialog-tag">{lapDifference(lastLapDeltaMs)}</span>}
-          {bridgeGoals && (
-            <ul className="race-bridge-goals" aria-label="نتیجهٔ هدف‌های مرحله">
-              {BRIDGE_GOALS.map(goal => {
-                const result = bridgeGoals.find(entry => entry.id === goal.id);
-                const status = result?.earned ? `+${menuNumber.format(result.earned)} سکه`
-                  : result?.achieved ? 'انجام شد' : 'انجام نشد';
-                return <li key={goal.id} className={result?.earned ? 'is-earned' : undefined}>
-                  <span>{goal.label}</span><strong>{status}</strong>
-                </li>;
-              })}
-            </ul>
-          )}
-        </div>
-        <div className="finish-options">
-          {summary}
-          <div className="race-pause-actions race-finish-actions">
-            <button type="button" className="race-button race-button-primary" onClick={onReplay} autoFocus>
-              <RaceActionIcon kind="restart" /> دوباره بازی کن
-            </button>
-            {onNextStage && <button type="button" className="race-button" onClick={onNextStage}>
-              <MenuIcon name="play" /> پیچ بادگیرها
-            </button>}
-            {onExitToMenu && (
-              <button type="button" className="race-button" onClick={onExitToMenu}>
-                <MenuIcon name={trial ? 'clock' : bridgePlace ? 'book' : 'garage'} /> {trial ? 'انتخاب حالت' : bridgePlace ? 'بازگشت به مرحله‌ها' : 'گاراژ و فروشگاه'}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export const RotatePromptOverlay: React.FC = () => {
-  return (
-    <div className="portrait-lock-overlay" role="alert" aria-live="assertive">
-      <BitmapIcon kind="rotate" className="rotate-icon" />
-      <h2 className="portrait-lock-title">برای بازی گوشی را افقی بگیر</h2>
-      <p className="portrait-lock-desc">
-        کویرسوار مخصوص نمایش افقی طراحی شده است. پس از چرخاندن گوشی، بازی آمادهٔ
-        ادامه خواهد بود.
-      </p>
-    </div>
-  );
-};
+export function RotatePromptOverlay() {
+  return <div className="portrait-lock-overlay turn-screen" role="alert" dir="rtl">
+    <img className="turn-scene" src={menuArt('loading/desert-splash')} alt=""/>
+    <img className="turn-logo" src={menuArt('loading/kavirsavar-wordmark')} alt="کویرسوار"/>
+    <img className="turn-icon" src={menuArt('ui-bitmaps/icon-rotate')} alt=""/>
+    <h2>گوشی رو افقی بگیر</h2>
+    <p>با چرخوندن گوشی، بازی ادامه پیدا می‌کنه.</p>
+  </div>;
+}

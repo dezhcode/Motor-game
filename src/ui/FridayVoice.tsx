@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { RaceActionIcon } from './GameUiArtwork';
-import { MenuButton } from './MenuControls';
+import { Round } from './rally/Controls';
 
 type VoiceState = 'ready' | 'playing' | 'ended' | 'failed';
 
-export function FridayVoice({ scene, enabled, autoplayDelay = 0 }:
-  { scene: string; enabled: boolean; autoplayDelay?: number }) {
+export function FridayVoice({ scene, enabled, onEnable, autoplayDelay = 0 }:
+  { scene: string; enabled: boolean; onEnable?: () => void; autoplayDelay?: number }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const pausedScene = useRef<string | null>(null);
   const [playback, setPlayback] = useState<{ scene: string; state: VoiceState }>();
@@ -37,7 +36,7 @@ export function FridayVoice({ scene, enabled, autoplayDelay = 0 }:
       window.removeEventListener('pagehide', pause);
       window.removeEventListener('pageshow', syncPlayback);
     };
-  }, [scene, enabled, autoplayDelay]);
+  }, [scene, enabled, onEnable, autoplayDelay]);
 
   const togglePlayback = () => {
     const audio = audioRef.current;
@@ -53,19 +52,17 @@ export function FridayVoice({ scene, enabled, autoplayDelay = 0 }:
     void audio.play().catch(() => {});
   };
 
-  const label = !enabled ? 'صدای داستان خاموش است' : state === 'playing' ? 'مکث صدای داستان' :
+  const label = onEnable ? 'روشن کردن صدای داستان' : !enabled ? 'صدای داستان خاموش است' : state === 'playing' ? 'مکث صدای داستان' :
     state === 'ended' ? 'پخش دوبارهٔ صدای قاب' : state === 'failed' ? 'تلاش دوباره برای پخش صدا' : 'پخش صدای داستان';
-  const icon = !enabled ? 'sound' : state === 'playing' ? 'pause' : state === 'ended' ? 'restart' : 'play';
+  const icon = !enabled ? 'mute' : state === 'playing' ? 'pause' : state === 'ended' ? 'retry' : 'play';
 
   return (
     <>
       <audio ref={audioRef} src={source} preload={enabled ? 'auto' : 'none'}
         onPlaying={() => update('playing')} onPause={() => update('ready')}
         onEnded={() => update('ended')} onError={() => update('failed')} />
-      <MenuButton className="friday-action friday-voice" aria-label={label} title={label}
-        onClick={togglePlayback} disabled={!enabled}>
-        <RaceActionIcon kind={icon} active={enabled} />
-      </MenuButton>
+      <Round icon={icon} className="friday-voice" aria-label={label} title={label}
+        onClick={onEnable ?? togglePlayback} disabled={!enabled && !onEnable} />
     </>
   );
 }

@@ -67,17 +67,10 @@
 .front-teal { --front-light: #3ea99c; --front-face: #126665; --front-low: #0b4a4b; --front-rim: #96d1b7; }
 .front-coin { width: 31px; height: 31px; object-fit: contain; filter: drop-shadow(0 2px 2px #291f0b9a); }
 .front-notice { position: absolute; bottom: 104px; left: 50%; transform: translateX(-50%); padding: 9px 20px; border-radius: 8px; border: 1px solid #ffd3818a; background: #13292cf5; color: #ffedc6; white-space: nowrap; }
-.front-records, .front-purchase { text-align: center; border: 3px solid #0a1e22; border-radius: 17px; padding: 25px; background: linear-gradient(#294b48,#132d31); color: var(--front-cream); box-shadow: inset 0 0 0 2px #efc082, 0 6px #091a21, 0 10px 32px #0008; }
+.front-records { text-align: center; border: 3px solid #0a1e22; border-radius: 17px; padding: 25px; background: linear-gradient(#294b48,#132d31); color: var(--front-cream); box-shadow: inset 0 0 0 2px #efc082, 0 6px #091a21, 0 10px 32px #0008; }
 .front-records { position: absolute; top: 173px; left: 50%; transform: translateX(-50%); width: 800px; font-size: 29px; }
 .front-records strong { display: block; color: var(--front-gold); font-size: 51px; margin: 12px 0; }
-.front-purchase { width: min(460px,90vw); }
-.front-purchase::backdrop { background: #091518ad; }
-.front-purchase p { margin: 12px 0 18px; }
-.front-purchase > div { display: flex; justify-content: center; gap: 10px; }
-.front-purchase .front-button { min-height: 45px; min-width: 0; padding-inline: 16px; font-size: 18px; }
-.front-purchase { font-family: Rally, var(--game-font); }
 @media (max-height: 540px) {
   .front-menu { --front-pad: 44px; }
-  .front-purchase .front-button { min-height: 49px; font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .front-button { transition: none; } }

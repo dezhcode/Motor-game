@@ -1,0 +1,52 @@
+.ks-view .options .shade { background:linear-gradient(180deg,#061e2a72,#0b253345 36%,#25161eab); }
+.ks-view .prefs { position:absolute; inset:147px 5.2% 177px; display:grid; grid-template-columns:47% 53%; padding:36px 0 42px; }
+.ks-view .prefs .checks { opacity:.04; }
+.ks-view .controlSide,.ks-view .demoSide { height:100%; min-width:0; padding:0 6%; display:flex; flex-direction:column; justify-content:space-between; }
+.ks-view .demoSide { padding:0 5.4%; border-right:2px solid #fff4bd33; }
+.ks-view .twoToggles,.ks-view .toggle,.ks-view .quality,.ks-view .quality>div,.ks-view .quality button,.ks-view .sensitivity>span,.ks-view .live { display:flex; justify-content:space-between; align-items:center; }
+.ks-view .twoToggles { gap:28px; }
+.ks-view .toggle { background:linear-gradient(#173438,#112a2f); box-shadow:inset 0 4px 4px #071c1f88,0 2px 0 #ffffff17; border:2px solid #477177; border-radius:22px; gap:15px; flex:1; padding:13px 22px 14px; font-size:33px; height:90px; }
+.ks-view .toggle .ico { color:#ffcf62; width:50px; height:50px; }
+.ks-view .toggle b { margin-left:auto; }
+.ks-view .switch { width:93px; height:48px; border:4px solid #081c21; background:#4f6266; box-shadow:inset 0 2px 4px #0005,0 2px #fff3; position:relative; border-radius:50px; flex:none; }
+.ks-view .switch:after { content:""; position:absolute; top:-3px; left:-4px; width:40px; height:40px; border-radius:50%; border:3px solid #0e2225; background:linear-gradient(#fff9da,#d1c09c); box-shadow:inset 0 3px #fff8,0 3px 4px #0008; }
+.ks-view .on .switch { background:linear-gradient(180deg,#1d8d85,#42c5a6); }
+.ks-view .on .switch:after { left:auto; right:-4px; background:linear-gradient(#fff2ab,#ffbd32 59%,#f58421); border-color:#3e2d22; }
+.ks-view .sensitivity { display:flex; flex-direction:column; font-size:32px; font-weight:900; gap:3px; }
+.ks-view .sensitivity output { font-size:30px; color:var(--gold); line-height:1.55; }
+.ks-view .sensitivity span { height:41px; }
+.ks-view input[type=range] { appearance:none; -webkit-appearance:none; margin:0; width:100%; height:52px; background:none; cursor:pointer; touch-action:none; }
+.ks-view input[type=range]::-webkit-slider-runnable-track { height:23px; border:4px solid #081a20; border-radius:25px; background:linear-gradient(0deg,#0002,transparent 58%,#fff5),linear-gradient(90deg,#2c9b8c,#65e6be var(--amount),#29464d var(--amount)); box-shadow:0 2px 0 #75949566; }
+.ks-view input[type=range]::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:51px; height:51px; margin-top:-18px; border:4px solid #312018; border-radius:50%; box-shadow:inset 0 0 0 3px #fff1a7,inset 0 -7px #dc7315,0 4px 0 #081f24; background:linear-gradient(90deg,transparent 39%,#8c461999 39% 45%,transparent 45% 55%,#8c461999 55% 61%,transparent 61%) center/100% 41% no-repeat,linear-gradient(#fff59e,#ffb62b 68%,#fa6815); }
+.ks-view input[type=range]::-moz-range-track { height:17px; border:3px solid #081a20; border-radius:25px; background:linear-gradient(90deg,#2c9b8c,#65e6be var(--amount),#29464d var(--amount)); }
+.ks-view input[type=range]::-moz-range-thumb { width:45px; height:45px; border:4px solid #312018; border-radius:50%; box-shadow:inset 0 0 0 3px #fff1a7,inset 0 -7px #dc7315,0 4px 0 #081f24; background:linear-gradient(#fff59e,#ffb62b 68%,#fa6815); }
+.ks-view input[type=range]:focus-visible { outline:3px solid white; border-radius:10px; }
+.ks-view .miniTrack { position:relative; height:310px; overflow:hidden; border:5px solid #0d1d23; border-radius:25px; box-shadow:0 0 0 2px #dfb374,0 5px 8px #0005; direction:ltr; }
+.ks-view .live { position:absolute; top:18px; right:18px; gap:12px; background:#10292ee6; border:2px solid #e8cf99a8; padding:8px 18px; font-size:25px; border-radius:30px; direction:rtl; }
+.ks-view .live i { width:15px; height:15px; background:#59e8b3; border-radius:50%; box-shadow:0 0 10px #63dbaea3; }
+.ks-view .quality { gap:20px; white-space:nowrap; font-size:31px; }
+.ks-view .quality>div { border:3px solid #091c20; border-radius:20px; box-shadow:0 2px #fff2; background:#0d252b; overflow:hidden; flex:1; padding:5px; gap:3px; }
+.ks-view .quality button { height:66px; flex:1; font-size:29px; font-weight:900; gap:12px; justify-content:center; color:#c5dcd5; border-radius:14px; }
+.ks-view .quality button.chosen { color:#fff3c8; background:linear-gradient(#208d82,#116764); box-shadow:inset 0 0 0 3px #e9c27b,inset 0 5px 2px #fff5,0 3px 3px #0006; text-shadow:0 3px #08232b; }
+.ks-view .bars { height:29px; display:flex; align-items:end; gap:4px; direction:ltr; }
+.ks-view .bars>i { background:currentColor; border-radius:2px; width:6px; height:12px; }
+.ks-view .bars>i:nth-child(2) { height:21px; }
+.ks-view .bars>i:nth-child(3) { height:29px; }
+.ks-view .chosen .bars { color:#ffcf59; }
+.ks-view .prefActions { position:absolute; bottom:32px; inset-inline:5.2%; gap:25px; }
+.ks-view .prefActions .secondary { width:333px; font-size:35px; }
+.ks-view .prefActions .secondary:last-child { width:396px; }
+.ks-view .prefActions .wide { width:450px; }
+.compact .ks-view .toggle { font-size:29px; padding-inline:14px; gap:10px; }
+.compact .ks-view .toggle .ico { width:43px; }
+.compact .ks-view .twoToggles { gap:14px; }
+.compact .ks-view .quality { font-size:27px; }
+.compact .ks-view .quality button { font-size:26px; gap:6px; }
+.compact .ks-view .quality .bars>i { width:5px; }
+.compact .ks-view .controlSide { padding:0 5%; }
+
+.ks-view .miniGrip { position:absolute; pointer-events:none; }
+.ks-view .miniGauge { position:absolute; left:50%; transform:translateX(-50%); direction:ltr; container-type:inline-size; }
+.ks-view .miniTrack .bg { object-position:50% 64%; }
+.ks-view .miniTrack:before { content:""; position:absolute; inset:0; background:linear-gradient(transparent 62%,#21141166); }
+.ks-view .sensitivity output { direction:rtl; }

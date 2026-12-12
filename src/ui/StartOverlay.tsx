@@ -7,9 +7,11 @@ import { VEHICLES, type VehicleId } from '../vehicles/vehicleCatalog';
 import { GarageSelection } from './GarageScreens';
 import { HomeRiderArt } from './HomeRiderArt';
 import { MenuCanvas } from './MenuCanvas';
-import { MenuButton, menuArt, menuNumber } from './MenuControls';
+import { Board, Cash, Crest, Stat } from './rally/Panels';
+import { VehiclePreview } from './VehiclePreview';
+import { menuArt, menuNumber } from './MenuControls';
 import { ChapterMenu, ModeMenu, StageMenu, stages, nextStop } from './CampaignMenus';
-import { Icon, Plate, RallyButton, RallyPaint, Round, Wallet, Wing } from './rally/Controls';
+import { Icon, Plate, RallyButton, Round, Wallet, Wing } from './rally/Controls';
 import { Wind } from './rally/Decor';
 import './front-menu.css';
 import { FridayBoard, SkillRecord, WeeklyEntry } from './FridayBoard';
@@ -94,7 +96,6 @@ export function StartOverlay({ muted, onToggleMute, tutorialDone, progress, scre
     <section className={`front-menu front-screen-${screen}`} aria-label={currentTitle} dir="rtl">
       <MenuCanvas>
         {journal && <img className="journal-scene bg" src={menuArt('loading/desert-splash')} alt=""/>}
-        <RallyPaint/>
         {!home && <header className="menu-header">
           <div className="leftTools">
             <Wallet coins={progress.coins} />
@@ -170,19 +171,33 @@ export function StartOverlay({ muted, onToggleMute, tutorialDone, progress, scre
         </>}
         {notice && <div className="front-notice" role="status">{notice}</div>}
       </MenuCanvas>
-      <dialog ref={purchaseDialog} className="front-purchase" aria-labelledby="front-purchase-title"
+      <dialog ref={purchaseDialog} className="purchase-modal" aria-label={'خرید ' + vehicle.name}
         onCancel={event => { event.preventDefault(); setConfirming(false); }}>
-        <h2 id="front-purchase-title">خرید {vehicle.name}</h2>
-        <p>این وسیله با {menuNumber.format(vehicle.price)} سکه به گاراژت اضافه شود؟</p>
-        <div>
-          <MenuButton tone="amber" autoFocus onClick={() => {
-            const result = buyVehicle(preview);
-            onProgress(result.progress);
-            setConfirming(false);
-            setNotice(result.purchased ? `${vehicle.name} به گاراژ اضافه شد` : 'سکه کافی نداری');
-          }}>خرید وسیله</MenuButton>
-          <MenuButton onClick={() => setConfirming(false)}>انصراف</MenuButton>
-        </div>
+        {confirming && <MenuCanvas>
+          <div className="screen ks-view">
+            <section className="screen purchase">
+              <Board className="purchaseCard">
+                <Crest title={'خرید ' + vehicle.name}/>
+                <div className="showroom"><VehiclePreview id={preview} garage/></div>
+                <div className="receipt">
+                  <Stat icon="cup" label="موجودی"><Cash coins={progress.coins} plus={false}/></Stat>
+                  <Stat icon="wheel" label="قیمت"><Cash coins={vehicle.price} plus={false}/></Stat>
+                  <Stat icon="check" label="پس از خرید"><Cash coins={progress.coins - vehicle.price} plus={false}/></Stat>
+                </div>
+                <div className="actions">
+                  <RallyButton tone="sunny" className="wide" w={412} h={108} icon="check" autoFocus
+                    disabled={progress.coins < vehicle.price} onClick={() => {
+                      const result = buyVehicle(preview);
+                      onProgress(result.progress);
+                      setConfirming(false);
+                      setNotice(result.purchased ? `${vehicle.name} به گاراژ اضافه شد` : 'سکه کافی نداری');
+                    }}>تأیید خرید</RallyButton>
+                  <RallyButton tone="ink" onClick={() => setConfirming(false)}>انصراف</RallyButton>
+                </div>
+              </Board>
+            </section>
+          </div>
+        </MenuCanvas>}
       </dialog>
     </section>
   );

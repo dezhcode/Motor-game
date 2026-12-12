@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BRIDGE_PANELS, BRIDGE_TITLE, bridgeArt, bridgeVoice } from '../story/bridgeDialogue';
 import type { StoryboardPanel } from '../story/storyboard';
-import { FRIDAY_NAMES, fridayArt } from '../story/dustyFridays';
-import { MenuButton, menuNumber } from './MenuControls';
-import { RaceActionIcon } from './GameUiArtwork';
-import './friday-chapter.css';
+import { FRIDAY_NAMES } from '../story/dustyFridays';
+import { RallyButton, Round } from './rally/Controls';
+import { StoryFrame } from './StoryFrame';
 
-type Playback = 'ready' | 'playing' | 'ended' | 'failed';
-
-interface Props {
+export interface ChapterProps {
   active: boolean;
   muted: boolean;
   onToggleMute: () => void;
@@ -16,132 +13,98 @@ interface Props {
   onExit: () => void;
 }
 
-export function BridgeChapter(props: Props) {
-  return <StoryboardChapter {...props} chapter="مرحلهٔ دوم" title={BRIDGE_TITLE}
+export function BridgeChapter(props: ChapterProps) {
+  return <StoryboardChapter {...props} story="bridge" chapter="مرحلهٔ دوم" title={BRIDGE_TITLE}
     ariaLabel="آشنایی آرش و رها" panels={BRIDGE_PANELS} art={bridgeArt} voice={bridgeVoice} />;
 }
 
-interface StoryboardProps extends Props {
+interface StoryboardProps extends ChapterProps {
+  story: 'bridge' | 'windcatcher';
   chapter: string;
   title: string;
   ariaLabel: string;
   panels: readonly StoryboardPanel[];
   art: (file: string) => string;
   voice: (file: string) => string;
-  finalAction?: string;
-  resultDetails?: ReactNode;
 }
 
-export function StoryboardChapter({ active, muted, onToggleMute, onRace, onExit, chapter,
-  title: chapterTitle, ariaLabel, panels, art, voice, finalAction = 'شروع مرحله', resultDetails }: StoryboardProps) {
+export function usePanelVoice(frame: StoryboardPanel, src: string, active: boolean, muted: boolean) {
   const player = useRef<HTMLAudioElement>(null);
-  const attempted = useRef<string | undefined>(undefined);
-  const [panel, setPanel] = useState(0);
-  const [playback, setPlayback] = useState<Playback>('ready');
-  const [time, setTime] = useState(0);
-  const { file, audioFile = file, title, start, dialogue } = panels[panel];
-  const currentLine = dialogue.reduce((line, cue) => cue.start <= start + time ? cue : line, dialogue[0]);
-  const next = panels[panel + 1];
-  const playing = playback === 'playing';
+  const [playback, setPlayback] = useState<'ready' | 'playing' | 'ended' | 'failed'>('ready');
+  const [line, setLine] = useState(frame.dialogue[0]);
+  const paused = useRef(false);
 
   useEffect(() => {
     const audio = player.current;
-    if (!audio) return;
-    if (!active) {
-      audio.pause();
-      return;
-    }
-    const delay = window.setTimeout(() => {
-      if (attempted.current === audioFile) return;
-      attempted.current = audioFile;
-      void audio.play().catch(() => {});
-    }, 0);
+    if (!active || !audio) return;
+    const run = () => {
+      if (document.hidden) audio.pause();
+      else if (!paused.current && !audio.ended) void audio.play().catch(() => {});
+    };
+    const timer = window.setTimeout(run, 0);
+    document.addEventListener('visibilitychange', run);
     return () => {
-      window.clearTimeout(delay);
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', run);
       audio.pause();
     };
-  }, [active, audioFile]);
+  }, [active, src]);
 
-  useEffect(() => {
-    if (!next) return;
-    const image = new Image();
-    image.src = art(next.file);
-  }, [art, next]);
-
-  const togglePlayback = () => {
+  const toggle = () => {
     const audio = player.current;
     if (!audio || !active) return;
-    if (!audio.paused) {
-      audio.pause();
-      return;
-    }
+    paused.current = !audio.paused;
+    if (!audio.paused) return audio.pause();
     if (audio.error) audio.load();
     if (audio.ended) {
       audio.currentTime = 0;
-      setTime(0);
+      setLine(frame.dialogue[0]);
     }
     void audio.play().catch(() => {});
   };
-
-  const startRace = () => {
-    player.current?.pause();
-    onRace();
+  const sync = (time: number) => {
+    const at = frame.start + time;
+    setLine(frame.dialogue.reduce((current, cue) => cue.start <= at ? cue : current, frame.dialogue[0]));
   };
-  const advance = () => {
-    if (!next) {
-      startRace();
-      return;
-    }
-    player.current?.pause();
-    setPlayback('ready');
-    setTime(0);
-    setPanel(panel + 1);
-  };
-  const playLabel = playing ? 'مکث' : playback === 'ended' ? 'پخش دوبارهٔ قاب' : 'پخش گفت‌وگو';
+  const playing = playback === 'playing';
+  const label = playing ? 'مکث' : playback === 'ended' ? 'پخش دوبارهٔ قاب' :
+    playback === 'failed' ? 'تلاش دوباره برای پخش صدا' : 'پخش گفت‌وگو';
+  const audio = <audio ref={player} src={src} preload="auto" muted={muted}
+    onTimeUpdate={e => sync(e.currentTarget.currentTime)}
+    onPlaying={() => setPlayback('playing')}
+    onPause={e => { if (!e.currentTarget.ended) setPlayback('ready'); }}
+    onEnded={() => { sync(Infinity); setPlayback('ended'); }} onError={() => setPlayback('failed')} />;
+  const control = <Round icon={playing ? 'pause' : playback === 'ended' ? 'retry' : 'play'}
+    className="friday-voice" aria-label={label} title={label} disabled={!active} onClick={toggle} />;
+  return { audio, control, line, failed: playback === 'failed', stop: () => player.current?.pause() };
+}
 
-  return (
-    <section className="friday-chapter bridge-chapter" dir="rtl" aria-label={ariaLabel}>
-      <audio key={audioFile} ref={player} src={voice(audioFile)} preload="auto" muted={muted}
-        onTimeUpdate={event => setTime(event.currentTarget.currentTime)}
-        onPlaying={() => setPlayback('playing')}
-        onPause={event => { if (!event.currentTarget.ended) setPlayback('ready'); }}
-        onEnded={() => setPlayback('ended')} onError={() => setPlayback('failed')} />
-      <img className="friday-frame" src={art(file)} alt="" draggable={false} />
-      <header className="friday-header">
-        <div className="friday-heading"><span>{chapter}</span><h1>{chapterTitle}</h1></div>
-        <div className="friday-tools">
-          <MenuButton className="friday-action friday-voice" aria-label={playLabel} title={playLabel}
-            disabled={!active} onClick={togglePlayback}>
-            <RaceActionIcon kind={playing ? 'pause' : playback === 'ended' ? 'restart' : 'play'} />
-          </MenuButton>
-          <MenuButton className="friday-action friday-voice" aria-label={muted ? 'روشن کردن صدا' : 'خاموش کردن صدا'}
-            aria-pressed={!muted} onClick={onToggleMute}>
-            <RaceActionIcon kind="sound" active={!muted} />
-          </MenuButton>
-          {!resultDetails && <MenuButton className="friday-action" aria-label="رد کردن گفت‌وگو" onClick={startRace}>رد کردن</MenuButton>}
-          <MenuButton className="friday-action" onClick={onExit}>مرحله‌ها</MenuButton>
-        </div>
-      </header>
-      <div className="friday-caption">
-        <div className="friday-portrait" aria-hidden="true">
-          <img src={fridayArt(currentLine.speaker)} alt="" draggable={false} />
-        </div>
-        <div className="friday-copy">
-          <div className="friday-scene-meta">
-            <h2>{title}</h2>
-            {panels.length > 1 && <span>قاب {menuNumber.format(panel + 1)} از {menuNumber.format(panels.length)}</span>}
-            <span className="bridge-speaker">{FRIDAY_NAMES[currentLine.speaker]}</span>
-          </div>
-          <p className="bridge-line">{currentLine.line}</p>
-          {resultDetails}
-          {playback === 'failed' && <p role="status">صدای این قاب بارگذاری نشد.</p>}
-        </div>
-        <div className="friday-nav">
-          <MenuButton tone="amber" icon={next ? 'left' : 'play'} className="friday-action" onClick={advance}>
-            {next ? 'بعدی' : finalAction}
-          </MenuButton>
-        </div>
-      </div>
-    </section>
-  );
+export function StoryboardChapter(props: StoryboardProps) {
+  const [index, setIndex] = useState(0);
+  // A new player per panel resets caption, playback state and manual pause together.
+  return <SpokenFrame key={index} {...props} index={index} advance={() => setIndex(index + 1)}/>;
+}
+
+function SpokenFrame({ active, muted, onToggleMute, onRace, onExit, chapter, story,
+  title, ariaLabel, panels, art, voice, index, advance }: StoryboardProps & { index: number; advance: () => void }) {
+  const frame = panels[index];
+  const sound = usePanelVoice(frame, voice(frame.file), active, muted);
+  const next = panels[index + 1];
+  useEffect(() => {
+    if (next) new Image().src = art(next.file);
+  }, [art, next]);
+  const start = () => { sound.stop(); onRace(); };
+  return <StoryFrame story={story} label={ariaLabel} chapter={chapter} title={title}
+    scene={frame.title} src={art(frame.file)} index={index} total={panels.length}
+    speaker={sound.line.speaker} name={FRIDAY_NAMES[sound.line.speaker]} line={sound.line.line}
+    dialogue={frame.dialogue} tools={<>
+      {sound.audio}{sound.control}
+      <Round icon={muted ? 'mute' : 'sound'} aria-label={muted ? 'روشن کردن صدا' : 'خاموش کردن صدا'}
+        aria-pressed={!muted} onClick={onToggleMute} />
+      <RallyButton tone="ink" className="story-skip" w={224} h={92} icon="skip" aria-label="رد کردن گفت‌وگو" onClick={start}>رد کردن</RallyButton>
+      <RallyButton tone="ink" w={238} h={92} icon="map" onClick={onExit}>مرحله‌ها</RallyButton>
+    </>} details={sound.failed && <p role="status">صدای این قاب بارگذاری نشد.</p>}>
+    {next ? <RallyButton tone="sunny" w={242} h={110} icon="left" onClick={advance}>بعدی</RallyButton> :
+      <RallyButton className="story-start" tone="sunny" w={332} h={110} icon="play" onClick={start}>شروع مرحله</RallyButton>}
+  </StoryFrame>;
 }

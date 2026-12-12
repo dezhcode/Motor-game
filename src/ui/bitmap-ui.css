@@ -323,21 +323,6 @@
   border-image: none !important;
   background: #122831f2 !important;
 }
-.game-shell .portrait-lock-overlay .rotate-icon {
-  width: 110px;
-  height: 110px;
-}
-.game-shell
-  .loading-world
-  :is(
-    .loading-sunbeams,
-    .loading-halo,
-    .loading-dust,
-    .loading-particles,
-    .loading-vignette
-  ) {
-  display: none !important;
-}
 .vehicle-preview {
   position: relative;
   direction: ltr;

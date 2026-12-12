@@ -3,10 +3,6 @@
   --race-ui-cream: #fff0cf;
   --race-ui-rim: #b7a278;
   --race-ui-surface: linear-gradient(165deg, #25484c, #163539 48%, #10292e);
-  --race-ui-button: linear-gradient(150deg, #ffffff14 0 16%, transparent 16% 74%, #ffffff09 74%),
-    linear-gradient(#42666a, #25484d 55%, #183438);
-  --race-ui-gold: linear-gradient(150deg, #ffffff21 0 16%, transparent 16% 74%, #ffffff09 74%),
-    linear-gradient(#ffda87, #efb34f 55%, #cb8737);
 }
 
 .painted-hud :is(.painted-timer, .hint-banner),
@@ -31,75 +27,6 @@
   padding: 3px 12px;
   font-size: 13px;
 }
-.tutorial-guide {
-  width: min(400px, calc(100% - 230px));
-  margin: 8px auto 0;
-  padding: 7px 13px 8px;
-  border: 1px solid #c9ad75;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #25484cfa, #112c31f0 72%);
-  box-shadow: inset 0 1px #ecf8d32a, 0 3px #0c262a, 0 5px 12px #0e202761;
-  color: var(--race-ui-cream);
-  line-height: 1.35;
-}
-.tutorial-guide-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.tutorial-guide-header strong { color: #ffda9a; font-size: 17px; }
-.tutorial-guide-header > span { color: #d8e4cf; font-size: 12px; white-space: nowrap; }
-.tutorial-guide-progress { display: flex; gap: 4px; height: 4px; margin: 4px 0; }
-.tutorial-guide-progress span { flex: 1; background: #6881836b; border-radius: 4px; }
-.tutorial-guide-progress .is-done { background: #81bea9; }
-.tutorial-guide-progress .is-current { background: #efbd68; }
-.tutorial-guide p { margin: 0; font-size: 14px; font-weight: 750; }
-.tutorial-guide.is-feedback { border-color: #83c0a9; }
-.tutorial-guide.is-feedback p { color: #b8e8ce; }
-@media (max-width: 700px) {
-  .tutorial-guide {
-    width: min(400px, calc(100% - 194px));
-    margin-left: auto;
-    margin-right: max(12px, env(safe-area-inset-right));
-  }
-}
-@media (max-width: 475px) {
-  .painted-hud--tutorial .hud-top { padding-top: 34px; }
-  .painted-hud .painted-timer { left: max(50%, 230px); }
-}
-
-.race-button {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid #91ae9c;
-  border-radius: 9px;
-  background: var(--race-ui-button);
-  color: var(--race-ui-cream);
-  text-shadow: 0 1px 2px #10282d;
-  box-shadow: inset 0 1px #edf5db3b, 0 3px #0a1a1d, 0 5px 8px #0b1a2150;
-  font: 900 15px/1.2 var(--game-font);
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform 60ms ease, box-shadow 60ms ease;
-}
-.race-button-primary {
-  background: var(--race-ui-gold);
-  border-color: #ffe2a4;
-  box-shadow: inset 0 1px #fff7d289, 0 3px #653d22, 0 5px 8px #1c180c55;
-  color: #372719;
-  text-shadow: 0 1px #ffe6a8;
-}
-.race-button:active {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 3px #1021246b, 0 1px #071719;
-}
-.race-button:focus-visible { outline: 2px solid #fff0bb; outline-offset: 2px; }
-.race-action-icon { display: block; width: 22px; height: 22px; flex: none; pointer-events: none; }
-.race-skip-button { min-height: 40px; padding: 4px 10px; white-space: nowrap; }
-
 .race-pause-overlay {
   background: #092024a8;
   backdrop-filter: blur(1.7px);
@@ -125,16 +52,6 @@
   text-shadow: 0 2px #142e33;
 }
 .race-pause-step { color: #d8e4cf; margin: 4px 0 0; font-size: 13px; }
-.race-dialog-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: #bce2cf;
-  font-size: 13px;
-  font-weight: 800;
-}
-.race-dialog-tag .front-icon { width: 17px; height: 17px; }
-.race-dialog-copy { margin: 5px 0 0; color: #f8ecd4; font-size: 15px; line-height: 1.55; }
 .race-pause-time {
   display: inline-flex;
   align-items: center;
@@ -151,71 +68,7 @@
   gap: 9px;
   margin-top: 13px;
 }
-.race-pause-actions .race-button { min-width: 0; min-height: 36px; padding: 4px 8px; }
-.race-pause-actions .race-button-primary { min-height: 42px; font-size: 18px; }
-.race-pause-actions .race-action-icon { width: 17px; height: 17px; }
 .race-pause-wide { grid-column: 1 / -1; }
-
-.race-finish-card { width: min(410px, 100%); }
-.race-finish-heading,
-.race-finish-achievements,
-.race-finish-stars { display: flex; align-items: center; justify-content: center; }
-.race-finish-heading { gap: 9px; }
-.race-finish-heading .bitmap-icon { width: 32px; height: 32px; }
-.race-finish-achievements { flex-wrap: wrap; gap: 5px 14px; margin-top: 2px; }
-.race-finish-stars { gap: 3px; }
-.race-finish-stars .bitmap-icon { width: 24px; height: 24px; }
-.race-finish-record {
-  padding: 2px 8px;
-  border: 1px solid #ffcd7f69;
-  border-radius: 6px;
-  color: #ffdda3;
-  background: #182e2c;
-}
-.race-finish-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-  margin: 12px 0 0;
-}
-.race-finish-stats .race-pause-time { flex-direction: column; gap: 2px; margin: 0; padding: 5px 8px; }
-.race-finish-stats dt { color: #d8e4cf; font-size: 13px; }
-.race-finish-stats dd { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 900; font-variant-numeric: tabular-nums; }
-.race-finish-actions .race-button:only-child { grid-column: 1 / -1; }
-.race-finish-actions .front-icon { width: 19px; height: 19px; }
-
-@media (max-height: 540px) {
-  .race-skip-button { min-height: 44px; }
-  .race-pause-actions .race-button { min-height: 44px; font-size: 17px; }
-  .race-pause-actions .race-button-primary { min-height: 48px; font-size: 20px; }
-  .race-pause-actions .race-action-icon { width: 21px; height: 21px; }
-  .game-shell .game-dialog-frame .game-action-btn { min-height: 58px; font-size: 20px; }
-  .game-dialog-frame .game-action-btn .btn-icon-svg { width: 26px; height: 26px; }
-}
-@media (max-height: 320px) {
-  .race-finish-card { padding-block: 12px 14px; }
-  .race-finish-stats, .race-finish-actions { margin-top: 8px; }
-}
-@media (prefers-reduced-motion: reduce) { .race-button { transition: none; } }
-
-.race-bridge-goals {
-  list-style: none;
-  padding: 0;
-  margin: 9px 0 0;
-  display: grid;
-  gap: 4px;
-}
-.race-bridge-goals li {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  border-radius: 6px;
-  background: #102829b0;
-  padding: 2px 8px;
-  font-size: clamp(11px, 2.15vw, 15px);
-  color: #e0ead9;
-}
-.race-bridge-goals li.is-earned strong { color: #ffdc93; }
 
 .windcatcher-radio {
   display: flex;
@@ -565,4 +418,41 @@
   .rally-pause .ride-summary { font-size: 11px; }
   .rally-pause .ride-summary button { min-height: 30px; padding: 3px 10px; }
   .race-pause-card.rally-pause .ride-summary + .race-pause-actions .race-pause-wide { grid-column: 1 / -1; }
+}
+
+/* Training keeps the real handlebar hit areas. Only the instruction and pointers change. */
+.painted-hud--tutorial .painted-counters { visibility:hidden; }
+.painted-hud--tutorial .hud-top { min-height:0; }
+.painted-hud--tutorial .hud-actions { width:100%; justify-content:space-between; flex-direction:row-reverse; pointer-events:none; }
+.painted-hud--tutorial .race-tools { pointer-events:auto; }
+.tutorial-guide {
+  position:absolute; top:max(10px,calc(34 * var(--dash-unit)),env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  width:min(48vw,calc(100vw - 7 * var(--tool-size) - 48px),700px); padding:.58em 1.15em .7em;
+  color:#fff1ce; font:700 clamp(13px,calc(32 * var(--dash-unit)),27px)/1.44 Rally,var(--game-font);
+  background:linear-gradient(#274d52f7,#0d242df7); border:3px solid #0b1c22; border-radius:.9em;
+  box-shadow:inset 0 0 0 1.5px #e1b671,0 3px #05151b,0 5px 11px #0e162177;
+}
+.tutorial-guide-header,.tutorial-guide-header strong { display:flex; align-items:center; justify-content:space-between; gap:.42em; }
+.tutorial-guide-header strong { color:#ffcb54; font-size:1.2em; font-weight:900; }
+.tutorial-guide-header .ico { width:1.25em; height:1.25em; }
+.tutorial-guide-header > span { color:#c5e1d8; font-size:.94em; white-space:nowrap; }
+.tutorial-guide-progress { display:flex; gap:.28em; height:.38em; margin:.42em 0; }
+.tutorial-guide-progress span { flex:1; background:#49636b; border-radius:.2em; box-shadow:0 1px #06141b; }
+.tutorial-guide-progress .is-done { background:linear-gradient(#84e8b3,#25ae9c); }
+.tutorial-guide-progress .is-current { background:linear-gradient(#fff596,#ffa327); }
+.tutorial-guide p { text-align:center; margin:0; }
+.tutorial-guide.is-feedback p { color:#8ee9ca; }
+.painted-hud .art-ctrl-btn.is-tutorial-target { overflow:visible; }
+.lesson-hint {
+  position:absolute; display:flex; flex-direction:column; align-items:center; bottom:calc(100% + .55em); left:50%;
+  padding:.2em .8em; transform:translateX(-50%); pointer-events:none; border:2px solid #3c2315; border-radius:.62em;
+  font:900 clamp(14px,calc(34 * var(--dash-unit)),24px)/1.3 Rally,var(--game-font); color:#441f15; text-shadow:none;
+  background:linear-gradient(#ffe97e,#ffb12b); box-shadow:inset 0 0 0 1px #fff4ad,0 2px #361e14,0 4px 7px #241d1966;
+}
+.lesson-hint .ico { position:absolute; width:1.37em; height:1.37em; top:109%; transform:rotate(-90deg); color:#ffcf56; filter:drop-shadow(-2px 0 #411809); }
+.lesson-hint path { stroke-width:10px; }
+@media (max-width:600px) {
+  .painted-hud--tutorial .race-tools:not(.lesson-tools) { flex-wrap:wrap; width:91px; }
+  .tutorial-guide { width:calc(100vw - 215px); padding:.4em .8em; }
+  .tutorial-guide-header .ico { display:none; }
 }
