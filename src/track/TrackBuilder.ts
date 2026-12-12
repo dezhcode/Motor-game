@@ -16,7 +16,7 @@ import { createDynamicPropGraphic, createSawWheelGraphic, drawRoadSign } from '.
 import { lowerBoundX } from './trackProfile';
 import { createPaintedTerrain } from './PaintedTerrain';
 import { createWoodenBridge } from './WoodenBridge';
-import { farShoulderOffset, groundedRockPlacement, ROAD_FAR_EDGE, skylineBase } from './roadDepth';
+import { farShoulderOffset, groundedRockPlacement, ROAD_FAR_EDGE, uprightBaseY } from './roadDepth';
 import type { Pickup } from './RideCollectibles';
 import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { FridayVillage } from '../story/FridayVillage';
@@ -25,7 +25,6 @@ import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
 import { VillageLights } from '../story/VillageLights';
 
 const INK = 0x141e26;
-const ESCARPMENT = { startX: 257, widthM: 55, parallax: .62, lastX: 404 };
 
 export class TrackRenderer {
   readonly backgroundContainer = new Container();
@@ -56,7 +55,6 @@ export class TrackRenderer {
   private readonly windcatcherScenery?: WindcatcherScenery;
   private readonly lanterns?: VillageLights;
   private readonly woodenBridge?: Container;
-  private readonly escarpment?: Sprite;
 
   constructor(private readonly track: TrackDefinition, private readonly art: GameArtwork) {
     const windcatcher = track === WINDCATCHER_TRACK;
@@ -100,10 +98,6 @@ export class TrackRenderer {
     }
     if (track.bridgeRavine) {
       this.woodenBridge = createWoodenBridge(track, track.bridgeRavine, art);
-
-      this.escarpment = this.placeEscarpment();
-      this.escarpment.alpha = .81;
-      this.worldContainer.addChild(this.escarpment);
     }
     this.landmarks = new RouteScenery(art, track);
     this.backgroundContainer.addChild(this.landmarks.root);
@@ -125,23 +119,11 @@ export class TrackRenderer {
     this.buildScenery(); this.buildMarkers(); this.buildInteractiveObstacles(); this.buildRoadFeatures();
   }
 
-  private placeEscarpment(): Sprite {
-    const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
-    const sprite = new Sprite({ texture: this.art.bridgeEscarpment, label: 'bridge-route:sandstone-escarpment' });
-    sprite.anchor.set(0, 1);
-    sprite.width = ESCARPMENT.widthM * ppm;
-    sprite.height = sprite.width * sprite.texture.height / sprite.texture.width;
-    const lowestGroundY = Math.max(...this.track.points
-      .filter(point => point.x >= ESCARPMENT.startX && point.x <= ESCARPMENT.lastX)
-      .map(point => -point.y * ppm));
-    sprite.position.set(ESCARPMENT.startX * ppm, lowestGroundY + 35);
-    return sprite;
-  }
-
   private buildScenery(): void {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const rocks = ['granite', 'sandstone', 'layeredRock', 'pebbles'] as const;
     const bushes = ['leafBush', 'dryGrass', 'sageBush'] as const;
+    const shoulder = (px: number) => this.roadsideBaseY(px / ppm);
     const put = (key: typeof rocks[number] | typeof bushes[number] | 'warningSign', x: number, width: number) => {
       const ravine = this.track.bridgeRavine;
       if (this.lookupY(x) < -2 || (ravine && x >= ravine.startX - .7 && x <= ravine.endX + .7)) return;
@@ -152,13 +134,12 @@ export class TrackRenderer {
       sprite.height = width * sprite.texture.height / sprite.texture.width;
       const worldX = x * ppm;
       if (isRock) {
-        const placement = groundedRockPlacement(worldX, width,
-          position => -this.lookupY(position / ppm) * ppm,
-          position => this.roadsideBaseY(position / ppm));
+        const placement = groundedRockPlacement(worldX, width, px => -this.lookupY(px / ppm) * ppm, shoulder);
         sprite.rotation = placement.rotation;
         sprite.position.set(worldX, placement.y);
       } else {
-        sprite.position.set(worldX, this.roadsideBaseY(x));
+        const rootWidth = key === 'warningSign' ? 6 : width * .48;
+        sprite.position.set(worldX, uprightBaseY(worldX, rootWidth, shoulder));
       }
       this.scenery.addChild(sprite);
       this.decorations.push(sprite);
@@ -180,7 +161,7 @@ export class TrackRenderer {
         put('dryGrass', x + 1.4, 30);
       }
     }
-    if (this.escarpment) {
+    if (this.track.bridgeRavine) {
       for (const [x, width] of [[271, 88], [281, 62], [309, 109], [326, 87], [350, 100], [371, 74],
         [403, 85], [432, 106], [455, 89], [509, 76], [539, 90], [563, 65]] as const) {
         put(x > 480 ? 'sandstone' : 'layeredRock', x, width);
@@ -366,8 +347,7 @@ export class TrackRenderer {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     const halfView = cam.viewportWidth / (2 * cam.scale);
     const halfHeight = cam.viewportHeight / (2 * cam.scale);
-    const baseline = skylineBase(cam.worldX, cam.worldY, halfView / ppm, ppm * cam.scale, cam.viewportHeight, this.lookupY);
-    this.light.update(cam, time, quality, reducedMotion, baseline);
+    this.light.update(cam, time, quality, reducedMotion);
     this.landmarks.update(cam, time, quality, reducedMotion);
     this.motion.update(cam, time, quality, reducedMotion);
     // Cancel the camera transform only for screen-space light, between world layers.
@@ -377,16 +357,10 @@ export class TrackRenderer {
     }
     const left = cam.worldX * ppm - halfView - 160, right = cam.worldX * ppm + halfView + 160;
     this.fridayVillage?.update(left, right, time);
-    this.windcatcherScenery?.update(cam, left, right, baseline);
+    this.windcatcherScenery?.update(cam, left, right);
     this.lanterns?.update(cam, left, right, time, quality, reducedMotion);
     this.terrain.updateView(left,right);
     this.jumps.update(left, right, reducedMotion || quality === 'low' ? 0 : time);
-    const escarpment = this.escarpment;
-    if (escarpment) {
-      const { startX, lastX, parallax } = ESCARPMENT;
-      escarpment.x = (startX + Math.max(0, cam.worldX - startX) * parallax) * PHYSICS_CONFIG.world.pixelsPerMeter;
-      escarpment.visible = cam.worldX <= lastX && escarpment.x + escarpment.width >= left && escarpment.x <= right;
-    }
     const ravine = this.track.bridgeRavine;
     if (ravine && this.woodenBridge) {
       const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
@@ -410,7 +384,7 @@ export class TrackRenderer {
       village.height = cam.viewportHeight * .43;
       village.width = village.height * village.texture.width / village.texture.height;
       village.x = passingVillageX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);
-      village.y = Math.max(baseline, cam.viewportHeight * .79 + cam.worldY * ppm * cam.scale * .045);
+      village.y = cam.viewportHeight * .80;
     }
     if (this.villageHillside) {
       const { village, sand } = this.villageHillside;
@@ -423,7 +397,7 @@ export class TrackRenderer {
       village.height = .66 * cam.viewportHeight;
       village.width = Math.max(cam.viewportWidth * 1.28, village.height * village.texture.width / village.texture.height);
       village.x = finitePanoramaX(cam.worldX, this.track.startX, this.track.finishX, cam.viewportWidth, village.width);
-      village.y = cam.viewportHeight * .87 + cam.worldY * ppm * cam.scale * .04;
+      village.y = cam.viewportHeight * .88;
       // Continue the painted foreground sand outside the slice when the camera
       // rises above the road during a jump.
       sand.position.set(village.x, village.y - .75);

@@ -16,9 +16,15 @@ export function jumpView(track: TrackDefinition, x: number) {
     const crest = sampleTrackHeight(track, takeoffX);
     const fall = crest - sampleTrackHeight(track, landingEndX);
     // Keep a stable horizon across the gap, then ease down the landing slope.
-    const centerY = crest + (track.hazardSaws?.length ? -.37 : .24) - Math.max(0, fall - .6) * .66 *
+    const obstacle = track.hazardSaws?.find(saw => saw.x > takeoffX && saw.x < landingEndX);
+    const landingY = crest + (obstacle ? -.37 : .24) - Math.max(0, fall - .6) * .66 *
       ease((x - takeoffX - 1) / (landingEndX - takeoffX));
-    return { blend, centerY, span: Math.min(25, 10 + landingEndX - takeoffX) };
+    // Leave room above the full dashboard for the pit on approach. Return
+    // focus to the landing as the obstacle passes to the left of the dials.
+    const approach = obstacle ? 1 - ease((x - takeoffX + 1.5) / 8) : 0;
+    const centerY = obstacle ? landingY + (obstacle.y + .65 - landingY) * approach : landingY;
+    return { blend, centerY, approach, height: obstacle ? 14.5 : 10.85,
+      span: Math.min(25, 10 + landingEndX - takeoffX) };
   }
 }
 

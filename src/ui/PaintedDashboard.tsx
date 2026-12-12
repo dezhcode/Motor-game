@@ -11,7 +11,6 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
   const countersRef = useRef<HTMLDivElement>(null);
   const remainingMeters = Math.ceil(hud.distanceToFinishM);
   const gap = Math.round(Math.abs(hud.gapM ?? 0));
-  const overGap = hud.mode === 'race' || hud.mode === 'timed';
   const lowFuel = hud.fuelRatio < LOW_FUEL_THRESHOLD;
   useEffect(() => {
     const counters = countersRef.current;
@@ -47,9 +46,6 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
         <div className="painted-counter painted-distance-counter" aria-label={`${remainingMeters} متر تا خط پایان`}>
           <BitmapIcon kind="flag" />
           <strong className="finish-distance-value">{remainingMeters} m</strong>
-          {hud.jumpView && overGap && (
-            <span className="gap-speed">{Math.round(hud.speedKmh)} <small>KM/H</small></span>
-          )}
         </div>
       ) : (
         <div className="painted-counter painted-distance-counter" aria-label={`مسافت ${Math.floor(hud.distanceM)} متر`}>
@@ -67,11 +63,8 @@ export const PaintedDashboard: React.FC<{ hud: HudSnapshot; engine: GameEngine |
     {hud.mode !== 'tutorial' && <RideCue hud={hud} />}
   </div>
   {hud.mode !== 'tutorial' && <RaceClock hud={hud} />}
-  <div className={'painted-dashboard' + (hud.jumpView ? ' jump-view' : '')} style={{ width: gaugeWidth }}>
+  <div className="painted-dashboard" style={{ width: gaugeWidth }}>
     <VehicleGauge vehicle={hud.vehicleId} speed={hud.speedKmh} fuel={hud.fuelRatio} />
-    {!overGap && <div className="jump-readout" aria-hidden="true">
-      {Math.round(hud.speedKmh)} <small>KM/H</small>
-    </div>}
   </div>
   </>;
 };

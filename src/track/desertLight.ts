@@ -173,23 +173,22 @@ export class DesertLight {
     this.foreground.addChild(this.cloudShade);
   }
 
-  update(cam: CameraTransform, time: number, quality: GraphicsQuality, reduced: boolean, baseline: number) {
-    const { viewportWidth: w, viewportHeight: h, worldX, worldY } = cam;
+  update(cam: CameraTransform, time: number, quality: GraphicsQuality, reduced: boolean) {
+    const { viewportWidth: w, viewportHeight: h, worldX } = cam;
     const travel = Math.max(0, Math.min(1, (worldX - this.track.startX) / (this.track.finishX - this.track.startX)));
-    const altitude = Math.max(-.035, Math.min(.08, (worldY - 6) * .006));
     const sunX = w * (.755 - travel * .111);
-    const sunY = h * (this.palette.sunY + altitude * .35);
+    const sunY = h * this.palette.sunY;
     fit(this.skyColor, 0, 0, w, h);
     fit(this.sun, sunX, sunY, h * .81, h * .81);
     const drift = reduced ? 0 : .036 * Math.sin(time * .128);
     fit(this.clouds, w * (-.12 - .28 * travel + drift), h * .052, w * 1.54, h * .307);
     const range = Math.max(3.72 * h, 1.58 * w);
-    fit(this.mesas, -(range - w) * travel, h * (-.015 + altitude), range, h * 1.07);
+    fit(this.mesas, -(range - w) * travel, -h * .025, range, h * 1.07);
     const rockX = w * (.39 + (.5 - travel) * 3.1);
     const rockWidth = Math.max(2.84 * h, w * 1.16);
     this.sandstone.visible = quality !== 'low' && rockX + rockWidth / 2 > 0 && rockX - rockWidth / 2 < w;
     if (this.sandstone.visible) {
-      fit(this.sandstone, rockX, Math.max(baseline, h * (.855 + altitude)), rockWidth, h * .47);
+      fit(this.sandstone, rockX, h * .855, rockWidth, h * .47);
     }
     fit(this.distantDust, 0, h * .31, w, h * .69);
     fit(this.horizon, 0, h * .185, w, h * .61);

@@ -11,6 +11,16 @@ export function farShoulderOffset(worldX: number): number {
   return -20 + 3.3 * Math.sin(x / 21) + 2.7 * Math.sin(x / 9.5 + 2.6) + Math.sin(x / 3.8 + 0.8);
 }
 
+/** Keep stems upright while embedding the whole root span in the downhill lip. */
+export function uprightBaseY(centerX: number, rootWidth: number, shoulderY: (worldX: number) => number) {
+  const steps = Math.max(2, Math.ceil(rootWidth / 4));
+  let y = shoulderY(centerX);
+  for (let i = 0; i <= steps; i++) {
+    y = Math.max(y, shoulderY(centerX + rootWidth * (i / steps - .5)));
+  }
+  return y;
+}
+
 /** Orient a rock along the road chord and sink its footprint into the shoulder. */
 export function groundedRockPlacement(
   centerX: number,
@@ -27,13 +37,4 @@ export function groundedRockPlacement(
     return shoulderY(centerX + dx) - dx * slope;
   }));
   return { rotation, y: floor + 3 };
-}
-
-/** Conservative screen baseline for flat-bottomed distant artwork, even when
- * a descent or gully exposes the horizon under one side of the sprite. */
-export function skylineBase(cameraX: number, cameraY: number, halfWidth: number, pixelsPerMeter: number,
-  screenHeight: number, heightAt: (x: number) => number): number {
-  let lowest = cameraY;
-  for (let i = -6; i <= 6; i++) lowest = Math.min(lowest, heightAt(cameraX + halfWidth * i / 6));
-  return Math.min(screenHeight * 1.07, screenHeight * .5 + (cameraY - lowest) * pixelsPerMeter + screenHeight * .046);
 }

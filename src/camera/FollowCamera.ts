@@ -100,10 +100,10 @@ export class FollowCamera {
     const rideZoom = 1 - Math.min(.15, speedFactor * .078 + descentFactor * .04 + gradeZoom);
     const shot = track && jumpView(track, targetX);
     const focus = shot?.blend ?? 0;
-    // Hysteresis prevents the instruments switching repeatedly near the boundary.
+    // Keep the short riding hints stable at the edge of a jump zone.
     this.jumpFocus = focus > (this.jumpFocus ? .11 : .26);
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
-    const wideZoom = shot ? Math.min(this.viewportWidth / shot.span, this.viewportHeight / 10.85)
+    const wideZoom = shot ? Math.min(this.viewportWidth / shot.span, this.viewportHeight / shot.height)
       / (this.baseScale() * ppm) : rideZoom;
     const targetZoom = rideZoom + (Math.min(rideZoom, wideZoom) - rideZoom) * focus;
     this.dynamicZoom += (targetZoom - this.dynamicZoom) * (1 - Math.exp(-(2.6 + 3 * focus) * safeDt));
@@ -139,7 +139,8 @@ export class FollowCamera {
     this.camX = Math.min(this.camX, targetX + this.viewportWidth * .283 / (scale * PHYSICS_CONFIG.world.pixelsPerMeter));
     this.camY += (desiredY - this.camY) * alphaY;
     const visibleHeight = this.viewportHeight / (scale * PHYSICS_CONFIG.world.pixelsPerMeter);
-    this.camY = Math.max(targetY - visibleHeight * (.135 - .04 * focus),
+    const headroom = .135 - .04 * focus + .09 * focus * (shot?.approach ?? 0);
+    this.camY = Math.max(targetY - visibleHeight * headroom,
       Math.min(this.camY, targetY + visibleHeight * (.102 + .042 * focus)));
 
     if (this.landingPulse > 0.001 || this.landingPulseX > 0.001) {

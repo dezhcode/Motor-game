@@ -91,21 +91,19 @@ export class WindcatcherScenery {
     return fraction * fraction * (3 - 2 * fraction);
   }
 
-  update(cam: CameraTransform, visibleLeft: number, visibleRight: number, baseline: number): void {
-    const { worldX, worldY, scale, viewportWidth, viewportHeight } = cam;
+  update(cam: CameraTransform, visibleLeft: number, visibleRight: number): void {
+    const { worldX, viewportWidth, viewportHeight } = cam;
     for (const { sprite, x, depth, width, elevation, mirror } of this.landmarks) {
       const center = viewportWidth / 2 + (x - worldX) * PPM * (viewportHeight / 390) * depth;
       // Anchor the middle distance to the horizon so opening the jump view
       // does not pull the skyline in and out with the bike.
-      const displayedWidth = width * (.74 * viewportHeight / 390 + .12 * scale);
+      const displayedWidth = width * .88 * viewportHeight / 390;
       sprite.visible = center + displayedWidth / 2 >= 0 && center - displayedWidth / 2 <= viewportWidth;
       if (!sprite.visible) continue;
-      const ownHeight = sampleTrackHeight(WINDCATCHER_TRACK, x);
-      const y = viewportHeight * elevation + (worldY - ownHeight) * PPM * scale * depth * .35;
       sprite.width = displayedWidth;
       sprite.height = displayedWidth * sprite.texture.height / sprite.texture.width;
       sprite.scale.x = (mirror ? -1 : 1) * Math.abs(sprite.scale.x);
-      sprite.position.set(center, Math.max(y, baseline));
+      sprite.position.set(center, viewportHeight * elevation);
     }
     this.portal.visible = this.portal.x + 110 >= visibleLeft && this.portal.x - 110 <= visibleRight;
     this.finish.visible = FINISH * PPM + 140 >= visibleLeft && FINISH * PPM - 140 <= visibleRight;

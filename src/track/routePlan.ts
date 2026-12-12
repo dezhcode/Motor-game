@@ -1,4 +1,5 @@
 import type { RouteArt } from '../artwork/routeArt';
+import { finitePanoramaX } from '../artwork/SceneryPlan';
 import type { CameraTransform } from '../camera/FollowCamera';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { TIME_TRIAL_TRACK } from '../game/TimeTrial';
@@ -6,6 +7,30 @@ import { FRIDAY_TRACK } from '../story/fridayTrack';
 import { WINDCATCHER_TRACK } from '../story/windcatcherTrack';
 import type { TrackDefinition } from './desertTrackData';
 import { TUTORIAL_TRACK } from './tutorialTrackData';
+
+// Far ridges have their own ground plane. Only progress and viewport size
+// enter this projection. Suspension, slopes and jump zoom belong to the road.
+export function valleyFrame(cam: Pick<CameraTransform, 'worldX' | 'viewportWidth' | 'viewportHeight'>,
+  track: TrackDefinition) {
+  const unit = cam.viewportHeight / 390;
+  const width = Math.max(1440 * unit, cam.viewportWidth * 1.6);
+  // The dune texture is solid below row 520 of 724. Even its lowest saddle
+  // overlaps the village (0.80h) and the bottom extends beyond the viewport.
+  return {
+    x: finitePanoramaX(cam.worldX, track.startX, track.finishX, cam.viewportWidth, width),
+    y: 48 * unit, width, height: 344 * unit, unit,
+  };
+}
+
+// A gently curved waterline overlaps the atlas edge and meets the sand at
+// both ends of the pool. The flanks slope into the valley outside the art.
+export function bankHeight(x: number, view: Viewpoint) {
+  const edge = Math.max(0, Math.abs(x) - view.width / 2);
+  const pool = view.art === 'oasis' ? Math.max(0, 1 - ((x - 80) / 183) ** 2) : 0;
+  const ripple = 1.5 * Math.sin(x / 22) + .65 * Math.sin(x / 7);
+  return -9 + 4 * pool + (1 - pool) * 2.5 * Math.sin(x / 66) + ripple +
+    edge * .42 + Math.sin(x / 25) * Math.min(6, edge * .12);
+}
 
 export interface Viewpoint {
   art: Exclude<RouteArt, 'garage' | 'cistern'>;
