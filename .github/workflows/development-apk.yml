@@ -48,7 +48,7 @@ jobs:
           npm run build:apk
           cmp src/effects/assets/dunes-at-dusk.m4a dist/assets/audio/dunes-at-dusk.m4a
           for art in home/arash-17-jump.webp loading/arash-raha-race.webp \
-            friday-route/grounded-village.webp \
+            friday-route/grounded-village.webp painted/mesas.webp \
             rider-v6/arash-bike-17-body.webp rider-v6/arash-head.webp rider-v6/wheel.png; do
             cmp "public/assets/art/$art" "dist/assets/art/$art"
           done
@@ -122,7 +122,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.5.0-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.6.0-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -179,9 +179,9 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          Race the 332 m Central Desert time trial with three time gates, clean jump bonuses and separate personal records.
-          Try the revised motorcycle brakes, air control and landing feedback. The camera looks ahead to the landing zone, and the HUD shows progress, split differences and the village speed target.
-          Race timing now uses the front tire crossing the finish line. Raha drives on fixed physics steps across display refresh rates.
+          Experience morning light in the first village, the sunlit bridge canyon and a sunset over the qanat.
+          A wider camera shows the landing ahead of time. Red flags mark the takeoff, teal flags mark the landing.
+          Choose light, balanced or high graphics in Settings. Existing campaign progress, handling and timing are unchanged.
           The offline build includes music and Persian voice clips.
 
           Source branch: codex/development
@@ -194,4 +194,4 @@ jobs:
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.5.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.6.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
