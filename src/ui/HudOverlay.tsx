@@ -96,7 +96,11 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   const isHighlighted = (action: ControlAction) =>
     isTutorial && highlights.includes(action);
 
-  const bannerText = hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
+  const bannerText = hud.tutorialVisible && hud.trial
+    ? hud.vehicleId === "jeep" || hud.vehicleId === "buggy"
+      ? "گاز بده • هر ایستگاه ۷ ثانیه جایزه"
+      : "گاز بده • هر ایستگاه ۷ ثانیه، پرش بلند و تمیز ۱ ثانیه جایزه"
+    : hud.tutorialVisible && hud.activeHint ? "برای شروع گاز بده" : hud.activeHint;
   const routeDialogue = hud.routeDialogue;
   const paused = hud.phase === "paused";
 

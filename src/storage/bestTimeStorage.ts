@@ -1,8 +1,9 @@
 import type { VehicleId } from "../vehicles/vehicleCatalog";
 const BEST_TIME_KEY = "kavirsavar_best_time_ms_v1";
-type RecordRoute = "desert" | "wooden-bridge" | "windcatcher-bend";
+type RecordRoute = "time-trial" | "desert" | "wooden-bridge" | "windcatcher-bend";
 
 function bestTimeKey(vehicle: VehicleId, route: RecordRoute): string {
+  if (route === "time-trial") return `${BEST_TIME_KEY}_trial_${vehicle}`;
   if (route === "wooden-bridge") return `${BEST_TIME_KEY}_bridge_long_${vehicle}`;
   if (route === "windcatcher-bend") return `${BEST_TIME_KEY}_windcatchers_${vehicle}`;
   return vehicle === "motorcycle" ? BEST_TIME_KEY : `${BEST_TIME_KEY}_${vehicle}`;
@@ -30,12 +31,14 @@ export function saveBestTimeIfFaster(
   bestTimeMs: number;
   isNewRecord: boolean;
 } {
+  // Compare and store with the same precision so a replay cannot beat itself.
+  timeMs = Math.round(timeMs);
   const currentBest = loadBestTimeMs(vehicle, route);
   if (currentBest === null || timeMs < currentBest) {
     try {
       window.localStorage.setItem(
         bestTimeKey(vehicle, route),
-        String(Math.round(timeMs)),
+        String(timeMs),
       );
     } catch {
       // Ignore storage quota errors in restricted webviews

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatTimeEnglish } from '../storage/bestTimeStorage';
+import { formatTimeEnglish, loadBestTimeMs } from '../storage/bestTimeStorage';
 import { buyUpgrade, buyVehicle, selectVehicle, type GarageProgress } from '../storage/garageStorage';
 import { fridayArt, FRIDAY_COMPLETE, FRIDAY_TITLE } from '../story/dustyFridays';
 import { UPGRADE_INFO } from '../vehicles/vehicleUpgrades';
@@ -15,7 +15,6 @@ type RegularMenu = 'home' | 'modes' | 'chapters' | 'stages' | 'garage' | 'record
 export type MenuScreen = RegularMenu | 'story' | 'bridge-story' | 'windcatcher-story';
 
 interface Props {
-  bestTimeMs: number | null;
   tutorialDone: boolean;
   progress: GarageProgress;
   screen: RegularMenu;
@@ -24,6 +23,7 @@ interface Props {
   onProgress: (progress: GarageProgress) => void;
   onUpgradeSuccess: () => void;
   onStart: () => void;
+  onTimeTrial: () => void;
   onReplayStory: () => void;
   onBridgeStory: () => void;
   onWindcatcherStory: () => void;
@@ -37,7 +37,7 @@ const titles: Record<RegularMenu, string> = {
   stages: 'انتخاب مرحله', garage: 'گاراژ', records: 'رکورد من',
 };
 
-export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNavigate, onBack, onProgress, onUpgradeSuccess, onStart, onReplayStory, onBridgeStory, onWindcatcherStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
+export function StartOverlay({ tutorialDone, progress, screen, onNavigate, onBack, onProgress, onUpgradeSuccess, onStart, onTimeTrial, onReplayStory, onBridgeStory, onWindcatcherStory, onTestVehicle, onTutorial, onOpenSettings }: Props) {
   const [preview, setPreview] = useState<VehicleId>(progress.selected);
   const [confirming, setConfirming] = useState(false);
   const purchaseDialog = useRef<HTMLDialogElement>(null);
@@ -72,6 +72,8 @@ export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNav
 
   const openGarage = () => onNavigate('garage');
   const openStory = () => onNavigate('story');
+  const bestTimeMs = screen === 'records' ? loadBestTimeMs(progress.selected) : null;
+  const trialBest = screen === 'records' ? loadBestTimeMs(progress.selected, 'time-trial') : null;
   const home = screen === 'home';
   const garage = screen === 'garage';
   const scene = progress.friday?.scene ?? 0;
@@ -114,7 +116,7 @@ export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNav
           </div>
         </> : <h1 ref={titleRef} className="front-title" tabIndex={-1}>{titles[screen]}</h1>}
 
-        {screen === 'modes' && <ModeMenu onBack={onBack} onGarage={openGarage} onStory={() => onNavigate('chapters')} onStart={onStart} />}
+        {screen === 'modes' && <ModeMenu onBack={onBack} onGarage={openGarage} onStory={() => onNavigate('chapters')} onStart={onStart} onTimeTrial={onTimeTrial} />}
         {screen === 'chapters' && <ChapterMenu progress={progress} onBack={onBack} onGarage={openGarage} onStages={() => onNavigate('stages')} />}
         {screen === 'stages' && <StageMenu progress={progress} onBack={onBack} onGarage={openGarage} onStory={openStory} onReplay={onReplayStory} onBridgeStory={onBridgeStory} onWindcatcherStory={onWindcatcherStory} />}
         {garage && <GarageSelection preview={preview} progress={progress} onPreview={id => { setPreview(id); setNotice(''); }}
@@ -136,6 +138,7 @@ export function StartOverlay({ bestTimeMs, tutorialDone, progress, screen, onNav
             <h2>بهترین زمان کویر مرکزی</h2>
             <strong dir="ltr">{bestTimeMs === null ? '--:--.--' : formatTimeEnglish(bestTimeMs)}</strong>
             {bestTimeMs === null && <p>مسیر را کامل کن و اولین رکوردت را ثبت کن.</p>}
+            {trialBest !== null && <p>رکورد زمانی <bdi dir="ltr">{formatTimeEnglish(trialBest)}</bdi></p>}
           </article>
           <footer className="front-footer"><div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسابقه</MenuButton><MenuButton onClick={onBack}>برگشت</MenuButton></div></footer>
         </>}

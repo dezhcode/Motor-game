@@ -1,3 +1,5 @@
+import type { TrialState } from '../game/TimeTrial';
+import { lapDifference } from './RaceInstruments';
 import { BRIDGE_GOALS, type BridgeGoalResult } from '../story/bridgeGoals';
 import { SkinButton } from "./BitmapSurface";
 import { ControlCopy } from "./ControlContents";
@@ -17,7 +19,7 @@ import { MenuIcon, menuNumber } from "./MenuControls";
 
 export const PauseOverlay: React.FC<{
   mode: GameMode;
-  elapsedMs: number;
+  clockMs: number;
   tutorialState: TutorialSnapshot | null;
   onResume: () => void;
   onRestart: () => void;
@@ -26,7 +28,7 @@ export const PauseOverlay: React.FC<{
   onExitToMenu?: () => void;
 }> = ({
   mode,
-  elapsedMs,
+  clockMs,
   tutorialState,
   onResume,
   onRestart,
@@ -53,8 +55,8 @@ export const PauseOverlay: React.FC<{
         ) : (
           <div className="race-pause-time">
             <TimerStopwatchArt />
-            <span>زمان فعلی</span>
-            <strong dir="ltr">{formatTimeEnglish(elapsedMs)}</strong>
+            <span>{mode === 'timed' ? 'زمان باقی‌مانده' : 'زمان فعلی'}</span>
+            <strong dir="ltr">{formatTimeEnglish(clockMs)}</strong>
           </div>
         )}
 
@@ -76,7 +78,7 @@ export const PauseOverlay: React.FC<{
           )}
           {!isTutorial && onExitToMenu && (
             <button type="button" className="race-button" onClick={onExitToMenu}>
-              {mode === 'story' ? 'بازگشت به داستان' : (mode === 'bridge' || mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : 'منوی اصلی'}
+              {mode === 'timed' ? 'انتخاب حالت' : mode === 'story' ? 'بازگشت به داستان' : (mode === 'bridge' || mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : 'منوی اصلی'}
             </button>
           )}
         </div>
@@ -242,25 +244,46 @@ export const StoryReplayFinishOverlay: React.FC<{
   </div>
 );
 
+export function TrialTimeout({ trial, onRetry, onBack }: { trial: TrialState; onRetry: () => void; onBack: () => void }) {
+  return <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-modal="true" aria-label="پایان زمان" dir="rtl">
+    <div className="race-pause-card">
+      <h2>وقت تموم شد!</h2>
+      <p className="race-dialog-copy">{trial.nextGateM === null ? 'تا خط پایان فاصلهٔ کمی مونده بود.'
+        : menuNumber.format(trial.nextGateM) + ' متر تا ایستگاه بعدی مونده بود.'}</p>
+      <span className="race-dialog-tag">ایستگاه‌ها • {menuNumber.format(trial.gates)} از ۳</span>
+      <div className="race-pause-actions">
+        <button className="race-button race-button-primary" onClick={onRetry} autoFocus><RaceActionIcon kind="restart" />تلاش دوباره</button>
+        <button className="race-button" onClick={onBack}>انتخاب حالت</button>
+      </div>
+    </div>
+  </div>;
+}
+
 export const FinishOverlay: React.FC<{
   elapsedMs: number;
   bestTimeMs: number | null;
   isNewRecord: boolean;
+  trial?: TrialState;
+  lastLapDeltaMs?: number;
   bridgePlace?: 1 | 2;
   bridgeGoals?: readonly BridgeGoalResult[];
   onNextStage?: () => void;
   onReplay: () => void;
   onExitToMenu?: () => void;
-}> = ({ elapsedMs, bestTimeMs, isNewRecord, bridgePlace, bridgeGoals, onNextStage, onReplay, onExitToMenu }) => {
-  const stars = elapsedMs <= (bridgePlace ? 78000 : 24000) ? 3 : elapsedMs <= (bridgePlace ? 100000 : 32000) ? 2 : 1;
+}> = ({ elapsedMs, bestTimeMs, isNewRecord, trial, lastLapDeltaMs, bridgePlace, bridgeGoals, onNextStage, onReplay, onExitToMenu }) => {
+  const stars = trial ? (trial.remainingMs >= 3000 ? 3 : trial.remainingMs >= 1000 ? 2 : 1)
+    : bridgeGoals ? bridgeGoals.filter(goal => goal.achieved).length
+    : elapsedMs <= 24000 ? 3 : elapsedMs <= 32000 ? 2 : 1;
   return (
     <div className="overlay-backdrop race-pause-overlay" role="dialog" aria-label="پایان مسیر" aria-modal="true" dir="rtl">
       <div className="race-pause-card race-finish-card">
         <div className="race-finish-heading">
           <BitmapIcon kind="flag" />
-          <h2>{bridgePlace ? 'پایان مسیر پل چوبی' : 'مسیر تمام شد!'}</h2>
+          <h2>{trial ? 'به‌موقع رسیدی!' : bridgePlace ? 'پایان مسیر پل چوبی' : 'مسیر تمام شد!'}</h2>
         </div>
         <div className="race-finish-achievements">
+          {trial && <span className="race-dialog-tag">زمان اضافه <bdi dir="ltr">{formatTimeEnglish(trial.remainingMs)}</bdi>
+            {trial.cleanJumps > 0 && ' • ' + menuNumber.format(trial.cleanJumps) + ' فرود تمیز'}</span>}
           {bridgePlace && <span className="race-dialog-tag">رتبهٔ {menuNumber.format(bridgePlace)} از ۲</span>}
           <div className="race-finish-stars" role="img" aria-label={`${menuNumber.format(stars)} از ۳ ستاره`}>
             {[1, 2, 3].map(index => <BitmapIcon key={index} kind={index <= stars ? "star" : "star-empty"} />)}
@@ -281,6 +304,7 @@ export const FinishOverlay: React.FC<{
             <dd dir="ltr">{formatTimeEnglish(bestTimeMs ?? elapsedMs)}</dd>
           </div>
         </dl>
+        {lastLapDeltaMs !== undefined && <span className="race-dialog-tag">{lapDifference(lastLapDeltaMs)}</span>}
         {bridgeGoals && (
           <ul className="race-bridge-goals" aria-label="نتیجهٔ هدف‌های مرحله">
             {BRIDGE_GOALS.map(goal => {
@@ -302,7 +326,7 @@ export const FinishOverlay: React.FC<{
           </button>}
           {onExitToMenu && (
             <button type="button" className="race-button" onClick={onExitToMenu}>
-              <MenuIcon name={bridgePlace ? 'book' : 'garage'} /> {bridgePlace ? 'بازگشت به مرحله‌ها' : 'گاراژ و فروشگاه'}
+              <MenuIcon name={trial ? 'clock' : bridgePlace ? 'book' : 'garage'} /> {trial ? 'انتخاب حالت' : bridgePlace ? 'بازگشت به مرحله‌ها' : 'گاراژ و فروشگاه'}
             </button>
           )}
         </div>

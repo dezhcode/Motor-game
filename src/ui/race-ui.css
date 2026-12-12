@@ -297,3 +297,167 @@
 .windcatcher-radio p { margin: 0; }
 .windcatcher-radio b { color: #ffd88d; white-space: nowrap; margin-inline-end: 4px; }
 .windcatcher-radio img { width: 30px; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+
+/* Keep the race clock and route within the space between the thumb zones. */
+.race-clock {
+  position: absolute;
+  top: max(9px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(188px, 29vw, 315px);
+  padding: 4px 17px 11px;
+  border: 1px solid #ab9975;
+  border-radius: 7px 7px 14px 14px;
+  box-shadow: inset 0 2px #fff1ca26, 0 2px #152e32, 0 4px 10px #40240a30;
+  background: linear-gradient(115deg, #315958f7, #10292ef5 60%, #193c41f5);
+  color: #fff7d9;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px #0e2027;
+}
+.race-clock-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.45;
+  gap: 6px;
+  font-size: clamp(14px, 2vw, 21px);
+  font-weight: 900;
+  white-space: nowrap;
+}
+.race-clock-time svg { color: #ffcb77; }
+.race-clock-target {
+  font-size: .76em;
+  color: #ffe0a0;
+  font-weight: 800;
+  padding-left: 9px;
+  border-left: 1px solid #fff0cf47;
+  margin-left: 3px;
+}
+.pace-behind { color: #ffab88; }
+.pace-ahead { color: #8aefc9; }
+.race-course {
+  height: 4px;
+  position: relative;
+  margin: 6px 10px 0 0;
+  border-radius: 2px;
+  background: #6a8784;
+  box-shadow: 0 0 0 1.5px #0b2126;
+}
+.race-course-fill, .tank-level i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(to right, #e49336, #ffda78);
+  transform-origin: left;
+  border-radius: inherit;
+}
+.race-course i {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #adcbc1;
+  border: 1px solid #193338;
+}
+.race-course i.passed { background: #ffd477; }
+.race-course i.race-course-position {
+  background: #ffb73c;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff4cc;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #593b1c;
+}
+.race-course-finish {
+  position: absolute;
+  left: calc(100% + 4px);
+  bottom: -2px;
+  width: 12px;
+  height: 10px;
+  border-left: 2px solid #ffe9b2;
+  background: repeating-conic-gradient(#fff0d4 0 25%, #10272d 0 50%) 0 0 / 6px 6px;
+}
+.painted-hud .painted-fuel-counter { position: relative; padding-bottom: 2px; }
+.painted-hud .tank-level {
+  position: absolute;
+  left: calc(var(--counter-icon-size) + 5px);
+  width: 35px;
+  bottom: 1px;
+  height: 3px;
+  background: #0a2029;
+  border-radius: 2px;
+}
+.tank-level i { background: #70ecbc; }
+.is-low .tank-level i { background: #ff7744; }
+.painted-hud .painted-fuel-counter.is-low strong {
+  background: #932f22;
+  color: #fff6df;
+  padding: 0 4px;
+  line-height: 1.12;
+  border-radius: 4px;
+}
+.painted-hud .painted-counter.friday-position {
+  flex-direction: row;
+  justify-content: flex-end;
+  direction: rtl;
+  gap: 7px;
+  padding-right: 24px;
+  font-weight: 800;
+}
+.friday-position b { color: #ffda80; }
+.painted-hud .friday-position > span { width: auto; white-space: nowrap; direction: rtl; color: #fff7e7; font-size: .88em; }
+.ride-cue {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(120deg, #153338f7, #11272ef2);
+  padding: 3px 9px 3px var(--counter-inset);
+  font-size: clamp(12px, 1.65vw, 16px);
+  font-weight: 800;
+  color: #bdfae0;
+  border-radius: 0 9px 9px 0;
+  box-shadow: inset -3px 0 #51d6ac;
+  line-height: 1.45;
+}
+.ride-cue.caution { color: #ffcd86; box-shadow: inset -3px 0 #ff8b4b; }
+.gate-cue strong { display: block; color: #fffae7; }
+.speed-limit {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: #fff3dc;
+  color: #152630;
+  font-size: 17px;
+  font-weight: 950;
+  border: 3px solid #ed6143;
+}
+.painted-hud .windcatcher-radio { margin-top: 6px; max-width: min(490px, 58vw); line-height: 1.45; }
+.painted-hud .windcatcher-radio img { object-position: center top; background: #edcb8c; }
+@media(max-width: 740px) {
+  .race-clock { width: 188px; left: 46%; padding-inline: 10px; }
+  .race-clock-time { font-size: 14px; gap: 3px; }
+  .race-clock-time svg { display: none; }
+  .race-clock-target { padding-left: 4px; font-size: 10px; }
+  .painted-hud .hud-actions { gap: 4px; }
+  .painted-hud .race-toolbar-button { width: 44px; height: 44px; }
+  .painted-hud .windcatcher-radio { max-width: 54vw; font-size: 12px; }
+}
+@media(max-width: 610px) {
+  .race-clock { left: 49%; width: 155px; padding-inline: 6px; }
+  .race-clock-time { font-size: 12px; }
+  .painted-hud:not(.painted-hud--tutorial) .hud-top { padding: 0 5px; }
+  .painted-hud:not(.painted-hud--tutorial) .hud-actions { display: grid; grid-template-columns: repeat(2, 44px); }
+  .painted-hud:not(.painted-hud--tutorial) .hud-top { height: 45px; align-items: start; }
+  .painted-hud .hint-banner, .painted-hud .windcatcher-radio { max-width: 46vw; font-size: 11px; }
+  .painted-hud .painted-counter { font-size: 13px; }
+  .painted-hud .painted-coin-counter { min-width: 36px; }
+  .painted-counter-panel { padding-right: 8px; column-gap: 3px; }
+  .ride-cue { font-size: 11px; gap: 2px; }
+}
+@media (max-height: 380px) {
+  .race-clock { padding-block: 2px 8px; }
+  .painted-hud .hint-banner { margin-top: 4px; max-width: min(52vw, 410px); }
+}

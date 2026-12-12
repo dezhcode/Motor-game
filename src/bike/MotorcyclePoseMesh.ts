@@ -21,18 +21,27 @@ function projected(point: RigPoint, a: RigPoint, b: RigPoint): number {
 export class MotorcyclePoseMesh {
   readonly view: MeshPlane;
   private readonly rest: Float32Array;
-  private readonly influences: Float32Array;
+  private readonly affected: { indices: Uint16Array; weights: Float32Array }[];
 
   constructor(texture: Texture) {
     this.view = new MeshPlane({ texture, verticesX: 53, verticesY: 41 });
     this.view.label = 'motorcycle:articulated-bike-and-rider';
     const positions = this.view.geometry.getBuffer('aPosition').data as Float32Array;
     this.rest = new Float32Array(positions);
-    this.influences = new Float32Array(positions.length * pointKeys.length / 2);
+    // Precompute sparse weights once. Most mesh points are part of the
+    // rigid frame and many of the other points follow just one joint.
+    const joints = pointKeys.map(() => ({ indices: [] as number[], weights: [] as number[] }));
     for (let i = 0; i < positions.length; i += 2) {
       const p = { x: positions[i], y: positions[i + 1] };
-      this.influences.set(this.weightsAt(p), i * pointKeys.length / 2);
+      this.weightsAt(p).forEach((weight, joint) => {
+        if (weight === 0) return;
+        joints[joint].indices.push(i);
+        joints[joint].weights.push(weight);
+      });
     }
+    this.affected = joints.map(({indices, weights}) => ({
+      indices: new Uint16Array(indices), weights: new Float32Array(weights),
+    }));
   }
 
   private weightsAt(p: RigPoint) {
@@ -64,15 +73,15 @@ export class MotorcyclePoseMesh {
   sync(movement: Displacements): void {
     const buffer = this.view.geometry.getBuffer('aPosition');
     const points = buffer.data as Float32Array;
-    for (let i = 0, index = 0; i < points.length; i += 2) {
-      let x = this.rest[i], y = this.rest[i + 1];
-      for (const key of pointKeys) {
-        const influence = this.influences[index++];
-        x += movement[key].x * influence;
-        y += movement[key].y * influence;
+    points.set(this.rest);
+    for (let j = 0; j < pointKeys.length; j++) {
+      const { x, y } = movement[pointKeys[j]];
+      const { indices, weights } = this.affected[j];
+      for (let k = 0; k < indices.length; k++) {
+        const i = indices[k];
+        points[i] += x * weights[k];
+        points[i + 1] += y * weights[k];
       }
-      points[i] = x;
-      points[i + 1] = y;
     }
     buffer.update();
   }

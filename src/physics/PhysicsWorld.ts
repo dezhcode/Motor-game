@@ -1,3 +1,4 @@
+import { RaceTiming } from './RaceTiming';
 import {
   World,
   ChainShape,
@@ -25,6 +26,7 @@ const CAT_WHEEL = 0x0004;
 const CAT_HEAD = 0x0008;
 const CAT_SENSOR = 0x0010;
 const CAT_PROP = 0x0020;
+const RECOVERY_SECONDS = .19;
 const ROAD_FRICTION = 0.95;
 const MOTORCYCLE_TERRAIN_DRIVE = {
   launchSeconds: .84,
@@ -61,7 +63,13 @@ export interface ObstacleBreak extends DynamicPropSnapshot {
 export interface MotorcycleLanding {
   x: number;
   quality: 'clean' | 'rough';
+  pitchError: number;
+  airSeconds: number;
+  timeMs: number;
 }
+
+export type DriverState = Pick<PhysicsSnapshot, 'chassis' | 'chassisVelX' | 'rearGrounded' | 'frontGrounded'>;
+export type Driver = (state: DriverState, dt: number) => ControlState;
 
 export interface PhysicsSnapshot {
   chassis: BodyPose;
@@ -120,6 +128,7 @@ function interpolateRider(previous: RidingPose, current: RidingPose, alpha: numb
 }
 
 export class PhysicsWorld {
+  readonly timing: RaceTiming;
   private readonly cfg: PhysicsConfig;
   private readonly track: TrackDefinition;
 
@@ -145,7 +154,12 @@ export class PhysicsWorld {
   private headGroundContacts = 0;
 
   private wasAirborne = false;
-  private preLandingVy = 0;
+  private approachVx = 0;
+  private approachVy = 0;
+  private landingDrag = 0;
+  private landingCooldown = 0;
+  private brakeToStop = false;
+  private reverseHold = 0;
   private airTime = 0;
   private landingRecovery = 0;
   private landingEvent?: MotorcycleLanding;
@@ -175,18 +189,23 @@ export class PhysicsWorld {
 
   constructor(track: TrackDefinition, config: PhysicsConfig = PHYSICS_CONFIG) {
     this.track = track;
+    this.timing = new RaceTiming(track);
     this.cfg = config;
     this.reset();
   }
 
   public reset(override?: { startX?: number; startVx?: number }): void {
     this.accumulator = 0;
+    this.timing.reset();
     this.rearGroundContacts = 0;
     this.frontGroundContacts = 0;
     this.chassisGroundContacts = 0;
     this.headGroundContacts = 0;
     this.wasAirborne = false;
-    this.preLandingVy = 0;
+    this.approachVx = this.approachVy = 0;
+    this.landingDrag = this.landingCooldown = 0;
+    this.reverseHold = 0;
+    this.brakeToStop = false;
     this.airTime = 0;
     this.landingRecovery = 0;
     this.landingEvent = undefined;
@@ -231,19 +250,6 @@ export class PhysicsWorld {
       filterCategoryBits: CAT_GROUND,
       filterMaskBits: CAT_CHASSIS | CAT_WHEEL | CAT_HEAD | CAT_PROP,
       userData: 'ground',
-    });
-
-    // Finish line sensor arch
-    const finishBody = this.world.createBody({
-      type: 'static',
-      position: Vec2(this.track.finishX, 7.5),
-    });
-    finishBody.createFixture({
-      shape: new BoxShape(0.45, 10.0),
-      isSensor: true,
-      filterCategoryBits: CAT_SENSOR,
-      filterMaskBits: CAT_CHASSIS | CAT_WHEEL,
-      userData: 'finish-line',
     });
   }
 
@@ -520,14 +526,6 @@ export class PhysicsWorld {
 
     this.world.on('begin-contact', (contact) => {
       const { ta, tb } = classifyPair(contact);
-      if ((ta === 'finish-line' && (tb === 'chassis-body' || tb === 'rear-wheel' || tb === 'front-wheel')) ||
-          (tb === 'finish-line' && (ta === 'chassis-body' || ta === 'rear-wheel' || ta === 'front-wheel'))) {
-        if (!this.crashedReason) {
-          this.finished = true;
-        }
-        return;
-      }
-
       if ((ta === 'hazard-saw' && (tb === 'chassis-body' || tb === 'rear-wheel' || tb === 'front-wheel' || tb === 'rider-head')) ||
           (tb === 'hazard-saw' && (ta === 'chassis-body' || ta === 'rear-wheel' || ta === 'front-wheel' || ta === 'rider-head'))) {
         if (!this.crashedReason && !this.finished) {
@@ -590,34 +588,40 @@ export class PhysicsWorld {
       const bp = body.getPosition();
       p.currPose = { x: bp.x, y: bp.y, angle: body.getAngle() };
       if (syncPrev) {
-        p.prevPose = { ...p.currPose };
+        p.prevPose = p.currPose;
       }
     }
 
     if (syncPrev) {
-      this.prevChassis = { ...this.currChassis };
-      this.prevRear = { ...this.currRear };
-      this.prevFront = { ...this.currFront };
+      this.prevChassis = this.currChassis;
+      this.prevRear = this.currRear;
+      this.prevFront = this.currFront;
       this.previousRider = this.currentRider;
     }
   }
 
-  public step(frameDt: number, controls: ControlState, allowControl: boolean, allowRunoff = false): PhysicsSnapshot {
+  public step(frameDt: number, controls: ControlState, allowControl: boolean, allowRunoff = false, driver?: Driver): PhysicsSnapshot {
     const clampedDt = Math.min(Math.max(0, frameDt), this.cfg.world.maxFrameDt);
     this.accumulator += clampedDt;
     const fixedDt = this.cfg.world.fixedDt;
     const brokenProps: ObstacleBreak[] = [];
     let strongestBreak: ObstacleBreak | undefined;
 
-    while (this.accumulator >= fixedDt) {
-      this.prevChassis = { ...this.currChassis };
-      this.prevRear = { ...this.currRear };
-      this.prevFront = { ...this.currFront };
+    while (this.accumulator + 1e-10 >= fixedDt) {
+      this.prevChassis = this.currChassis;
+      this.prevRear = this.currRear;
+      this.prevFront = this.currFront;
       this.previousRider = this.currentRider;
       for (const p of this.propBodies.values()) {
-        p.prevPose = { ...p.currPose };
+        p.prevPose = p.currPose;
       }
 
+      // capturePoses replaces each pose, so previous samples can share the old objects.
+      const vxBefore = this.chassis.getLinearVelocity().x;
+      if (driver && !this.finished && !this.crashedReason) {
+        controls = driver({ chassis: this.currChassis, chassisVelX: vxBefore,
+          rearGrounded: this.rearGroundContacts > 0, frontGrounded: this.frontGroundContacts > 0 }, fixedDt);
+      }
       this.applyControls(controls, allowControl, fixedDt, allowRunoff);
       this.applyTerrainFollow();
       this.applySuspensionBumpStops();
@@ -629,9 +633,16 @@ export class PhysicsWorld {
         if (!strongestBreak || hit.strength > strongestBreak.strength) strongestBreak = hit;
       }
       this.propBreaks.clear();
+      if (!this.crashedReason && !this.finished) {
+        const radius = this.cfg.wheels.radius;
+        this.timing.advance(fixedDt, this.prevChassis.x, this.chassis.getPosition().x,
+          vxBefore, this.chassis.getLinearVelocity().x, this.prevFront.x + radius,
+          this.frontWheel.getPosition().x + radius);
+        this.finished = this.timing.finishMs !== undefined;
+      }
       this.evaluateState(fixedDt);
       this.capturePoses(false);
-      this.accumulator -= fixedDt;
+      this.accumulator = Math.max(0, this.accumulator - fixedDt);
     }
 
     const alpha = Math.max(0, Math.min(1, this.accumulator / fixedDt));
@@ -824,7 +835,9 @@ export class PhysicsWorld {
       ? Math.max(0, 1 - Math.max(0, this.throttleSeconds - launchDelay) / (launchSeconds - launchDelay))
         * Math.max(0, 1 - Math.abs(vel.x) / launchSpeed)
       : 0;
-    this.throttleSeconds = driving ? Math.min(launchSeconds, this.throttleSeconds + dt) : 0;
+    // Feathering the throttle shouldn't restart a full standing burnout.
+    this.throttleSeconds = driving ? Math.min(launchSeconds, this.throttleSeconds + dt)
+      : tuneBike ? Math.max(0, this.throttleSeconds - dt * 2.5) : 0;
 
     const braking = canDrive && controls.brake;
     this.throttlePressure += (Number(driving) - this.throttlePressure) *
@@ -843,6 +856,17 @@ export class PhysicsWorld {
       const shift = canDrive ? manualShift || pedalShift * (grounded ? .88 : 1) : 0;
       this.rider.step(dt, shift, this.forwardAcceleration, grounded ? slope : 0);
     }
+    // A stop and a reverse command must be separate presses. Holding a brake
+    // through zero speed keeps both tires braked instead of surging backwards.
+    if (!braking) {
+      this.brakeToStop = false;
+      this.reverseHold = 0;
+    } else if (vel.x > .35 || !grounded || controls.throttle) {
+      this.brakeToStop = true;
+    } else if (!this.brakeToStop) {
+      this.reverseHold += dt;
+    }
+
     if (!canDrive) {
       this.rearJoint.enableMotor(true);
       this.rearJoint.setMotorSpeed(0);
@@ -872,7 +896,7 @@ export class PhysicsWorld {
         this.rearJoint.setMotorSpeed(0);
         this.rearJoint.setMaxMotorTorque(drive.brakeTorque * .30 * brakePower);
         this.frontJoint.enableMotor(false);
-      } else if (vel.x > 0.35) {
+      } else if (vel.x > .35 || (tuneBike && (this.brakeToStop || this.reverseHold < .23))) {
         // Active braking while moving forward
         this.rearJoint.enableMotor(true);
         this.rearJoint.setMotorSpeed(0);
@@ -967,45 +991,58 @@ export class PhysicsWorld {
     const pos = this.chassis.getPosition();
     const vel = this.chassis.getLinearVelocity();
 
+    this.landingCooldown = Math.max(0, this.landingCooldown - dt);
     const anyWheelGrounded = this.rearGroundContacts > 0 || this.frontGroundContacts > 0;
     if (!anyWheelGrounded) {
       this.wasAirborne = true;
       this.airTime += dt;
-      if (vel.y < this.preLandingVy) {
-        this.preLandingVy = vel.y;
-      }
+      // Capture velocity before the contact solver slows the bike.
+      this.approachVx = vel.x;
+      this.approachVy = vel.y;
     } else if (this.wasAirborne) {
-      const impactVy = Math.abs(this.preLandingVy);
-      if (impactVy > 2.4) {
-        this.pendingLandingStrength = Math.max(this.pendingLandingStrength, impactVy);
+      const roadAngle = this.roadAngleAt(pos.x);
+      const impact = Math.max(0, this.approachVx * Math.sin(roadAngle) - this.approachVy * Math.cos(roadAngle));
+      if (impact > 2.4 && this.landingCooldown === 0) {
+        this.pendingLandingStrength = Math.max(this.pendingLandingStrength, impact);
       }
       if (this.cfg.vehicleShape !== 'jeep' && !this.crashedReason && !this.finished &&
-        this.airTime >= .12 && impactVy >= .8 && vel.x > 2.5) {
-        const roadAngle = this.roadAngleAt(pos.x);
-        const error = Math.abs(normalizeAngle(this.chassis.getAngle() - roadAngle));
-        const normalImpact = impactVy * Math.cos(roadAngle) + vel.x * Math.sin(roadAngle);
+        this.airTime >= .12 && this.landingCooldown === 0 && impact >= .8 && vel.x > 2.5) {
+        const pitchError = normalizeAngle(this.chassis.getAngle() - roadAngle);
+        const error = Math.abs(pitchError);
         const suspension = this.cfg.motorcycle?.landingControl ?? 0;
-        const clean = error <= .28 + suspension * .11 && normalImpact < (this.track.cleanLandingImpactLimit ?? 8) * (1 + suspension);
-        this.landingEvent = { x: pos.x, quality: clean ? 'clean' : 'rough' };
+        const clean = error <= .28 + suspension * .11 && impact < (this.track.cleanLandingImpactLimit ?? 8) * (1 + suspension);
+        this.landingEvent = { x: pos.x, quality: clean ? 'clean' : 'rough', pitchError, airSeconds: this.airTime, timeMs: this.timing.elapsedMs };
+        // A short bounce on the same landing cannot erase a rough result.
+        this.landingCooldown = .58;
         if (!clean && error < (this.rider ? 1.10 : .86) && this.headGroundContacts === 0) {
           const retained = (this.rider ? .88 + .07 * suspension : .92) -
             Math.min(.12, Math.max(0, error - .28) * .22) * (1 - suspension);
-          const bodies = this.articulatedBodies.length ? this.articulatedBodies : [this.chassis, this.rearWheel, this.frontWheel];
-          for (const body of bodies) {
-            const speed = body.getLinearVelocity();
-            body.setLinearVelocity(Vec2(speed.x * retained, speed.y));
-          }
-          this.landingRecovery = .19;
+          this.landingRecovery = RECOVERY_SECONDS;
+          this.landingDrag = -Math.log(retained) / this.landingRecovery;
         }
       }
       this.wasAirborne = false;
       this.airTime = 0;
-      this.preLandingVy = 0;
     }
     if (this.landingRecovery > 0) {
-      this.landingRecovery = Math.max(0, this.landingRecovery - dt);
+      const firstContact = this.landingRecovery === RECOVERY_SECONDS;
+      const duration = Math.min(this.landingRecovery, dt);
+      this.landingRecovery -= duration;
       if (anyWheelGrounded) {
-        this.chassis.setAngularVelocity(this.chassis.getAngularVelocity() * Math.exp(-4 * dt));
+        // Dissipate forward speed over the suspension stroke. The tire solver
+        // owns the normal component, even on a steep downhill landing.
+        const slope = this.roadAngleAt(pos.x);
+        const tx = Math.cos(slope), ty = Math.sin(slope);
+        // Part of the energy is lost at contact, the rest as the suspension settles.
+        const impulse = firstContact ? .38 * RECOVERY_SECONDS : 0;
+        const loss = Math.max(0, tx * vel.x + ty * vel.y) *
+          (1 - Math.exp(-this.landingDrag * (impulse + .62 * duration)));
+        const bodies = this.articulatedBodies.length ? this.articulatedBodies : [this.chassis, this.rearWheel, this.frontWheel];
+        for (const body of bodies) {
+          const speed = body.getLinearVelocity();
+          body.setLinearVelocity(Vec2(speed.x - tx * loss, speed.y - ty * loss));
+        }
+        this.chassis.setAngularVelocity(this.chassis.getAngularVelocity() * Math.exp(-4 * duration));
       }
     }
 
@@ -1013,12 +1050,6 @@ export class PhysicsWorld {
 
     if (pos.y < this.cfg.crash.outOfBoundsY) {
       this.crashedReason = 'out_of_bounds';
-      return;
-    }
-
-    // Check finish x threshold as well as sensor
-    if (pos.x >= this.track.finishX) {
-      this.finished = true;
       return;
     }
 

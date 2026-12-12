@@ -122,7 +122,7 @@ jobs:
       - name: Verify and package the APK
         run: |
           mkdir -p apk
-          name="KavirSavar-1.4.2-test-${GITHUB_RUN_NUMBER}.apk"
+          name="KavirSavar-1.5.0-test-${GITHUB_RUN_NUMBER}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "apk/$name"
           python3 scripts/verify-development-apk.py --apk "apk/$name" --report apk/WEB-BUNDLE.json
           python3 - "apk/$name" <<'PY'
@@ -179,8 +179,9 @@ jobs:
         run: |
           tag="development-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           cat > /tmp/kavirsavar-development-notes.md <<EOF
-          Includes the 900 m Windcatcher Bend stage with layered scenery, dedicated road textures and its voiced Persian storyboard.
-          The redesigned launcher shows Arash on the teal number 17 motorcycle. The APK includes adaptive, round, rounded-square and themed resources, and the full-size artwork is attached.
+          Race the 332 m Central Desert time trial with three time gates, clean jump bonuses and separate personal records.
+          Try the revised motorcycle brakes, air control and landing feedback. The camera looks ahead to the landing zone, and the HUD shows progress, split differences and the village speed target.
+          Race timing now uses the front tire crossing the finish line. Raha drives on fixed physics steps across display refresh rates.
           The offline build includes music and Persian voice clips.
 
           Source branch: codex/development
@@ -193,4 +194,4 @@ jobs:
 
           This is the development game, separate from the original Google Studio main APK. The Studio app/ project is unchanged.
           EOF
-          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.4.2 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false
+          gh release create "$tag" apk/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "KavirSavar 1.5.0 - Standalone Android test APK ${GITHUB_RUN_NUMBER}" --notes-file /tmp/kavirsavar-development-notes.md --prerelease --latest=false

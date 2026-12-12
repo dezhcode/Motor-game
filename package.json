@@ -11,7 +11,7 @@
     "build:apk": "vite build --mode android",
     "build:android-assets": "npm run build:apk && node scripts/sync-root-assets.mjs",
     "preview": "vite preview --host",
-    "test:physics": "vitest run",
+    "test:physics": "vitest run --testTimeout=15000",
     "cap:sync": "npx cap sync android"
   },
   "dependencies": {

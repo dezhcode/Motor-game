@@ -1,9 +1,24 @@
-import { Assets, Rectangle, Texture } from 'pixi.js';
+import { Assets, Texture } from 'pixi.js';
 import { RACE_WHEEL, RIDER_SPRITE_FILES, type RiderSpriteKey } from '../bike/riderSpriteGeometry';
 import { PAINTED_ART, type PaintedArtKey } from './paintedManifest';
-import { ART_MANIFEST, type ArtKey } from './artManifest';
 
-export type GameArtwork = Record<ArtKey | RiderSpriteKey | PaintedArtKey | 'race-wheel-spin', Texture>;
+// DOM controls and dials load their own images. Keep them out of the permanent
+// Pixi texture cache, along with the unused prototype scenery.
+const domOnly = [
+  'plants', 'rock', 'speedFace', 'fuelFace', 'needle', 'plaque',
+  'brake_normal', 'brake_pressed', 'gas_normal', 'gas_pressed',
+  'motorcycleGauge', 'sportGauge', 'jeepGauge', 'buggyGauge', 'gaugeNeedle',
+  'motoBrake', 'motoBrakePressed', 'motoThrottle', 'motoThrottlePressed',
+] as const satisfies readonly PaintedArtKey[];
+type WorldKey = Exclude<PaintedArtKey, typeof domOnly[number]>;
+const worldKeys = (Object.keys(PAINTED_ART) as PaintedArtKey[])
+  .filter((key): key is WorldKey => !(domOnly as readonly PaintedArtKey[]).includes(key));
+const distantArt = new Set<WorldKey>([
+  'fridayCrowd', 'fridayFence', 'fridayRoadsideAtlas', 'villageOasis', 'villageWindcatchers',
+  'villageCaravanserai', 'bridgeRailing', 'bridgePlanks', 'coin', 'fuel', 'sign',
+  'layeredRock', 'leafBush', 'sageBush', 'dryGrass', 'sandstone', 'granite', 'pebbles',
+]);
+export type GameArtwork = Record<RiderSpriteKey | WorldKey | 'race-wheel-spin', Texture>;
 let artworkPromise: Promise<GameArtwork> | undefined;
 let progress = 0;
 const progressListeners = new Set<(ratio: number) => void>();
@@ -12,21 +27,12 @@ const progressListeners = new Set<(ratio: number) => void>();
 export function loadGameArtwork(onProgress?: (ratio: number) => void): Promise<GameArtwork> {
   if (onProgress) { progressListeners.add(onProgress); onProgress(progress); }
   if (!artworkPromise) {
-    const total = Object.keys(ART_MANIFEST).length + Object.keys(RIDER_SPRITE_FILES).length + Object.keys(PAINTED_ART).length;
+    const total = Object.keys(RIDER_SPRITE_FILES).length + worldKeys.length;
     let loaded = 0;
     const report = () => {
       progress = ++loaded / total;
       progressListeners.forEach(listener => listener(progress));
     };
-    const atlas = (Object.keys(ART_MANIFEST) as ArtKey[]).map(async (key) => {
-      const entry = ART_MANIFEST[key];
-      const url = new URL(`./assets/art/${entry.file}`, document.baseURI).href;
-      const full = await Assets.load<Texture>(url);
-      const { x, y, width, height } = entry.frame;
-      const texture = new Texture({ source: full.source, frame: new Rectangle(x, y, width, height) });
-      report();
-      return [key, texture] as const;
-    });
     const sprites = Object.entries(RIDER_SPRITE_FILES).map(async ([key, file]) => {
       const url = new URL(`./assets/art/${file}`, document.baseURI).href;
       const texture = await Assets.load<Texture>(url);
@@ -37,13 +43,18 @@ export function loadGameArtwork(onProgress?: (ratio: number) => void): Promise<G
       report();
       return [key, texture] as const;
     });
-    const painted = Object.entries(PAINTED_ART).map(async ([key, file]) => {
+    const painted = worldKeys.map(async key => {
+      const file = PAINTED_ART[key];
       const url = new URL(`./assets/art/${file}`, document.baseURI).href;
       const texture = await Assets.load<Texture>(url);
+      if (distantArt.has(key)) {
+        texture.source.autoGenerateMipmaps = true;
+        texture.source.scaleMode = 'linear';
+      }
       report();
       return [key, texture] as const;
     });
-    artworkPromise = Promise.all([...atlas, ...sprites, ...painted]).then(entries => {
+    artworkPromise = Promise.all([...sprites, ...painted]).then(entries => {
       const artwork = Object.fromEntries(entries) as GameArtwork;
       artwork['race-wheel-spin'] = makeSpinningWheelTexture(artwork['race-wheel']);
       return artwork;

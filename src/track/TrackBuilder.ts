@@ -1,3 +1,4 @@
+import { TIME_TRIAL_TRACK, GATE_BONUS_MS } from '../game/TimeTrial';
 import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
 import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
 import type { GameArtwork } from '../artwork/GameArtwork';
@@ -7,6 +8,7 @@ import type { DynamicPropSnapshot } from '../physics/PhysicsWorld';
 import { sampleTrackHeight, type TrackDefinition } from './desertTrackData';
 import type { CameraTransform } from '../camera/FollowCamera';
 import { createDynamicPropGraphic, createSawWheelGraphic, drawRoadSign } from './ObstacleGraphics';
+import { lowerBoundX } from './trackProfile';
 import { createPaintedTerrain } from './PaintedTerrain';
 import { createWoodenBridge } from './WoodenBridge';
 import { farShoulderOffset, groundedRockPlacement, ROAD_FAR_EDGE } from './roadDepth';
@@ -26,6 +28,9 @@ export class TrackRenderer {
   readonly riderLayer = new Container({ label: 'road:riders' });
   readonly foregroundDustLayer = new Container({ label: 'road:foreground-dust' });
   private readonly sky: Sprite;
+  private readonly haze: Sprite;
+  private firstPickup = 0;
+  private lastPickup = 0;
   private readonly villageHillside?: { village: Sprite; sand: Sprite };
   private readonly distantVillage?: Sprite;
   private readonly scenery = new Container();
@@ -76,10 +81,26 @@ export class TrackRenderer {
     }
     if (track.bridgeRavine) {
       this.woodenBridge = createWoodenBridge(track, track.bridgeRavine, art);
-      this.worldContainer.addChild(this.woodenBridge);
+
       this.escarpment = this.placeEscarpment();
       this.scenery.addChild(this.escarpment);
     }
+    // One narrow gradient, stretched over the scenery. Only the background
+    // and village catch the warm haze, leaving tires, track and pickups crisp.
+    const strip = document.createElement('canvas');
+    strip.width = 2;
+    strip.height = 128;
+    const ctx = strip.getContext('2d')!;
+    const gradient = ctx.createLinearGradient(0, 0, 0, strip.height);
+    gradient.addColorStop(0, 'rgba(52, 119, 158, .16)');
+    gradient.addColorStop(.34, 'rgba(255, 231, 179, .12)');
+    gradient.addColorStop(.61, 'rgba(255, 221, 158, .29)');
+    gradient.addColorStop(1, 'rgba(255, 211, 146, .05)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, strip.width, strip.height);
+    this.haze = new Sprite({texture: Texture.from(strip), label: 'desert:sun-haze'});
+    this.worldContainer.addChild(this.haze);
+    if (this.woodenBridge) this.worldContainer.addChild(this.woodenBridge);
     this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     if (this.windcatcherScenery) this.worldContainer.addChild(this.windcatcherScenery.foreground);
@@ -180,21 +201,52 @@ export class TrackRenderer {
   }
 
   setPickups(pickups: readonly Pickup[]): void {
+    this.firstPickup = this.lastPickup = 0;
     this.pickupStates=pickups;
     this.pickupLayer.removeChildren().forEach(s => s.destroy());this.pickupSprites.clear();
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
     for (const p of pickups) {
       const s = new Sprite(this.art[p.kind]);s.anchor.set(.5);s.height = p.kind === 'coin' ? 28 : 38;s.width = s.height * s.texture.width/s.texture.height;
+      s.visible = false;
       s.position.set(p.x*ppm, -p.y*ppm);this.pickupSprites.set(p.id,s);this.pickupLayer.addChild(s);
     }
   }
 
   syncPickups(pickups: readonly Pickup[]): void {
-    for (const p of pickups) { const s = this.pickupSprites.get(p.id);if(s)s.visible = !p.collected; }
+    for (let i = this.firstPickup; i < this.lastPickup; i++) {
+      const p = pickups[i];
+      this.pickupSprites.get(p.id)!.visible = !p.collected;
+    }
   }
 
   private buildMarkers(): void {
     const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+
+    if (this.track === TIME_TRIAL_TRACK) {
+      for (let i = 1; i <= 3; i++) {
+        const x = this.track.startX + (this.track.finishX - this.track.startX) * i / 4;
+        const post = new Container({ label: 'trial:gate-' + i });
+        const flag = new Graphics()
+          .rect(-2.5, -115, 5, 119).fill(0x623d28)
+          .rect(-1.5, -115, 1.8, 116).fill(0xd49c5e)
+          .circle(0, -116, 4).fill(0xffcf67).stroke({ color: INK, width: 1.5 })
+          .poly([1,-110, 59,-110, 50,-94, 59,-78, 1,-78]).fill(0x164349)
+          .stroke({ color: INK, width: 2 })
+          .poly([2,-109, 57,-109, 55,-105, 2,-105]).fill(0xfac365)
+          .poly([2,-82, 55,-82, 57,-79, 2,-79]).fill(0xfac365);
+        for (let j = 0; j < 6; j++) {
+          flag.rect(-3, -66 + j * 10, 6, 9).fill(j % 2 ? 0x21474b : 0xffca68);
+        }
+        const label = new Text({ text: '+' + GATE_BONUS_MS / 1000 + 's', resolution: 3,
+          style: { fontFamily: 'Ray, sans-serif', fontSize: 19, fontWeight: '900', fill: 0xffffde } });
+        label.anchor.set(.5);
+        label.position.set(26, -94);
+        post.addChild(flag, label);
+        post.position.set(x * ppm, this.roadsideBaseY(x));
+        this.scenery.addChild(post);
+        this.decorations.push(post);
+      }
+    }
 
     // Checkpoint loudspeaker poles
     const poleXs = this.track.checkpointPoleXs ?? [0.6, 158.5, 246.5];
@@ -296,6 +348,10 @@ export class TrackRenderer {
     this.sky.x = cam.viewportWidth / 2 + (this.sky.width - cam.viewportWidth) * (.45 - travel * .9);
     this.sky.y = cam.viewportHeight;
     const halfView = cam.viewportWidth / (2 * cam.scale);
+    const halfHeight = cam.viewportHeight / (2 * cam.scale);
+    this.haze.position.set(cam.worldX * 44 - halfView, -cam.worldY * 44 - halfHeight);
+    this.haze.width = halfView * 2;
+    this.haze.height = halfHeight * 2;
     const left = cam.worldX * 44 - halfView - 160, right = cam.worldX * 44 + halfView + 160;
     this.fridayVillage?.update(left, right, time);
     this.windcatcherScenery?.update(cam, left, right);
@@ -311,10 +367,16 @@ export class TrackRenderer {
       const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
       this.woodenBridge.visible = ravine.endX * ppm + 100 >= left && ravine.startX * ppm - 100 <= right;
     }
-    for(const pickup of this.pickupStates) {
-      const sprite=this.pickupSprites.get(pickup.id)!;
-      sprite.visible=!pickup.collected && sprite.x>=left && sprite.x<=right;
+    // Pickup arrays are ordered by x. Only touch sprites entering or leaving
+    // the view and the handful currently close enough to collect.
+    const first = lowerBoundX(this.pickupStates, left / PHYSICS_CONFIG.world.pixelsPerMeter);
+    const last = lowerBoundX(this.pickupStates, right / PHYSICS_CONFIG.world.pixelsPerMeter);
+    for (let i = this.firstPickup; i < this.lastPickup; i++) {
+      if (i < first || i >= last) this.pickupSprites.get(this.pickupStates[i].id)!.visible = false;
     }
+    this.firstPickup = first;
+    this.lastPickup = last;
+    this.syncPickups(this.pickupStates);
     for(const sprite of this.propSprites.values())sprite.visible=sprite.x>=left && sprite.x<=right;
     for(const saw of this.sawSprites)saw.graphic.visible=saw.graphic.x+100>=left && saw.graphic.x-100<=right;
     for (const sprite of this.decorations) sprite.visible = sprite.x >= left && sprite.x <= right;
@@ -345,5 +407,8 @@ export class TrackRenderer {
     }
   }
 
-  dispose(): void { this.terrain.dispose(); }
+  dispose(): void {
+    this.haze.texture.destroy(true);
+    this.terrain.dispose();
+  }
 }

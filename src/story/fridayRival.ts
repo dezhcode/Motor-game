@@ -1,5 +1,5 @@
 import type { ControlState } from '../input/InputManager';
-import { PhysicsWorld, type PhysicsSnapshot } from '../physics/PhysicsWorld';
+import { PhysicsWorld, type DriverState, type PhysicsSnapshot } from '../physics/PhysicsWorld';
 import { vehiclePhysics } from '../vehicles/vehicleCatalog';
 import { sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
 import { FRIDAY_TRACK } from './fridayTrack';
@@ -36,14 +36,21 @@ export class FridayRival {
     this.pose = this.world.step(0, coast, false);
   }
 
+  get finishMs(): number | undefined { return this.world.timing.finishMs; }
+
   step(dt: number, started: boolean): void {
-    if (this.pose.crashedReason || this.pose.chassis.x >= this.track.maxX - 2) return;
-    this.elapsed += started ? dt : 0;
-    this.controls = this.pose.finished ? fridayRunoffControls : started ? this.raceControls(this.pose) : coast;
-    this.pose = this.world.step(dt, this.controls, true, this.pose.finished);
+    if (!started || this.pose.crashedReason || this.pose.chassis.x >= this.track.maxX - 2) return;
+    if (this.pose.finished) this.controls = fridayRunoffControls;
+    this.pose = this.world.step(dt, this.controls, true, this.pose.finished, this.drive);
   }
 
-  private raceControls(snap: PhysicsSnapshot): ControlState {
+  private readonly drive = (state: DriverState, dt: number): ControlState => {
+    this.elapsed += dt;
+    this.controls = this.raceControls(state);
+    return this.controls;
+  };
+
+  private raceControls(snap: DriverState): ControlState {
     const air = !snap.frontGrounded && !snap.rearGrounded;
     const bridge = this.track.bridgeRavine;
     if (!this.heldAtCrest && snap.chassis.x >= (bridge ? bridge.startX - 6 : 128)) {

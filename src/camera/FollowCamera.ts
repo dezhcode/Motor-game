@@ -1,3 +1,4 @@
+import { sampleTrackHeight, type TrackDefinition } from '../track/desertTrackData';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 
 const RIDING_ZOOM = 2.27;
@@ -11,6 +12,7 @@ export interface CameraTransform {
 }
 
 export class FollowCamera {
+  private terrainLead = 0;
   private camX = 6;
   private camY = 2.5;
   private lookAheadX = 4.6;
@@ -30,12 +32,13 @@ export class FollowCamera {
 
   public reset(targetX: number, targetY: number): void {
     this.finishX = undefined;
+    this.terrainLead = 0;
     this.dynamicZoom = 1;
     this.lookAheadX = Math.min(4.8, this.viewportWidth * .225 / (PHYSICS_CONFIG.world.pixelsPerMeter * this.scale()));
     this.smoothVx = 0;
     this.smoothVy = 0;
     this.camX = targetX + this.lookAheadX;
-    this.camY = targetY + 0.7;
+    this.camY = targetY + .49;
     this.landingPulse = 0;
     this.landingPulseX = 0;
   }
@@ -58,7 +61,8 @@ export class FollowCamera {
     dt: number,
     vy = 0,
     grounded = true,
-    maxCenterX = Infinity
+    maxCenterX = Infinity,
+    track?: TrackDefinition
   ): CameraTransform {
     if (this.finishX !== undefined) {
       return {
@@ -77,13 +81,25 @@ export class FollowCamera {
     // Gently widen FOV at high speed or when descending through air so upcoming landing zones remain visible
     const speedFactor = Math.min(1, Math.max(0, (Math.abs(this.smoothVx) - 5.0) / 11.5));
     const descentFactor = !grounded && this.smoothVy < -1.5 ? Math.min(1, (-this.smoothVy - 1.5) / 8.0) : 0;
-    const targetZoom = 1 - Math.min(0.09, speedFactor * 0.06 + descentFactor * 0.03);
+    // Read the landing area ahead of the wheels. A small near/far blend
+    // avoids a camera snap as the bike crosses a sharp crest.
+    const forward = Math.max(0, Math.min(9, this.smoothVx * .68));
+    let rise = 0;
+    if (track && forward > 0) {
+      const road = sampleTrackHeight(track, targetX);
+      rise = .35 * sampleTrackHeight(track, targetX + forward * .45) +
+        .65 * sampleTrackHeight(track, targetX + forward) - road;
+    }
+    this.terrainLead += (Math.max(-.72, Math.min(.53, rise * .26)) - this.terrainLead) *
+      (1 - Math.exp(-5 * safeDt));
+    const gradeZoom = Math.min(.068, Math.abs(this.terrainLead) * .105);
+    const targetZoom = 1 - Math.min(.15, speedFactor * .078 + descentFactor * .04 + gradeZoom);
     this.dynamicZoom += (targetZoom - this.dynamicZoom) * (1 - Math.exp(-2.6 * safeDt));
 
     const scale = this.scale();
 
     // Keep rider comfortably in the left-center of any landscape screen while maximizing forward sightline
-    const maxLookAhead = (this.viewportWidth * 0.245) / (PHYSICS_CONFIG.world.pixelsPerMeter * scale);
+    const maxLookAhead = (this.viewportWidth * 0.235) / (PHYSICS_CONFIG.world.pixelsPerMeter * scale);
     const desiredLookAhead = Math.min(
       maxLookAhead,
       4.5 + Math.max(0, Math.min(6.2, this.smoothVx * 0.44))
@@ -96,14 +112,18 @@ export class FollowCamera {
       ? Math.max(-0.95, Math.min(0.35, this.smoothVy * 0.075))
       : Math.max(-0.35, Math.min(0.35, this.smoothVy * 0.04));
 
-    const desiredX = Math.min(targetX + this.lookAheadX, maxCenterX);
-    const desiredY = targetY + 0.75 + verticalLook;
+    // Compensate for smoothing lag so speed doesn't push the rider into the dials.
+    const desiredX = Math.min(targetX + this.lookAheadX + Math.max(0, this.smoothVx) * .078, maxCenterX);
+    const desiredY = targetY + .49 + verticalLook + this.terrainLead;
 
     const alphaX = 1 - Math.exp(-8.5 * safeDt);
     const alphaY = 1 - Math.exp(-3.6 * safeDt);
 
     this.camX += (desiredX - this.camX) * alphaX;
+    this.camX = Math.min(this.camX, targetX + this.viewportWidth * .283 / (scale * PHYSICS_CONFIG.world.pixelsPerMeter));
     this.camY += (desiredY - this.camY) * alphaY;
+    const visibleHeight = this.viewportHeight / (scale * PHYSICS_CONFIG.world.pixelsPerMeter);
+    this.camY = Math.max(targetY - visibleHeight * .135, Math.min(this.camY, targetY + visibleHeight * .102));
 
     if (this.landingPulse > 0.001 || this.landingPulseX > 0.001) {
       const decay = Math.exp(-16 * safeDt);

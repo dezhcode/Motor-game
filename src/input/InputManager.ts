@@ -102,7 +102,11 @@ export class InputManager {
     }
   };
 
-  constructor() {
+  constructor(attach = true) {
+    if (attach) this.attach();
+  }
+
+  public attach(): void {
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', this.handleKeyDown, { passive: false });
       window.addEventListener('keyup', this.handleKeyUp);

@@ -33,9 +33,10 @@ const stages = [
   unlockHint: string;
 }>;
 
-export function ModeMenu({ onBack, onGarage, onStory, onStart }: CampaignActions & {
+export function ModeMenu({ onBack, onGarage, onStory, onStart, onTimeTrial }: CampaignActions & {
   onStory: () => void;
   onStart: () => void;
+  onTimeTrial: () => void;
 }) {
   return (
     <>
@@ -44,15 +45,14 @@ export function ModeMenu({ onBack, onGarage, onStory, onStart }: CampaignActions
           <CampaignCover id="mode-story" />
           <h2><MenuIcon name="book" />داستانی</h2><p>فصل‌ها و مسابقه‌های آرش</p>
         </button>
-        {([
-          ['بی‌نهایت', 'تا جایی که سوخت داری بران', 'mode-endless', 'infinity'],
-          ['زمانی', 'قبل از پایان زمان به خط پایان برس', 'mode-timed', 'clock'],
-        ] as const).map(([title, description, art, icon]) => (
-          <article key={title} className="front-picture front-locked">
-            <CampaignCover id={art} /><span className="front-ribbon">به‌زودی</span>
-            <h2><MenuIcon name={icon} />{title}</h2><p>{description}</p>
-          </article>
-        ))}
+        <article className="front-picture front-locked">
+          <CampaignCover id="mode-endless" /><span className="front-ribbon">به‌زودی</span>
+          <h2><MenuIcon name="infinity" />بی‌نهایت</h2><p>تا جایی که سوخت داری بران</p>
+        </article>
+        <button type="button" className="front-picture front-trial" onClick={onTimeTrial}>
+          <CampaignCover id="mode-timed" /><span className="front-ribbon">۳ ایستگاه</span>
+          <h2><MenuIcon name="clock" />زمانی</h2><p>هر ایستگاه ۷ ثانیه بهت وقت می‌ده</p>
+        </button>
       </div>
       <footer className="front-footer">
         <div><MenuButton tone="amber" icon="play" onClick={onStart}>شروع مسیر</MenuButton><MenuButton onClick={onBack}>خانه</MenuButton></div>

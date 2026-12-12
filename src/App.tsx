@@ -23,6 +23,7 @@ import {
   PauseOverlay,
   RotatePromptOverlay,
   StoryReplayFinishOverlay,
+  TrialTimeout,
   TutorialCompletedOverlay,
   TutorialFailedOverlay,
 } from './ui/Overlays';
@@ -41,7 +42,7 @@ export const App: React.FC = () => {
   useBitmapGeometry(shellRef);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const pickupHostRef = useRef<HTMLDivElement | null>(null);
-  const inputManager = useMemo(() => new InputManager(), []);
+  const inputManager = useMemo(() => new InputManager(false), []);
   const engineRef = useRef<GameEngine | null>(null);
   const [artworkState, setArtworkState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [artworkProgress, setArtworkProgress] = useState(0);
@@ -169,6 +170,7 @@ export const App: React.FC = () => {
     let active = true;
     const startedAt = performance.now();
     let readyTimer: ReturnType<typeof setTimeout> | undefined;
+    inputManager.attach();
     const engine = new GameEngine(inputManager, setHud, (synced) => {
       if (active) setSettings(synced);
     }, setGarage);
@@ -265,6 +267,14 @@ export const App: React.FC = () => {
     if (!engineRef.current?.startFridayRace(replay)) return;
     setMenuScreen('story');
     void requestLandscapeAndFullscreenIfSupported();
+  };
+
+  const leaveRace = () => {
+    const fallback = hud.phase === 'paused' ? 'home' : 'garage';
+    const target = hud.mode === 'timed' ? 'modes' : hud.mode === 'story' ? 'story'
+      : hud.mode === 'bridge' || hud.mode === 'windcatcher' ? 'stages' : fallback;
+    setMenuScreen(target);
+    engineRef.current?.exitToStartMenu();
   };
 
   const handleRestart = () => {
@@ -395,12 +405,12 @@ export const App: React.FC = () => {
 
       {hud.phase === 'start' && menuScreen !== 'story' && !chapterVisible && !settingsOpen && (
         <StartOverlay
-          bestTimeMs={hud.bestTimeMs}
           tutorialDone={hud.tutorialDone}
           onStart={handleStart}
           onReplayStory={() => handleFridayRace(true)}
           onBridgeStory={handleOpenBridgeStory}
           onWindcatcherStory={handleOpenWindcatcherStory}
+          onTimeTrial={() => { void requestLandscapeAndFullscreenIfSupported(); engineRef.current?.startTimeTrial(); }}
           onTestVehicle={() => { void requestLandscapeAndFullscreenIfSupported(); engineRef.current?.startMainRace(); }}
           onOpenSettings={handleOpenSettings}
           onTutorial={handleReplayTutorial}
@@ -416,23 +426,26 @@ export const App: React.FC = () => {
       {hud.phase === 'paused' && !settingsOpen && (
         <PauseOverlay
           mode={hud.mode}
-          elapsedMs={hud.elapsedMs}
+          clockMs={hud.trial?.remainingMs ?? hud.elapsedMs}
           tutorialState={hud.tutorialState}
           onResume={handleResume}
           onRestart={handleRestart}
           onOpenSettings={handleOpenSettings}
           onSkipTutorial={handleSkipTutorial}
-          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'stages' : 'home'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={leaveRace}
         />
       )}
+
+      {hud.phase === 'timeout' && hud.trial && <TrialTimeout trial={hud.trial} onRetry={handleRestart}
+        onBack={leaveRace} />}
 
       {hud.phase === 'crashed' && !settingsOpen && (
         <CrashOverlay
           reason={hud.crashReason}
           progressRatio={hud.progressRatio}
-          exitLabel={hud.mode === 'story' ? 'بازگشت به داستان' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : undefined}
+          exitLabel={hud.mode === 'timed' ? 'انتخاب حالت' : hud.mode === 'story' ? 'بازگشت به داستان' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'بازگشت به مرحله‌ها' : undefined}
           onRetry={handleRestart}
-          onExitToMenu={() => { setMenuScreen(hud.mode === 'story' ? 'story' : (hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={leaveRace}
         />
       )}
 
@@ -467,7 +480,7 @@ export const App: React.FC = () => {
       {windcatcherFinished && !settingsOpen && (
         <WindcatcherChapter active={appActive && !showLoading && !isPortrait} muted={hud.muted}
           onToggleMute={handleToggleMute} onExit={handleExitWindcatcherResult} onRace={handleRestart}
-          result={{ elapsedMs: hud.elapsedMs, bestTimeMs: hud.bestTimeMs, isNewRecord: hud.isNewRecord,
+          result={{ elapsedMs: hud.elapsedMs, lastLapDeltaMs: hud.lastLapDeltaMs, bestTimeMs: hud.bestTimeMs, isNewRecord: hud.isNewRecord,
             entryKmh: hud.windcatcherResult?.entryKmh ?? null, cleanJump: hud.windcatcherResult?.cleanJump ?? false,
             prize: hud.windcatcherResult?.prize ?? 0 }} />
       )}
@@ -477,11 +490,13 @@ export const App: React.FC = () => {
           elapsedMs={hud.elapsedMs}
           bestTimeMs={hud.bestTimeMs}
           isNewRecord={hud.isNewRecord}
+          trial={hud.trial}
+          lastLapDeltaMs={hud.lastLapDeltaMs}
           bridgePlace={hud.mode === 'bridge' ? hud.racePlace : undefined}
           bridgeGoals={hud.mode === 'bridge' ? hud.bridgeGoals : undefined}
           onNextStage={hud.mode === 'bridge' ? handleOpenWindcatcherStory : undefined}
           onReplay={handleRestart}
-          onExitToMenu={() => { setMenuScreen((hud.mode === 'bridge' || hud.mode === 'windcatcher') ? 'stages' : 'garage'); engineRef.current?.exitToStartMenu(); }}
+          onExitToMenu={leaveRace}
         />
       )}
 

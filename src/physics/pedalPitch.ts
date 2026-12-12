@@ -14,7 +14,8 @@ export function pedalPitchTorque(throttle: boolean, brake: boolean, grounded: bo
 
 /** Rate control throughout the jump, even after the rear wheel reaches its RPM limit. */
 export function motorcycleAirPitch(throttle: boolean, brake: boolean, omega: number, pressure: number, inertia: number, engineResponse: number): number {
-  if (!throttle && !brake) return -omega * 3.4;
+  // A released pedal lets the rider arrest a correction without auto-leveling.
+  if (!throttle && !brake) return -Math.max(-120, Math.min(120, omega * inertia * 1.65));
   const direction = brake ? -1 : 1;
   const desired = direction * (brake ? 1.05 : 1.06 * Math.sqrt(engineResponse)) * pressure;
   const leverage = omega * direction < 0 ? 9.5 : 3.9;
