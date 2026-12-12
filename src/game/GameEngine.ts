@@ -597,7 +597,7 @@ export class GameEngine {
       this.dust.emitLandingSplash(rear, front, s.chassisVelX, feedback.dust, feedback.rough);
     }
     this.dust.update(dt, wind, road);
-    this.audio.updateEngine(throttle, brake, s.chassisVelX, !session.done, dt, s.rearGrounded, s.frontGrounded, s.chassisVelY);
+    this.updateEngineSound(s, rear, front, throttle, brake, leanDir, dt, !session.done);
     this.renderSnapshot(s, controls, dt, wind, rear, front);
     this.app?.renderer.render(this.app.stage);
     if (session.done) {
@@ -950,9 +950,6 @@ export class GameEngine {
       const radius = this.renderedConfig.wheels.radius;
       const rear = projectTirePatch(this.physics.ridingTrack, snap.rearWheel, radius, snap.rearGrounded);
       const front = projectTirePatch(this.physics.ridingTrack, snap.frontWheel, radius, snap.frontGrounded);
-      const rearOnSand = isLooseSurface(rear.surface);
-      const frontOnSand = isLooseSurface(front.surface);
-      const looseSand = rear.surface === 'sand' || front.surface === 'sand';
 
       if (this.mode === 'windcatcher' && this.timerStarted) this.updateWindcatcherDialogue(snap);
       const landing = snap.motorcycleLanding;
@@ -988,33 +985,13 @@ export class GameEngine {
       for (const hit of snap.brokenProps) this.dust.emitObstacleBreak(hit);
 
       const { throttleActive, brakeActive, leanDir } = resolveEffectiveControls(controls);
-      const carvingOnSand = ((rearOnSand || frontOnSand) && leanDir !== 0)
-        || (rearOnSand && throttleActive && snap.rearSlipMps > .22);
-
       this.dust.maybeEmitRollingDust({
         dt: clampedDt, rear, front, rearSlipMps: snap.rearSlipMps, speedX: snap.chassisVelX,
         throttle: throttleActive, brake: brakeActive, leanInput: leanDir,
         poweredMotorcycle: this.renderedConfig.motorcycle !== undefined,
       });
       if (!this.reducedMotion) this.dust.emitWindDrift(clampedDt, rear.surface ? rear : front, wind);
-      const audioFeedback = this.audio.updateEngine(
-        throttleActive,
-        brakeActive,
-        snap.chassisVelX,
-        true,
-        clampedDt,
-        snap.rearGrounded,
-        snap.frontGrounded,
-        snap.chassisVelY,
-        carvingOnSand,
-        {
-          onSand: rearOnSand || frontOnSand,
-          looseSand,
-          onWood: rear.surface === 'wood' || front.surface === 'wood',
-          onCobble: rear.surface === 'cobble' || front.surface === 'cobble',
-          rearSlip: snap.rearSlipMps,
-        }
-      );
+      const audioFeedback = this.updateEngineSound(snap, rear, front, throttleActive, brakeActive, leanDir, clampedDt, true);
       if (audioFeedback.justShiftedUp) this.haptics.onUpshift(audioFeedback.gear);
       this.updateRideExhaust(this.dust, clampedDt, snap, rear, throttleActive,
         audioFeedback.justShiftedUp, this.renderedConfig.vehicleShape === 'jeep');
@@ -1178,6 +1155,20 @@ export class GameEngine {
     return this.mode === 'windcatcher'
       ? sampleRideWind(x, this.animSec, exposure, 192, 390)
       : sampleRideWind(x, this.animSec, exposure);
+  }
+
+  private updateEngineSound(s: PhysicsSnapshot, rear: TirePatch, front: TirePatch,
+    throttle: boolean, brake: boolean, lean: number, dt: number, active: boolean) {
+    const rearOnSand = isLooseSurface(rear.surface);
+    const onSand = rearOnSand || isLooseSurface(front.surface);
+    const carving = (onSand && lean !== 0) || (rearOnSand && throttle && s.rearSlipMps > .22);
+    return this.audio.updateEngine(throttle, brake, s.chassisVelX, active, dt,
+      s.rearGrounded, s.frontGrounded, s.chassisVelY, carving, {
+        rearDriveRatio: s.rearDriveRatio, rearSlip: s.rearSlipMps, onSand,
+        looseSand: rear.surface === 'sand' || front.surface === 'sand',
+        onWood: rear.surface === 'wood' || front.surface === 'wood',
+        onCobble: rear.surface === 'cobble' || front.surface === 'cobble',
+      });
   }
 
   private updateRideExhaust(dust: DustSystem, dt: number, pose: PhysicsSnapshot, rear: TirePatch,
