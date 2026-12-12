@@ -44,7 +44,7 @@ export const BRIDGE_TRACK: TrackDefinition = {
   jumpZones: [BRIDGE_JUMP],
   bridgeRavine: bridge,
   paintedFinish: true,
-  checkpointPoleXs: [-1.8, 74, 300, 475, 650, 760],
+  checkpointPoleXs: [-1.8, 74, 300, 489, 650, 760],
   fuelRangeM: 100,
   softSandRanges: [[153, 223], [501, 559], [646, 684]],
   // Last coin to first coin of the next group is at least 150 m.

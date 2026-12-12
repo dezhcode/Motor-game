@@ -502,3 +502,13 @@
 @media (prefers-reduced-motion: reduce) {
   .painted-dashboard :is(.vehicle-gauge, .jump-readout) { transition: none; }
 }
+.gap-speed {
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-size: .86em;
+  font-weight: 900;
+  color: #fff5dd;
+  background: #10292edb;
+  white-space: nowrap;
+}
+.gap-speed small { font-size: .6em; color: #ffdb8d; }

@@ -4,6 +4,7 @@ import { finitePanoramaX, passingVillageX } from '../artwork/SceneryPlan';
 import type { GameArtwork } from '../artwork/GameArtwork';
 import { DESERT_PALETTE } from '../config/palette';
 import type { GraphicsQuality } from '../config/renderBudget';
+import { JumpMarkers } from './JumpMarkers';
 import { DesertLight } from './desertLight';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import type { DynamicPropSnapshot } from '../physics/PhysicsWorld';
@@ -30,6 +31,7 @@ export class TrackRenderer {
   readonly riderLayer = new Container({ label: 'road:riders' });
   readonly foregroundDustLayer = new Container({ label: 'road:foreground-dust' });
   private readonly light: DesertLight;
+  private readonly jumps: JumpMarkers;
   private firstPickup = 0;
   private lastPickup = 0;
   private readonly villageHillside?: { village: Sprite; sand: Sprite };
@@ -99,7 +101,8 @@ export class TrackRenderer {
     }
     this.worldContainer.addChild(this.light.veil);
     if (this.woodenBridge) this.worldContainer.addChild(this.woodenBridge);
-    this.worldContainer.addChild(this.scenery, this.markers, this.terrain.root);
+    this.jumps = new JumpMarkers(track, x => this.roadsideBaseY(x));
+    this.worldContainer.addChild(this.scenery, this.markers, this.jumps.root, this.terrain.root);
     if (this.fridayVillage) this.worldContainer.addChild(this.fridayVillage.roadsideForeground);
     if (this.windcatcherScenery) this.worldContainer.addChild(this.windcatcherScenery.foreground);
     this.worldContainer.addChild(this.light.grade, this.obstacleLayer, this.rideEffectLayer,
@@ -147,9 +150,14 @@ export class TrackRenderer {
     };
     const step = this.track.bridgeRavine || this.windcatcherScenery ? 8.8 : 5.3;
     for (let x = this.track.startX + 5, i = 0; x < this.track.finishX - 2; x += step, i++) {
+      // Leave a clean silhouette against the sky at each takeoff.
+      if (this.track.jumpZones?.some(zone => Math.abs(x - zone.takeoffX) < 3.7)) continue;
       put(bushes[i%3], x, 23+(i*13%24));
       put(rocks[i%4], x+1.6, 22+(i*17%32));
-      if (!this.fridayVillage && !this.windcatcherScenery && i % 5 === 2) put('warningSign', x + 3.5, 42);
+      if (!this.fridayVillage && !this.windcatcherScenery && i % 5 === 2 &&
+        !this.track.jumpZones?.some(zone => x + 3.5 > zone.takeoffX - 6 && x + 3.5 < zone.landingEndX)) {
+        put('warningSign', x + 3.5, 42);
+      }
     }
     if (this.windcatcherScenery) {
       for (const [x, width] of [[170, 97], [194, 91], [214, 69], [233, 88], [261, 117], [279, 104], [295, 76], [330, 112], [405, 91], [450, 53], [472, 67], [498, 86], [680, 101], [754, 121], [811, 93]] as const) {
@@ -355,6 +363,7 @@ export class TrackRenderer {
     this.fridayVillage?.update(left, right, time);
     this.windcatcherScenery?.update(cam, left, right, baseline);
     this.terrain.updateView(left,right);
+    this.jumps.update(left, right, reducedMotion || quality === 'low' ? 0 : time);
     const escarpment = this.escarpment;
     if (escarpment) {
       const { startX, lastX, parallax } = ESCARPMENT;
@@ -407,6 +416,7 @@ export class TrackRenderer {
   }
 
   dispose(): void {
+    this.jumps.dispose();
     this.light.dispose();
     this.terrain.dispose();
   }

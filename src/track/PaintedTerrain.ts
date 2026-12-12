@@ -3,6 +3,7 @@ import type { GameArtwork } from '../artwork/GameArtwork';
 import { PHYSICS_CONFIG } from '../config/physicsConfig';
 import { sampleTrackHeight, type TrackDefinition } from './desertTrackData';
 import { farShoulderOffset, ROAD_FAR_EDGE, ROAD_NEAR_EDGE, ROAD_TILE_WIDTH } from './roadDepth';
+import { landingFlags } from '../camera/jumpView';
 import { lowerBoundX, terrainProfile } from './trackProfile';
 
 const CHUNK_WIDTH = 640;
@@ -171,6 +172,65 @@ function makeBandSprite(canvas: HTMLCanvasElement, left: number, top: number, re
   return sprite;
 }
 
+/** Project the light onto the same continuous path used by the tires. Paint
+ * once per chunk, including the gutter, instead of stamping sprites per frame. */
+function paintRoadLight(ctx: CanvasRenderingContext2D, path: Point[], left: number, right: number,
+  track: TrackDefinition, heightAt: (x: number) => number) {
+  const ppm = PHYSICS_CONFIG.world.pixelsPerMeter;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.lineJoin = 'round';
+  for (const [offset, width, color] of [
+    [27.5, 3.4, '#64293672'], [25.8, 1.55, '#ffdc95cf'], [-13.3, 1.65, '#ffe3a7b5'],
+  ] as const) {
+    ctx.beginPath();
+    for (const point of path) ctx.lineTo(point.x, point.y + offset);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  const shadow = (x: number, width: number) => {
+    const post = x * ppm;
+    if (post < left - 10 || post > right + 48) return;
+    const start = farShoulderOffset(post) + 2;
+    ctx.beginPath();
+    for (let i = 0; i <= 8; i++) {
+      const px = post - 4.5 * i;
+      ctx.lineTo(px, heightAt(px) + start + (22 - start) * i / 8);
+    }
+    ctx.lineWidth = width * 1.8;
+    ctx.strokeStyle = '#59314c13';
+    ctx.stroke();
+    ctx.lineWidth = width;
+    ctx.strokeStyle = '#4f243e39';
+    ctx.stroke();
+  };
+  for (const x of track.checkpointPoleXs ?? []) shadow(x, 6);
+  for (const f of track.roadFeatures ?? []) if (f.kind === 'sign') shadow(f.startX, 4);
+  for (const zone of track.jumpZones ?? []) {
+    const [near, far] = landingFlags(zone);
+    shadow(zone.takeoffX - 1.25, 4);
+    shadow(near, 4);
+    shadow(far, 4);
+    if (near * ppm > right + 3 || far * ppm < left - 3) continue;
+    // Offset the three chevrons toward the near shoulder, below the tire line.
+    for (let i = 0; i < 3; i++) {
+      const x = (near + .38) * ppm + 27 * i;
+      ctx.beginPath();
+      for (const [dx, dy] of [[-5, -6], [3, -6], [10, 0], [3, 6], [-5, 6], [2, 0]]) {
+        ctx.lineTo(x + dx, heightAt(x + dx) + 10 + dy);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = '#fff0be';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.fillStyle = '#19796b';
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function paintFinishMark(ctx: CanvasRenderingContext2D, finishX: number, heightAt: (x: number) => number) {
   const rows = 7;
   const point = (row: number, column: number): Point => {
@@ -311,6 +371,7 @@ export function createPaintedTerrain(track: TrackDefinition, art: GameArtwork) {
     };
     if (sand) paintMaterial(sand, track.softSandRanges ?? [], villageRoad ? 6 : 5);
     if (cobble) paintMaterial(cobble, track.cobbleRanges ?? [], 8);
+    paintRoadLight(surfaceCtx, path, left, right, track, heightAt);
     if (openSpan && openSpan.left < right + 1 && openSpan.right > left - 1) {
       surfaceCtx.clearRect(openSpan.left, surfaceTop, openSpan.right - openSpan.left, surfaceBottom - surfaceTop);
     }
