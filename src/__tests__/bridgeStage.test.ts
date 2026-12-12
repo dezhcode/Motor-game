@@ -1,3 +1,4 @@
+import { rideJump } from './testRider';
 import { describe, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { loadBestTimeMs, saveBestTimeIfFaster } from '../storage/bestTimeStorage';
@@ -39,7 +40,7 @@ describe('wooden bridge stage', () => {
     let rahaFinish = 0;
     for (let frame = 0; frame < 60 * 120; frame++) {
       if (!snap.finished && !snap.crashedReason) {
-        const controls = pickups.fuel > 0 ? gas : { ...gas, throttle: false, anyActive: false };
+        const controls = pickups.fuel > 0 ? rideJump(snap, gas) : { ...gas, throttle: false, anyActive: false };
         snap = player.step(1 / 60, controls, true);
         pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, controls.throttle, true);
       }
@@ -60,7 +61,8 @@ describe('wooden bridge stage', () => {
   });
 
   it('rewards a controlled landing after the mountain and lets the upgraded starter beat Raha', () => {
-    const run = (engine: number, adjustPitch: boolean) => {
+    const run = (engine: number, technique: 'hold' | 'late' | 'controlled') => {
+      const adjustPitch = technique === 'controlled';
       const player = new PhysicsWorld(BRIDGE_TRACK, vehiclePhysics('motorcycle', {
         engine, suspension: 1, tires: 1, fuel: 1,
       }));
@@ -70,6 +72,7 @@ describe('wooden bridge stage', () => {
       let snap = player.step(0, gas, false);
       let landing;
       let landingSpeed = 0;
+      let landedAt = -1;
       for (let frame = 1; frame <= 60 * 100; frame++) {
         const x = snap.chassis.x;
         const ridingJump = adjustPitch && x >= BRIDGE_JUMP.takeoffX - 19 && x < BRIDGE_JUMP.landingEndX + 2;
@@ -80,30 +83,36 @@ describe('wooden bridge stage', () => {
           : projectedPitch > -.12);
         const throttle = pickups.fuel > 0 && (!ridingJump || (grounded
           ? snap.chassisVelX < 11 : projectedPitch < -.24));
-        snap = player.step(1 / 60, { ...gas, throttle, brake, anyActive: throttle || brake }, true);
-        pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, throttle, true);
+        const input = { ...gas, throttle, brake, anyActive: throttle || brake };
+        const pedals = technique === 'late' ? rideJump(snap, input, .46) : input;
+        snap = player.step(1 / 60, pedals, true);
+        pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, pedals.throttle, true);
         const contact = snap.motorcycleLanding;
         if (contact && contact.x >= BRIDGE_JUMP.landingStartX && contact.x <= BRIDGE_JUMP.landingEndX) {
           landing = contact.quality;
-          landingSpeed = snap.chassisVelX;
+          landedAt = frame;
         }
+        // Compare the penalty after the suspension finishes absorbing the impact.
+        if (landedAt >= 0 && frame === landedAt + 15) landingSpeed = snap.chassisVelX;
         rival.step(1 / 60, true);
         if (snap.finished || snap.crashedReason) {
           return { landing, landingSpeed, time: frame * 1000 / 60,
-            finished: snap.finished, ahead: !rival.pose.finished };
+            finished: snap.finished, crash: snap.crashedReason, ahead: !rival.pose.finished };
         }
       }
       throw new Error('Bridge course timed out');
     };
 
-    const fullThrottle = run(1, false);
-    expect(fullThrottle).toMatchObject({ finished: true, landing: 'rough' });
-    const controlled = run(1, true);
+    const fullThrottle = run(1, 'hold');
+    expect(fullThrottle).toMatchObject({ finished: false, crash: 'head_impact' });
+    const rough = run(1, 'late');
+    expect(rough).toMatchObject({ finished: true, landing: 'rough' });
+    const controlled = run(1, 'controlled');
     expect(controlled).toMatchObject({ finished: true, landing: 'clean' });
-    expect(controlled.landingSpeed).toBeGreaterThan(fullThrottle.landingSpeed + 1);
+    expect(controlled.landingSpeed).toBeGreaterThan(rough.landingSpeed + 1);
     expect(controlled.time).toBeLessThan(BRIDGE_TIME_TARGET_MS);
-    expect(run(2, true)).toMatchObject({ finished: true, landing: 'clean', ahead: true });
-  }, 15_000); // Three complete two-rider races at 120 Hz.
+    expect(run(2, 'controlled')).toMatchObject({ finished: true, landing: 'clean', ahead: true });
+  }, 15_000); // Four two-rider runs at 120 Hz.
 
   it('rotates roadside rocks with the incline and embeds both edges in the shoulder', () => {
     for (const slope of [-.45, .35]) {

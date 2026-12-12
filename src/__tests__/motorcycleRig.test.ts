@@ -45,7 +45,7 @@ describe('articulated motorcycle rider', () => {
     expect(tuned.rearDampingRatio).toBeGreaterThan(config.suspension.rearDampingRatio);
   });
 
-  it('keeps the motorcycle airborne longer without increasing flat-road speed', () => {
+  it('shortens float time while retaining a little lift and the same flat-road speed', () => {
     const standard: typeof config = {
       ...config, motorcycle: { ...config.motorcycle!, airborneGravityScale: 1 },
     };
@@ -57,7 +57,9 @@ describe('articulated motorcycle rider', () => {
       }
       throw new Error('Bike did not land');
     };
-    expect(contactFrame(config)).toBeGreaterThan(contactFrame(standard) + 2);
+    const previous = { ...config, motorcycle: { ...config.motorcycle!, airborneGravityScale: .85 } };
+    expect(contactFrame(config)).toBeGreaterThan(contactFrame(standard));
+    expect(contactFrame(config)).toBeLessThan(contactFrame(previous));
 
     const groundSpeed = (tune: typeof config) => {
       const ride = new PhysicsWorld(flat, tune);

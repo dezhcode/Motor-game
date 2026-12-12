@@ -1,3 +1,4 @@
+import { rideJump } from './testRider';
 import { describe, expect, it, vi } from 'vitest';
 import { cheerStrength, roadCue } from '../game/RoadChoice';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
@@ -26,11 +27,12 @@ function run(track: TrackDefinition, slow: boolean, hz = 60, until = track.finis
     const ease = slow && snap.chassis.x >= gate - 10 && snap.chassis.x < choiceEnd;
     const brake = ease && snap.chassisVelX > 4.9;
     const throttle = items.fuel > 0 && (!ease || snap.chassisVelX < 4.3);
-    snap = player.step(1 / hz, { ...gas, brake, throttle, anyActive: throttle || brake }, true);
+    const pedals = rideJump(snap, { ...gas, brake, throttle, anyActive: throttle || brake });
+    snap = player.step(1 / hz, pedals, true);
     const { x, y } = snap.chassis;
     if (!player.atFork) routes.add(player.ridingTrack);
     items.setRoad(player.ridingTrack);
-    for (const p of items.update(1 / hz, x, y, throttle, true)) if (p.kind === 'coin') total += p.amount;
+    for (const p of items.update(1 / hz, x, y, pedals.throttle, true)) if (p.kind === 'coin') total += p.amount;
     if (x >= QANAT.floorStartX && x < QANAT.floorEndX && (snap.frontGrounded || snap.rearGrounded)) floor = true;
     if (Math.abs(x - CARAVAN.sunX) < .5 && y < 1.25 && snap.rearGrounded) underBridge = true;
     seconds += 1 / hz;

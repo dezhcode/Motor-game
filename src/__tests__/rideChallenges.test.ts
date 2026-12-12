@@ -1,3 +1,4 @@
+import { rideJump } from './testRider';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { challenges, loadBook, logActivity, nextFriday, readBook, selectPaint, toggleGhost, weekIndex } from '../game/FridayChallenges';
 import { JumpMemory } from '../game/JumpPractice';
@@ -28,7 +29,7 @@ describe('solver-based riding skills', () => {
     const w = new PhysicsWorld(course, vehiclePhysics('motorcycle'));
     w.onRideStep = t => skills.step(t);
     for (let i = 0; i < 40 * fps; i++) {
-      const s = w.step(1 / fps, gas, true);
+      const s = w.step(1 / fps, gas, true, false, s => s.chassis.x > 150 ? rideJump(s,gas) : gas);
       if (s.finished || s.crashedReason) break;
     }
     return { list, score: skills.snapshot().score, coins: skills.snapshot().coins };
@@ -92,7 +93,7 @@ describe('jump practice and personal shadow', () => {
       xs.push(t.chassis.x);
     };
     for (let i = 0; i < 1200; i++) {
-      const s = w.step(1/30, gas, true);
+      const s = w.step(1/30, gas, true, false, s => cfg.motorcycle ? rideJump(s,gas) : gas);
       if (s.finished || s.crashedReason) break;
     }
     const finish = w.timing.finishMs!;

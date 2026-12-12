@@ -1,3 +1,4 @@
+import { rideJump } from './testRider';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceFridayScene, buyFridaySuspension, creditRideCoins, finishFirstFridayRace,
@@ -60,8 +61,9 @@ describe('Dusty Fridays', () => {
     let snap = player.step(0, gas, false);
     let jumped = false;
     for (let frame = 0; frame < 1350; frame++) {
-      if (!snap.finished) snap = player.step(1 / 60, gas, true);
-      pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, true, true);
+      const pedals = rideJump(snap, gas);
+      if (!snap.finished) snap = player.step(1 / 60, pedals, true);
+      pickups.update(1 / 60, snap.chassis.x, snap.chassis.y, pedals.throttle, true);
       if (snap.chassis.x > 133 && snap.chassis.x < 149 && !snap.rearGrounded && !snap.frontGrounded)
         jumped = true;
       rival.step(1 / 60, true);

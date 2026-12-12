@@ -1,3 +1,4 @@
+import { rideJump } from './testRider';
 import { describe, expect, it, vi } from 'vitest';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { FridayRival } from '../story/fridayRival';
@@ -34,11 +35,13 @@ function ride(useLowRoute: boolean, balanceJump = false, manageEntry = false, le
       (approachingVillage && snap.chassisVelX > 8.6);
     const throttle = fuel.fuel > 0 && !brake && (!slowing || snap.chassisVelX < 4.3) &&
       (!approachingVillage || snap.chassisVelX < 8.1);
-    snap = world.step(step, { ...neutral, throttle, brake, anyActive: throttle || brake }, true);
+    const controls = { ...neutral, throttle, brake, anyActive: throttle || brake };
+    const pedals = rideJump(snap, controls, balanceJump ? .02 : .12);
+    snap = world.step(step, pedals, true);
     if (entryKmh === null && x < WINDCATCHER_VILLAGE_ENTRY.x && snap.chassis.x >= WINDCATCHER_VILLAGE_ENTRY.x) {
       entryKmh = Math.max(0, snap.chassisVelX) * 3.6;
     }
-    const found = fuel.update(step, snap.chassis.x, snap.chassis.y, throttle, true);
+    const found = fuel.update(step, snap.chassis.x, snap.chassis.y, pedals.throttle, true);
     if (!approachAt && snap.chassis.x >= QANAT.lipX - 10) approachAt = frames * step;
     if (!leftQanatAt && snap.chassis.x >= QANAT.fuelX + 1) leftQanatAt = frames * step;
     if (snap.chassis.x >= QANAT.floorStartX && snap.chassis.x <= QANAT.floorEndX) {

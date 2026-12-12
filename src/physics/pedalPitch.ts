@@ -12,15 +12,22 @@ export function pedalPitchTorque(throttle: boolean, brake: boolean, grounded: bo
   return Math.max(-90 * torqueScale, Math.min(90 * torqueScale, torque));
 }
 
-/** Rate control throughout the jump, even after the rear wheel reaches its RPM limit. */
-export function motorcycleAirPitch(throttle: boolean, brake: boolean, omega: number, pressure: number, inertia: number, engineResponse: number): number {
-  // A released pedal lets the rider arrest a correction without auto-leveling.
-  if (!throttle && !brake) return -Math.max(-120, Math.min(120, omega * inertia * 1.65));
+/** Positive angular velocity raises the front. Both pedals supply torque,
+ * never an angle correction. Letting go preserves the current attitude. */
+export function motorcycleAirPitch(throttle: boolean, brake: boolean, omega: number,
+  pressure: number, inertia: number, engineResponse: number, flightSec: number, clearance: number): number {
+  if (!throttle && !brake) return -omega * inertia * 2.45;
   const direction = brake ? -1 : 1;
-  const desired = direction * (brake ? 1.05 : 1.06 * Math.sqrt(engineResponse)) * pressure;
-  const leverage = omega * direction < 0 ? 9.5 : 3.9;
-  const torque = (desired - omega) * inertia * leverage;
-  return Math.max(-570, Math.min(570, torque));
+  // Let the suspension unload before the full leverage of the pedals comes in.
+  const t = Math.max(0, Math.min(1, (flightSec - .07) / .28));
+  const space = Math.max(0, Math.min(1, (clearance - .18) / .42));
+  const lift = t * t * (3 - 2 * t) * space * space * (3 - 2 * space);
+  const fullRate = brake ? 4.05 : 5.25 * Math.min(1.14, Math.sqrt(engineResponse));
+  const target = direction * (.92 + (fullRate - .92) * lift) * pressure;
+  const reversing = direction * omega < 0;
+  const response = reversing ? 14 + 8 * lift : 6 + 6 * lift;
+  const limit = reversing ? 2450 : 1760;
+  return Math.max(-limit, Math.min(limit, (target - omega) * inertia * response));
 }
 
 /** Temporary drive-induced load transfer. Fade with speed and as the front rises. */

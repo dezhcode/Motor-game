@@ -83,6 +83,8 @@ export interface PhysicsSnapshot {
   rearGrounded: boolean;
   frontGrounded: boolean;
   rearSlipMps: number;
+  /** Driven wheel speed relative to the frame, normalized by the loaded drive speed. */
+  rearDriveRatio?: number;
   chassisGrounded: boolean;
   justLandedStrength: number;
   motorcycleLanding?: MotorcycleLanding;
@@ -175,6 +177,7 @@ export class PhysicsWorld {
   private brakeToStop = false;
   private reverseHold = 0;
   private airTime = 0;
+  private airClearance = 0;
   private landingRecovery = 0;
   private landingEvent?: MotorcycleLanding;
   private throttlePressure = 0;
@@ -223,6 +226,7 @@ export class PhysicsWorld {
     this.reverseHold = 0;
     this.brakeToStop = false;
     this.airTime = 0;
+    this.airClearance = 0;
     this.landingRecovery = 0;
     this.landingEvent = undefined;
     this.throttlePressure = this.brakePressure = 0;
@@ -760,6 +764,9 @@ export class PhysicsWorld {
       rearGrounded: this.rearGroundContacts > 0,
       frontGrounded: this.frontGroundContacts > 0,
       rearSlipMps,
+      rearDriveRatio: this.cfg.motorcycle ? Math.max(0,
+        (this.chassis.getAngularVelocity() - this.rearWheel.getAngularVelocity()) /
+          this.cfg.drive.targetWheelOmega) : undefined,
       chassisGrounded: this.chassisGroundContacts > 0,
       justLandedStrength: landing,
       motorcycleLanding,
@@ -859,7 +866,7 @@ export class PhysicsWorld {
   private applyTerrainFollow(): void {
     const strength = this.cfg.motorcycle?.terrainFollow ?? 0;
     const airborneScale = this.cfg.motorcycle?.airborneGravityScale ?? 1;
-    if (!strength && airborneScale === 1) return;
+    if (!this.cfg.motorcycle) return;
     const gap = (wheel: Body) => {
       const { x, y } = wheel.getPosition();
       return y - this.cfg.wheels.radius - sampleTrackHeight(this.track, x);
@@ -867,6 +874,9 @@ export class PhysicsWorld {
     const gapAboveRoad = Math.min(gap(this.frontWheel), gap(this.rearWheel));
     const gapBlend = Math.max(0, Math.min(1, (gapAboveRoad - .065) / .42));
     const airborne = !this.rearGroundContacts && !this.frontGroundContacts;
+    // Remember the free space achieved by both tires. A brief hop over a
+    // ripple has less leverage, but descending never steals a correction.
+    this.airClearance = airborne ? Math.max(this.airClearance, gapAboveRoad) : 0;
     const jumpBlend = airborne ? gapBlend * gapBlend * (3 - 2 * gapBlend) : 0;
     const nearRoad = 1 - Math.max(0, Math.min(1, (gapAboveRoad - .09) / .56));
 
@@ -997,11 +1007,11 @@ export class PhysicsWorld {
       // loose sand. Ease into the shorter effective gearing at both edges.
       const drift = this.track.deepSand;
       const depth = drift && rearGrounded ? Math.max(0, Math.min(1, (x - drift[0]) / 5, (drift[1] - x) / 5)) : 0;
-      const targetOmega = tuneBike && !grounded
-        ? drive.targetWheelOmega * (1.035 + .105 * (engineResponse - 1))
+      const targetOmega = tuneBike && !rearGrounded
+        ? drive.targetWheelOmega * (1.24 + .105 * (engineResponse - 1))
         : Math.max(0, Math.min(drive.targetWheelOmega * (1 - .21 * depth), looseTarget));
       this.rearJoint.setMotorSpeed(-targetOmega);
-      if (tuneBike && !grounded && this.rearJoint instanceof RevoluteJoint) {
+      if (tuneBike && !rearGrounded && this.rearJoint instanceof RevoluteJoint) {
         // Opening the throttle must never slow an already faster wheel at takeoff.
         this.rearJoint.enableMotor(this.rearJoint.getJointSpeed() > -targetOmega);
       }
@@ -1012,7 +1022,7 @@ export class PhysicsWorld {
       const wheelieLoad = tuneBike && rearGrounded && !this.frontGroundContacts
         ? Math.max(0, Math.min(1, (pitchToRoad - .16) / .20)) : 0;
       this.rearJoint.setMaxMotorTorque(drive.maxMotorTorque * throttlePower * powerBand * (1 - .62 * wheelieLoad) *
-        (tuneBike && !grounded ? .44 : 1));
+        (tuneBike && !rearGrounded ? .44 : 1));
       this.frontJoint.enableMotor(false);
     } else {
       this.rearJoint.enableMotor(true);
@@ -1035,7 +1045,7 @@ export class PhysicsWorld {
       }
     } else if (tuneBike && !grounded) {
       this.chassis.applyTorque(motorcycleAirPitch(driving, braking, omega,
-        braking ? brakePower : throttlePower, this.chassis.getInertia(), engineResponse), true);
+        braking ? brakePower : throttlePower, this.chassis.getInertia(), engineResponse, this.airTime, this.airClearance), true);
     } else {
       // The game keeps limited pitch help for two-pedal play. Landings and
       // contacts still resolve in Planck, and the rider reacts through joints.
@@ -1090,6 +1100,7 @@ export class PhysicsWorld {
       }
       this.wasAirborne = false;
       this.airTime = 0;
+      this.airClearance = 0;
     }
     if (this.landingRecovery > 0) {
       const firstContact = this.landingRecovery === RECOVERY_SECONDS;
