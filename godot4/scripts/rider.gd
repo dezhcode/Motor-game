@@ -117,6 +117,7 @@ func _dust() -> CPUParticles3D:
 	d.amount=26
 	d.lifetime=.69
 	d.local_coords=false
+	d.visibility_aabb=AABB(Vector3(-24,-2,-24),Vector3(48,8,48))
 	d.direction=Vector3(-1,.5,0)
 	d.gravity=Vector3(0,.45,0)
 	d.spread=38
@@ -125,21 +126,11 @@ func _dust() -> CPUParticles3D:
 	d.scale_amount_min=.37
 	d.scale_amount_max=1.4
 	var ramp:=Gradient.new()
-	ramp.colors=PackedColorArray([Color(1,.74,.42,.29),Color(.97,.75,.51,0)])
+	ramp.colors=PackedColorArray([Color(1,.74,.42,.17),Color(.97,.75,.51,0)])
 	d.color_ramp=ramp
-	var grad:=GradientTexture2D.new()
-	grad.width=64; grad.height=64; grad.fill=GradientTexture2D.FILL_RADIAL
-	grad.fill_from=Vector2(.5,.5); grad.fill_to=Vector2(1,.5)
-	var g:=Gradient.new()
-	g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0)])
-	grad.gradient=g
 	var q:=QuadMesh.new()
-	var m:=StandardMaterial3D.new()
-	m.albedo_texture=grad
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo=true
-	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES
+	var m:=ShaderMaterial.new()
+	m.shader=preload("res://shaders/dust.gdshader")
 	q.material=m;d.mesh=q
 	add_child(d)
 	return d
@@ -242,5 +233,6 @@ func pose(i:int,b:Bike,t:float,fp:=false,hide:=false,smoke:=true) -> void:
 	var side:=(forward.x).cross(up).normalized()
 	shadows[i].transform=Transform3D(Basis(up.cross(side),up,side),Vector3(b.x,soil+.045,b.z))
 	shadows[i].material_override.set_shader_parameter("strength",1.-smoothstep(.06,1.6,b.y-soil))
-	trails[i].transform=Transform3D(forward,b.pos-forward.x*.92+Vector3.UP*.11)
+	trails[i].position=b.pos-forward.x*.92+Vector3.UP*.13
+	trails[i].direction=-forward.x+Vector3.UP*.54
 	trails[i].emitting=smoke and b.grounded and b.v>2

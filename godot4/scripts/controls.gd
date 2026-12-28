@@ -134,7 +134,7 @@ func home(g) -> void:
 	txt("کویرسوار",32,-265,20,196,62,1,0,GOLD).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	panel(-157,85,86,5,1,0,HOT,2)
 	txt("مرحلهٔ ۰۱    /    رقابت با "+NAMES[1-g.pilot],25,-555,-163,485,55,1,.5,GOLD).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var title:=txt("جمعه‌های خاکی",68,-630,-105,561,122,1,.5)
+	var title:=txt("جمعه‌های خاکی",63,-630,-105,561,122,1,.5)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	title.add_theme_color_override("font_shadow_color",Color("#140c08a6"))
 	title.add_theme_constant_override("shadow_offset_y",4)
@@ -194,7 +194,7 @@ func overlay(g) -> void:
 	if prefs:
 		btn("home","بازگشت",-134,138,268,.5,.5,true,72)
 	else:
-		btn("home","خانه",-354,138,183,.5,.5)
+		btn("home","خانه",-354,138,183,.5,.5,false,72)
 		btn("retry","دوباره",-158,138,209,.5,.5,end,72)
 		btn("free" if end else "resume","گشت آزاد" if end else "ادامه",64,138,290,.5,.5,not end,72)
 

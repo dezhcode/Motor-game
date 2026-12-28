@@ -171,7 +171,7 @@ func _home() -> void:
 	drag.clear()
 	bike=Bike.new()
 	rival=Bike.new(true)
-	rival.x=4.56;rival.z=-.62;rival.y=Bike.ground(rival.x,rival.z)
+	rival.x=4.18;rival.z=-1.26;rival.y=Bike.ground(rival.x,rival.z)
 	clock=0
 	audio.enable(false)
 	ui.home(self)
@@ -392,7 +392,7 @@ func _render(dt:float) -> void:
 	elif mode=="home" or study: _showcase(study)
 
 func _showcase(study:bool) -> void:
-	var a:=pan.x if study else 2.29+.105*sin(age*.26)
+	var a:=pan.x if study else 2.29+.058*sin(age*.26)
 	var h:=pan.y if study else .175
 	var radius:=zoom if study else 3.59
 	var aim:=bike.pos+Vector3.UP*(.56 if bare else .83)
@@ -405,7 +405,7 @@ func _showcase(study:bool) -> void:
 	camera.position.y=maxf(camera.position.y,Bike.ground(camera.position.x,camera.position.z)+.23)
 	camera.look_at(aim)
 	var aspect:=get_viewport().get_visible_rect().size.aspect()
-	camera.h_offset=0. if study else radius*.15*aspect
+	camera.h_offset=0. if study else radius*.169*aspect
 	camera.v_offset=-.12 if study and not face else 0.
 
 func _follow(dt:float) -> void:
@@ -415,7 +415,7 @@ func _follow(dt:float) -> void:
 	if view==1:
 		var a:=bike.yaw+bike.steer_look*.37
 		camera.fov=88.
-		camera.position=riders.frames[pilot].global_transform*Vector3(.14,1.593+bike.lift-.08*bike.throttle,0)
+		camera.position=riders.frames[pilot].global_transform*Vector3(-.095,1.56+bike.lift*.6-.08*bike.throttle,0)
 		camera.look_at(camera.position+Vector3(cos(a),pitch*.75-.32,sin(a)))
 		camera.rotate_object_local(Vector3.BACK,-bike.roll*.44)
 		return
@@ -503,9 +503,16 @@ func _verify() -> void:
 		if quality!=i: get_tree().quit(1);return
 	await _snap(1)
 	await _tap("resume")
+	_action("q2")
+	_action("reset")
+	age=4.
+	for tick in 176: _advance(1./60,Vector3(1,0,0))
+	_render(.1)
+	await _snap(4)
 	for i in 4:
 		_action("view")
 		_render(.016)
+		if i==0: await _snap(5)
 		if not camera.global_transform.is_finite(): get_tree().quit(1);return
 	_home()
 	await _tap("garage")
@@ -525,8 +532,12 @@ func _verify() -> void:
 	if solo or clock>=0: get_tree().quit(1);return
 	await _touch(ui.pads.gas,0,true)
 	for i in 2460:
+		age+=1./60
 		_advance(1./60,ui.values)
 		if i%20==0: _render(.1)
+		if i in [545,548,551,554]:
+			_render(.05)
+			await get_tree().process_frame
 		if i==555:
 			_render(.016)
 			await _snap(3)
