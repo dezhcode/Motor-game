@@ -1,0 +1,115 @@
+name: Godot 4 • KavirSavar Valley APK
+on:
+  push:
+    branches: [codex/development]
+    paths:
+      - 'godot4/**'
+      - '.github/workflows/godot-valley.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-valley-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/codex/development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: godot4
+        shell: bash
+    env:
+      VERSION: '4.6.3'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: godot4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Get matching official Godot editor and Android release template
+        run: |
+          cd "$RUNNER_TEMP"
+          base="https://github.com/godotengine/godot-builds/releases/download/$VERSION-stable"
+          editor="Godot_v$VERSION-stable_linux.x86_64"
+          templates="Godot_v$VERSION-stable_export_templates.tpz"
+          for asset in "$editor.zip" "$templates" SHA512-SUMS.txt; do
+            curl --fail --silent --show-error --location --retry 4 "$base/$asset" -o "$asset"
+          done
+          grep -F -e "$editor.zip" -e "$templates" SHA512-SUMS.txt | sha512sum --check -
+          unzip -q "$editor.zip"
+          chmod +x "$editor"
+          mv "$editor" godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          target="$HOME/.local/share/godot/export_templates/$VERSION.stable"
+          mkdir -p "$target"
+          unzip -qj "$templates" 'templates/android_release.apk' 'templates/android_debug.apk' -d "$target"
+          ./godot --version
+      - name: Configure Android SDK and import the standalone project
+        run: |
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$tools"
+          dirname "$tools" >> "$GITHUB_PATH"
+          mkdir -p "$HOME/.config/godot" "$RUNNER_TEMP/output"
+          cat > "$HOME/.config/godot/editor_settings-4.6.tres" <<SETTINGS
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          SETTINGS
+          godot --headless --import
+      - name: Exercise the route and capture four OpenGL views
+        run: |
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          fi
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility -- --check-scene 2>&1 | tee "$RUNNER_TEMP/scene.log"
+          grep -F 'KAVIR_OK' "$RUNNER_TEMP/scene.log"
+          if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed' "$RUNNER_TEMP/scene.log"; then exit 1; fi
+          mkdir -p "$RUNNER_TEMP/views"
+          cp "$HOME/.local/share/godot/app_userdata/KavirSavar Valley/"view*.png "$RUNNER_TEMP/views/"
+          test "$(ls "$RUNNER_TEMP/views/"*.png | wc -l)" -eq 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Valley-views
+          path: ${{ runner.temp }}/views/
+          if-no-files-found: error
+      - name: Build a test-signed ARM64 APK and verify its contents
+        run: |
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/valley-test.jks"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="valleytest"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"
+          keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH" -storetype JKS \
+            -storepass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD -keypass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD \
+            -alias valleytest -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=KavirSavar Local Test"
+          cd "$GITHUB_WORKSPACE/godot4"
+          apk="$RUNNER_TEMP/output/KavirSavar-Valley.apk"
+          godot --headless --export-release Android "$apk"
+          apksigner verify --verbose "$apk"
+          aapt dump badging "$apk" > "$RUNNER_TEMP/manifest.txt"
+          grep -F "package: name='com.dezhcode.kavirsavar.valleytest'" "$RUNNER_TEMP/manifest.txt"
+          grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/manifest.txt"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/entries.txt"
+          grep -F 'lib/arm64-v8a/libgodot_android.so' "$RUNNER_TEMP/entries.txt"
+          for asset in valley0 valley1 valley2 valley3 props; do
+            grep -F "assets/assets/$asset.kav" "$RUNNER_TEMP/entries.txt"
+          done
+          cd "$RUNNER_TEMP/output"
+          sha256sum KavirSavar-Valley.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KavirSavar-Godot-ARM64
+          path: ${{ runner.temp }}/output/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

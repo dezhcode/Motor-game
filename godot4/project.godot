@@ -1,0 +1,27 @@
+; Standalone Android scenery test.
+config_version=5
+
+[application]
+config/name="KavirSavar Valley"
+run/main_scene="res://Valley.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+boot_splash/bg_color=Color(0.047, 0.094, 0.114, 1)
+boot_splash/show_image=false
+config/icon="res://icon.svg"
+run/max_fps=60
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=600
+window/size/window_width_override=960
+window/size/window_height_override=450
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.047,0.094,0.114,1)
+anti_aliasing/quality/msaa_3d=0
