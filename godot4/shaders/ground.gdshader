@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D dirt : source_color, repeat_enable, filter_linear_mipmap;
+uniform bool fine = true;
 varying vec2 place;
 void vertex(){
     place=VERTEX.xz;
@@ -24,5 +25,10 @@ void fragment(){
     vec3 dust=mix(gravel,vec3(.92,.68,.43),sand*.32);
     dust*=vec3(1.04,.97,.90)*COLOR.rgb;
     dust*=1.0+wind*.32-.13*track-.21*print_mask-.08*band(across-4.22,.67);
+    if(fine){
+        float grain=texture(dirt,p*1.19+q*.7).r-.63;
+        float dry=texture(dirt,vec2(p.x*.087,p.y*.42)).g-.48;
+        dust*=1.+grain*.34+dry*.14;
+    }
     ALBEDO=dust;
 }

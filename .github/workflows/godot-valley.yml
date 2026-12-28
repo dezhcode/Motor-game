@@ -1,4 +1,4 @@
-name: Godot 4 • KavirSavar Valley APK
+name: Godot 4 • KavirSavar Riders APK
 on:
   push:
     branches: [codex/development]
@@ -66,21 +66,21 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           SETTINGS
           godot --headless --import
-      - name: Exercise the route and capture four OpenGL views
+      - name: Test touch driving and both race outcomes, capture four OpenGL views
         run: |
           if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y xvfb xauth libgl1-mesa-dri
           fi
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility -- --check-scene 2>&1 | tee "$RUNNER_TEMP/scene.log"
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 120 xvfb-run -a godot --resolution 1280x600 --audio-driver Dummy --rendering-method gl_compatibility -- --check-scene 2>&1 | tee "$RUNNER_TEMP/scene.log"
           grep -F 'KAVIR_OK' "$RUNNER_TEMP/scene.log"
           if grep -E 'SCRIPT ERROR|SHADER ERROR|Shader compilation failed' "$RUNNER_TEMP/scene.log"; then exit 1; fi
           mkdir -p "$RUNNER_TEMP/views"
-          cp "$HOME/.local/share/godot/app_userdata/KavirSavar Valley/"view*.png "$RUNNER_TEMP/views/"
+          cp "$HOME/.local/share/godot/app_userdata/KavirSavar Riders/"view*.png "$RUNNER_TEMP/views/"
           test "$(ls "$RUNNER_TEMP/views/"*.png | wc -l)" -eq 4
       - uses: actions/upload-artifact@v4
         with:
-          name: Valley-views
+          name: Riders-views
           path: ${{ runner.temp }}/views/
           if-no-files-found: error
       - name: Build a test-signed ARM64 APK and verify its contents
@@ -93,22 +93,22 @@ jobs:
             -storepass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD -keypass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD \
             -alias valleytest -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=KavirSavar Local Test"
           cd "$GITHUB_WORKSPACE/godot4"
-          apk="$RUNNER_TEMP/output/KavirSavar-Valley.apk"
+          apk="$RUNNER_TEMP/output/KavirSavar-Riders.apk"
           godot --headless --export-release Android "$apk"
           apksigner verify --verbose "$apk"
           aapt dump badging "$apk" > "$RUNNER_TEMP/manifest.txt"
-          grep -F "package: name='com.dezhcode.kavirsavar.valleytest'" "$RUNNER_TEMP/manifest.txt"
+          grep -F "package: name='com.dezhcode.kavirsavar.riders'" "$RUNNER_TEMP/manifest.txt"
           grep -F "native-code: 'arm64-v8a'" "$RUNNER_TEMP/manifest.txt"
           unzip -Z1 "$apk" > "$RUNNER_TEMP/entries.txt"
           grep -F 'lib/arm64-v8a/libgodot_android.so' "$RUNNER_TEMP/entries.txt"
-          for asset in valley0 valley1 valley2 valley3 props; do
+          for asset in valley0 valley1 valley2 valley3 props ride/solids ride/parts{0..6}; do
             grep -F "assets/assets/$asset.kav" "$RUNNER_TEMP/entries.txt"
           done
           cd "$RUNNER_TEMP/output"
-          sha256sum KavirSavar-Valley.apk > SHA256SUMS.txt
+          sha256sum KavirSavar-Riders.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: KavirSavar-Godot-ARM64
+          name: KavirSavar-Riders-ARM64
           path: ${{ runner.temp }}/output/
           if-no-files-found: error
           compression-level: 0
