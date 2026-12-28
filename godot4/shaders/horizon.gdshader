@@ -1,5 +1,5 @@
 shader_type sky;
-uniform sampler2D ranges : source_color, filter_linear_mipmap;
+uniform sampler2D ranges : source_color, filter_linear_mipmap, repeat_disable;
 void sky(){
     vec3 v=normalize(EYEDIR);
     float u=1.5+atan(v.z,v.x)*.63661977;

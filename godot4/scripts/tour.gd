@@ -36,7 +36,7 @@ var handoff := false
 
 func _ready() -> void:
 	Engine.max_fps = 60
-	Input.emulate_mouse_from_touch = false
+	Input.emulate_mouse_from_touch = true
 	get_viewport().scaling_3d_scale = .82 if OS.has_feature("mobile") else 1.0
 	add_child(hud)
 	_ui()
@@ -54,7 +54,7 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.fog_enabled = true
-	env.fog_density = .008
+	env.fog_density = .0063
 	env.fog_light_color = Color("#f4d6b7")
 	env.fog_sky_affect = .02
 	nature.environment = env
@@ -200,17 +200,20 @@ func _aim() -> void:
 	camera.rotate_object_local(Vector3.RIGHT,pan.y)
 	dial.set_value_no_signal(distance)
 
+func _input(event: InputEvent) -> void:
+	# A finger can finish over the slider, which consumes GUI releases.
+	if event is InputEventScreenTouch and not event.pressed and event.index == finger:
+		finger = -1
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not ready_to_ride:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and finger == -1:
 			finger = event.index
-		elif not event.pressed and event.index == finger:
-			finger = -1
 	elif event is InputEventScreenDrag and event.index == finger:
 		_drag(event.relative)
-	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_drag(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -251,6 +254,16 @@ func _process(delta: float) -> void:
 	seconds = 0
 	frames = 0
 
+func _tap(control: Control) -> void:
+	var point := get_viewport().get_final_transform() * control.get_global_rect().get_center()
+	for down in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.pressed = down
+		touch.position = point
+		Input.parse_input_event(touch)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
 func _verify() -> void:
 	running = false
 	if terrain.tiles != 32 or terrain.instances != 14237 or terrain.route.size() != 1361:
@@ -267,7 +280,16 @@ func _verify() -> void:
 			if snap.save_png("user://view%d.png" % i) != OK:
 				get_tree().quit(1)
 				return
-	_view()
+	await _tap(controls.get_child(2))
+	var jumped := is_equal_approx(distance, SPOTS[2])
+	await _tap(dial)
+	await _tap(view_btn)
+	await _tap(pace_btn)
+	if not jumped or absf(distance-297.0)>2.0 or handoff or not bird or pace != 2:
+		push_error("Tour touch navigation failed")
+		get_tree().quit(1)
+		return
+	print("TOUCH_OK checkpoints, timeline, height, speed")
 	for i in range(605):
 		_scrub(float(i-5))
 		if not camera.global_transform.is_finite():
